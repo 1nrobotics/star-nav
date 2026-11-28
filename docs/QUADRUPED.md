@@ -179,7 +179,7 @@ EGO's map.
   once from a script:
   - On the way to the last waypoint of the house mission the Lite3 walks
     past the north end of the corridor's west wall, to about (1.0, 1.95),
-    and turns round there, 0.35 m from the wall's end. In 1 of 11 runs of
+    and turns round there, 0.35 m from the wall's end. In 1 of 21 runs of
     `lite3_smoke.test` it stood 7 cm nearer and its front right foot touched
     the wall for 0.09 s; it reached all 12 waypoints, and the test failed on
     the contact.
@@ -198,9 +198,27 @@ EGO's map.
     and a hind leg touched it. In the other 53 the box round the robot
     (0.61 m x 0.39 m) came within 0.07 to 0.20 m of the cabinet.
 
-  It is not fixed. The planner has two means, `checkRotObstacle` and a
-  larger smallest path scale (`cmu_min_path_scale`); each changes every
-  walking mission, and neither has been tested.
+  It is not fixed. Two things were tried on 2026-11-28, on a branch that
+  was not merged (their code is not in the repository):
+  - **`checkRotObstacle`**, the local planner's own check, in the scripted
+    change of goal. In 6 runs the Lite3 turned round no further from the
+    cabinet, and in 1 of them it was left without a path half-way through
+    the turn and stopped 4 cm from the cabinet.
+  - **A rule in the waypoint router**: a new goal behind the Lite3 waited
+    while the robot walked on to its old goal, until it had 0.7 m round
+    its centre to turn in. In 228 runs of `frontier_smoke.test` the Lite3
+    did not touch the cabinet; the goal waited next to it in 159 of them,
+    2.1 s on average. The rule was dropped: in 1 of the 228, after such a
+    wait at the corridor's north mouth, the Lite3 went through the
+    corridor, came to lie with a thigh on the platform of its steps and
+    stayed there to the end of the run. The cause is not known, and 40
+    scripted runs of that change of goal did not show it again.
+  - The rule did not act at the wall's end, where no goal changes: 1
+    contact there in 22 runs of `lite3_smoke.test`, and 3 in the 228 runs
+    of `frontier_smoke.test`, on the way home after the last frontier.
+    `main` has not shown the contact on the way home (76 runs).
+
+  A larger smallest path scale (`cmu_min_path_scale`) has not been tested.
 - **A frontier given up in one run; the cause is not known.** In 1 of 56
   runs of `frontier_smoke.test` the explorer gave up a frontier 6.3 m away
   in the open east room, 7 s after it chose it, with the Lite3 at
