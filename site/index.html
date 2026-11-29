@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Star Nav</title>
-<meta name="description" content="Autonomous exploration for legged robots and drones on ROS Noetic: CMU's local planner walks the Lite3 quadruped and the T1 humanoid, EGO-Planner flies a quadrotor, in a MuJoCo 4 simulator. Each robot also runs live in the browser.">
+<meta name="description" content="Autonomous exploration for legged robots and drones: CMU's local planner walks the Lite3 quadruped and the T1 humanoid, and a quadrotor flies a forest, in a MuJoCo 4 simulator. Each robot also runs live in the browser.">
 <meta property="og:title" content="Star Nav">
 <meta property="og:description" content="One navigation stack for a quadruped, a humanoid and a quadrotor, simulation first, in MuJoCo 4.">
 <meta property="og:image" content="assets/lite3-house-rviz.jpg">
@@ -38,14 +38,14 @@
 
 <main>
   <div class="wrap hero">
-    <p class="eyebrow">ROS Noetic · MuJoCo 4 · CMU planner · EGO-Planner</p>
+    <p class="eyebrow">ROS · MuJoCo 4 · CMU planner</p>
     <h1>One navigation stack for legged robots and drones</h1>
     <p class="lead">
       Star Nav explores unknown spaces with a waypoint mission and a local
       planner for each kind of robot. CMU's local planner walks a quadruped and
-      a humanoid through a house with a ramp and steps; EGO-Planner flies a
-      quadrotor through a forest. All of it runs in simulation first, and each
-      robot runs live in this page.
+      a humanoid through a house with a ramp and steps; a quadrotor flies
+      through a forest. All of it runs in simulation first, and each robot
+      runs live in this page.
     </p>
     <div class="cta">
       <a class="btn primary" href="#live">Try it in your browser</a>
@@ -157,10 +157,10 @@
             </tr>
             <tr>
               <td><a href="humanoid.html">Humanoid · T1</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>House, 10 missions</td><td class="warn">8 complete; 2 falls going down the steps</td>
+              <td>House, 20 missions</td><td class="warn">17 complete; 3 falls going down the steps</td>
             </tr>
             <tr>
-              <td><a href="quadrotor.html">Quadrotor</a></td><td>EGO-Planner</td><td>Depth camera or lidar</td>
+              <td><a href="quadrotor.html">Quadrotor</a></td><td>Trajectory planner</td><td>Depth camera or lidar</td>
               <td>Forest</td><td class="ok">12/12, 0 contacts</td>
             </tr>
           </tbody>
@@ -182,7 +182,7 @@
         bottom of the simulator changes from robot to robot.
       </p>
 
-      <div class="diagram" role="img" aria-label="The MuJoCo simulator sends the robot's pose and sensor data through a bridge to the navigation stack, which builds a map, plans with the robot's local planner (CMU's local planner for the legged robots, EGO-Planner for the drone) and sends commands back through the bridge to the robot's controller.">
+      <div class="diagram" role="img" aria-label="The MuJoCo simulator sends the robot's pose and sensor data through a bridge to the navigation stack, which builds a map, plans with the robot's local planner (CMU's local planner for the legged robots, a trajectory planner for the drone) and sends commands back through the bridge to the robot's controller.">
         <svg viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
@@ -226,7 +226,7 @@
           <text x="682" y="202" font-size="12.5" class="t-muted">Legs: terrain map · Drone: occupancy grid</text>
           <rect class="box-inner" x="668" y="230" width="304" height="58" rx="8"/>
           <text x="682" y="254" font-size="14" font-weight="600">Local planner</text>
-          <text x="682" y="274" font-size="12.5" class="t-muted">Legs: CMU planner · Drone: EGO-Planner</text>
+          <text x="682" y="274" font-size="12.5" class="t-muted">Legs: CMU planner · Drone: its own planner</text>
           <rect class="box-key" x="668" y="310" width="304" height="92" rx="8"/>
           <text x="682" y="334" font-size="14" font-weight="600">Command</text>
           <text x="682" y="356" font-size="12.5" class="t-muted">Legs: walking velocity, 50 Hz</text>
@@ -267,7 +267,7 @@
           <p>The mission and the planners never see ground truth. They get only
           what a real robot would: odometry and a lidar scan or depth image.
           The ground version of CMU's local planner walks the legged robots
-          and EGO-Planner flies the drone, behind one interface.</p>
+          and a trajectory planner flies the drone, behind one interface.</p>
         </div>
         <div class="card">
           <span class="tag sim">Simulator</span>
@@ -291,13 +291,13 @@
     <div class="wrap">
       <h2>Quick start</h2>
       <p class="sub">
-        The walking robots need Ubuntu 20.04 with ROS Noetic. Docker runs the
+        The walking robots need Ubuntu 20.04 with ROS 1. Docker runs the
         quadrotor on Linux, macOS and Windows (WSL2). All options are in the
         <a href="https://github.com/1nrobotics/star-nav/blob/main/docs/SIMULATION.md">simulation guide</a>.
       </p>
       <div class="steps">
         <div class="card step">
-          <h3><span class="n">01</span>Build (Ubuntu 20.04 + ROS Noetic)</h3>
+          <h3><span class="n">01</span>Build (Ubuntu 20.04 + ROS 1)</h3>
           <p>The repository is the <code>src</code> folder of a catkin workspace.</p>
 <pre><code>git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
 cd ~/catkin_ws
@@ -338,7 +338,7 @@ cd star-nav
 <footer>
   <div class="wrap">
     <span>
-      Mixed license: CMU's local planner is BSD, EGO-Planner GPLv3, the
+      Mixed license: CMU's local planner is BSD, the quadrotor's planner GPLv3, the
       simulator and bridge MIT. The Lite3 (DeepRobotics, BSD-3-Clause) and the
       T1 (Booster Robotics, Apache-2.0) are downloaded, not redistributed.
       <a href="https://github.com/1nrobotics/star-nav/blob/main/docs/LICENSES.md">Details</a>
