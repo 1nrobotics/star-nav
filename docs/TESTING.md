@@ -22,7 +22,7 @@ notes belong to one type or to both:
 |---|---|---|
 | Robots | quadrotor | Lite3 quadruped, T1 humanoid |
 | Planner | EGO-Planner (`planner/ego/`) | CMU local planner, ground version (`planner/cmu/`) |
-| Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router` |
+| Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router`, `cmu_turn_guard` |
 | Command | position setpoints | velocity |
 | Mission | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`, MuJoCo) | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`) |
 | Simulator | lightweight (`uav_simulator/`), or MuJoCo | MuJoCo |
@@ -55,7 +55,8 @@ tests themselves (`star_nav_bringup/test/sim_smoke_test.py`,
 | | `sim` | `sim_smoke.test`: the mission in the lightweight simulator | 1 min |
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
 | | `mujoco-frontier` | `mujoco_frontier_smoke.test`: the quadrotor maps the area round its start without waypoints | 40 s |
-| `legged` | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
+| `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
+| | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 
@@ -109,7 +110,7 @@ the legged group need the native workspace.
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
 | `SKIP` | A legged mission whose robot or path set is not downloaded. Not a pass. |
 
-`lint`, `build`, `unit`, `launch`, `pytest` and `frontier-unit` pass when
+`lint`, `build`, `unit`, `launch`, `pytest`, `cmu-unit` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
 
 ### The waypoint mission
@@ -191,9 +192,7 @@ sign they leave, so that a failed step can be told apart from a new fault.
 | Type | Steps | Fault | Sign in the log | How often | State |
 |---|---|---|---|---|---|
 | `legged` | `t1` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission) | Open; [HUMANOID.md](HUMANOID.md#limitations) |
-| `legged` | `lite3` | The Lite3 touches the north end of the corridor's west wall with a front leg, turning round next to it on the way to the last waypoint | `Contact at t=...: lite3/FR_FOOT... / world:geom7(box size=[0.05 2.5  0.5 ]) at [0.65 1.8 ...]` about 130 s into the mission; all 12 waypoints are still reached, and the test fails with `the robot collided with an obstacle` | 1 of 21 runs of `lite3` (1 of 11, then 0 of 10; 2026-11-27). The same contact on the way home of `frontier`: 0 of 76 runs on `main`, 3 of 228 on a branch that was not merged | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
-| `legged` | `frontier` | The Lite3 touches the cabinet with a leg, turning round next to it when the next frontier lies behind it | `Contact at t=...: world:geom13(box size=[0.2 0.5 0.4]) / lite3/FR_SHANK... at [ 3.7 -2.5 ...]` about 43 s into the mission; the map is still finished, and the test fails with `the robot collided with an obstacle` | 1 of 76 runs of `frontier` (2026-11-27); 1 of 54 runs of that change of goal alone, from a script | Open; the same cause as the row above; [QUADRUPED.md](QUADRUPED.md#limitations) |
-| `legged` | `frontier` | A frontier is given up: on the way to it the Lite3 stood still for 6 s, or turned on the spot and was taken to stand still | `[frontier] TIMEOUT: gave up frontier (...)` once, 7 s after that frontier was chosen; the map is still finished, and the test fails with `exploration reported: [...]` | 1 of 56 runs of `frontier` (2026-11-27); not in 50 further runs with a bag. Since the explorer does not take a turn for standing still (2026-11-27): 0 of 20 | Open: the cause of that run is not known, and 168 runs without it are needed; [QUADRUPED.md](QUADRUPED.md#limitations) |
+| `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28) | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
 
 **Judging a failed step**
 
@@ -230,3 +229,15 @@ record the fix on the robot's status page.
 
 **A new fault** that cannot be fixed at once gets a row: its type, the steps
 it fails, the sign in the log and the measured rate.
+
+Rows that left the table by that rule, and where the fix is recorded:
+
+| Type | Fault | Showed in | Runs without it | Record |
+|---|---|---|---|---|
+| `aerial` | EGO hangs at the mission's first corner | 3 of 39 | 80 | [QUADROTOR.md](QUADROTOR.md#planner-faults) |
+| `legged` | The Lite3 touches the wall's end in `lite3`, turning round next to it | 1 of 21 | 65 (2026-11-30) | [QUADRUPED.md](QUADRUPED.md#a-turn-next-to-an-obstacle) |
+| `legged` | The Lite3 touches the cabinet in `frontier`, turning round next to it | 1 of 76 | 230 (2026-11-30) | [QUADRUPED.md](QUADRUPED.md#a-turn-next-to-an-obstacle) |
+| `legged` | A frontier is given up in `frontier` | 1 of 56 | 250 (20, then 230 on 2026-11-30); the cause of the one run is not known | [QUADRUPED.md](QUADRUPED.md#limitations) |
+
+To measure such a fault in the runs that pass, instead of counting the
+ones that fail, see [skills/planner-lab](../skills/planner-lab/SKILL.md).
