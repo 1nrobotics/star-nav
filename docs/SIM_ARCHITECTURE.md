@@ -23,6 +23,7 @@ Written November 2026.
 │               assets.py (download, checksum, cache directory)    │
 │               quadrotor.py (SE(3) flight controller)             │
 │ scenes        world.py (forest) │ house.py │ scene.py (MJCF)     │
+│               rooms.py (generated houses, with their check)      │
 │               textures.py                                        │
 │ sensors       lidar.py │ depth camera in sim.py                  │
 │ wire format   protocol.py (in sync with mujoco_bridge protocol.h)│
@@ -380,7 +381,12 @@ changing: more robots, better controllers, and measured results.
    - No protocol change.
 10. **`skills/`.** Short task guides for coding agents and contributors (add
    a robot, add a scenario, compare two variants), each ending in a command
-   whose output shows the task is done.
+   whose output shows the task is done. Started with
+   [skills/room-worlds](../skills/room-worlds/SKILL.md): generated houses
+   (`rooms.py`, `--world rooms --seed N`) and frontier exploration measured
+   over seeds, one result record per run. That is also the first piece of
+   item 8, for the walking robots: a world, a seed and a record; no
+   perturbations and no paired comparison yet.
 11. **Lidar time (only if needed).** Cast the scan in slices during stepping,
    each with the pose at its time, and add per-point time to the wire format.
    Star Nav uses the ground-truth pose, so nothing downstream needs this yet.

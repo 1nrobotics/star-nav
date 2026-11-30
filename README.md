@@ -172,6 +172,7 @@ rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
 - `utils/`: shared ROS messages, plugins, and utilities
 - `docker/`, `docker-compose.yml`: container build and development workflow
 - `scripts/`: helper scripts for the Docker workflow
+- `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](skills/README.md))
 - `site/`: project page, published to GitHub Pages by `.github/workflows/pages.yml`
 
 ## Main Entry Points

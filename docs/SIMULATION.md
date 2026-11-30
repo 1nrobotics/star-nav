@@ -137,6 +137,19 @@ rostest star_nav_bringup frontier_smoke.test               # maps the whole hous
 It stays inside the exploration area plus `frontier_margin` (1.5 m). The
 T1 takes the same argument (`exploration_t1.launch explore:=frontier`).
 
+In a generated house instead of the fixed one: `world:=rooms seed:=N` gives
+one house per seed, 11 m x 11 m, with 2 to 4 rooms, doors, furniture, and a
+ramp and steps the robot can walk round
+([skills/room-worlds](../skills/room-worlds/SKILL.md)). They are for
+frontier exploration; the waypoint mission stays in the fixed house.
+
+```bash
+skills/room-worlds/scripts/generate.sh --seed 7 --ascii    # draw house 7; no ROS needed
+roslaunch star_nav_bringup exploration_lite3.launch world:=rooms seed:=7 explore:=frontier use_rviz:=true
+rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"    # in a second terminal
+skills/room-worlds/scripts/explore.py --seeds 1-10         # the frontier test in houses 1 to 10
+```
+
 The quadrotor maps the pillar forest the same way, flying to each frontier
 with EGO-Planner; it uses the lidar for this whatever `sensor` says
 ([QUADROTOR.md](QUADROTOR.md#frontier-exploration-explorefrontier)):
