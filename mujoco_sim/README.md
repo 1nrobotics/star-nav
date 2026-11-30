@@ -74,6 +74,7 @@ cd mujoco_sim && .venv/bin/python -m star_nav_mujoco --help
 | `--lidar-rate`, `--lidar-noise` | 10 Hz, 0 | Scans per second, range noise (m) |
 | `--lidar-beams`, `--lidar-columns`, `--lidar-vfov` | 32, 1024, the robot's | The `uniform` model only: beams, azimuth steps, lowest and highest elevation (deg) |
 | `--realtime-factor` | 1.0 | Simulated seconds per wall-clock second |
+| `--near M` | off | Log how near the robot passes each obstacle, when nearer than `M` (m): one `Near at t=...` line a pass, with the smallest distance, the robot's part, the place, the speed and the turn rate (`clearance.py`). Without it, contacts only |
 | `--no-viewer`, `--viewer-port` | off, 8080 | Web viewer |
 | `--record FILE` | off | Write an MP4 from the viewer's follow camera, with lidar returns as dots (needs `ffmpeg`) |
 

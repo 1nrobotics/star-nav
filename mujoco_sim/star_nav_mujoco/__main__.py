@@ -106,6 +106,9 @@ def main(argv: list[str] | None = None) -> int:
                    metavar=('LOW', 'HIGH'), help='beam elevations (deg). '
                    "Default: the robot's (quadrotor: -22.5 22.5)")
   ap.add_argument('--realtime-factor', type=float, default=1.0)
+  ap.add_argument('--near', type=float, default=0.0, metavar='M',
+                  help='log how close the robot passes by each obstacle, '
+                  'when nearer than this (m). Default: contacts only')
   ap.add_argument('--no-viewer', action='store_true',
                   help='do not start the web viewer')
   ap.add_argument('--viewer-port', type=int, default=8080)
@@ -145,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
                               ring_num=args.rings),
       start=tuple(args.start), robot=args.robot, house=args.world == 'house',
       rooms=rooms.config(args, args.seed) if args.world == 'rooms' else None,
-      draw=not args.no_viewer or bool(args.record))
+      draw=not args.no_viewer or bool(args.record), near=args.near)
   if args.sensor != 'depth':
     cfg.lidar = lidar.LidarConfig(
         model=args.lidar_model, pitch=args.lidar_pitch,
@@ -168,6 +171,9 @@ def main(argv: list[str] | None = None) -> int:
                __import__('mujoco').__version__)
   if simulator.plan is not None:
     logging.info('generated house: %s', json.dumps(simulator.plan.describe()))
+  if args.near > 0:
+    logging.info('obstacles: %s', json.dumps(simulator.obstacle_footprints(),
+                                             separators=(',', ':')))
   if simulator.lidar is not None:
     lc = simulator.cfg.lidar
     logging.info('lidar: %s, %d points per scan at %g Hz, range %g to %g m, '

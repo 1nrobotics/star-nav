@@ -15,6 +15,7 @@ import time
 import mujoco
 import numpy as np
 
+from star_nav_mujoco import clearance
 from star_nav_mujoco import commands
 from star_nav_mujoco import house
 from star_nav_mujoco import lidar as lidar_lib
@@ -44,6 +45,9 @@ class SimConfig:
   cmd_timeout: float = 0.5  # hold position when commands stop (s)
   lidar: lidar_lib.LidarConfig | None = None  # 360-degree lidar, off by default
   draw: bool = False  # markers for the planner's paths (overlay.py)
+  # Log how close the robot passes by each obstacle, when under this (m;
+  # clearance.py). 0: only contacts are logged.
+  near: float = 0.0
 
 
 class Simulator:
@@ -98,6 +102,14 @@ class Simulator:
     self.fallen = False
     self.contact_steps = 0
     self._contact_pairs = set()
+    self._clearance = None
+    if self.cfg.near > 0:
+      solid = [g for g in range(m.ngeom)
+               if m.geom_contype[g] or m.geom_conaffinity[g]]
+      mine = [g for g in solid if m.geom_bodyid[g] in self._robot_bodies]
+      self._clearance = clearance.Clearance(
+          m, mine, [g for g in solid if g not in mine and g not in self._walkable],
+          self.cfg.near)
     self.reset()
 
     # Sensors only see physical geoms, not visual markers (a robot's visual
@@ -143,6 +155,9 @@ class Simulator:
     self.contact_steps = 0
     self.fallen = False
     self._twist = None  # set_velocity: follow a velocity, not the setpoint
+    if self._clearance is not None:
+      self._clearance.flush()
+      self._clearance.due = 0.0
     self.controller.reset()
     self.set_command(commands.Setpoint.hover(self.cfg.start), t=0.0)
     mujoco.mj_forward(self.model, self.data)
@@ -243,6 +258,8 @@ class Simulator:
         self.contact_steps += 1
       elif self._contact_pairs:
         self._contact_pairs = set()
+      if self._clearance is not None and d.time >= self._clearance.due:
+        self._log_passes(self._clearance.update(d, *self._motion()))
     if (self.robot.on_ground and not self.fallen and
         d.qpos[2] < 0.5 * self.robot.stand_height):
       self.fallen = True
@@ -273,6 +290,28 @@ class Simulator:
                     np.round(self.data.qpos[0:3], 3), np.round(self._cmd.pos, 3))
     self._contact_pairs = pairs
     return touching
+
+  def obstacle_footprints(self) -> list[dict]:
+    """The obstacles whose passes are logged, from above (none without ``near``)."""
+    if self._clearance is None:
+      return []
+    return clearance.footprints(self.model, self.data, self._clearance.obstacle_geoms)
+
+  def _motion(self):
+    """Body position, yaw, speed along the ground and yaw rate."""
+    d = self.data
+    w, x, y, z = d.qpos[3:7]
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    return d.qpos[0:3], yaw, float(np.hypot(*d.qvel[0:2])), float(d.qvel[5])
+
+  def _log_passes(self, passes) -> None:
+    for p in passes:
+      log.info('Near at t=%.3f: %.3f m, %s / %s at %s (body at %s, yaw %.2f, '
+               'speed %.2f, turning %.2f, within %.2f m for %.1f s)',
+               p.time, p.distance, self._geom_label(p.geom),
+               self._geom_label(p.obstacle), np.round(p.point, 3),
+               np.round(p.pos, 3), p.yaw, p.speed, p.yaw_rate,
+               self.cfg.near, p.end - p.start)
 
   def _geom_label(self, g: int) -> str:
     m = self.model
@@ -320,6 +359,8 @@ class Simulator:
     return self.lidar.scan(d)
 
   def close(self) -> None:
+    if self._clearance is not None:
+      self._log_passes(self._clearance.flush())
     if self.lidar is not None:
       self.lidar.close()
       self.lidar = None
