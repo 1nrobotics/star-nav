@@ -6,7 +6,7 @@ robots come first, then the quadrotor:
 | Page | What |
 | --- | --- |
 | `index.html` | Home: the three robots, the live MuJoCo scene with a robot switcher, a results summary, the architecture, quick start |
-| `quadruped.html` | The Lite3 quadruped: videos, live scene, results and key facts |
+| `quadruped.html` | The Lite3 quadruped: videos, live scene, the turn guard (two drawings), results and key facts |
 | `humanoid.html` | The Booster T1 humanoid: videos, live scene, results and key facts |
 | `quadrotor.html` | The quadrotor: videos, live scene, results and key facts |
 
@@ -96,6 +96,16 @@ What was checked:
   fall, at most 0.11 m. One run each: the T1's fall on the steps
   ([docs/TESTING.md](../docs/TESTING.md#failures-that-do-not-happen-every-time))
   can happen in the browser too.
+
+## Drawings of the turn guard
+
+`assets/lite3-turn-before.png` and `assets/lite3-turn-after.png` (the Lite3's
+page, "Room to turn") are two runs of generated house 2 from one bench of
+[skills/planner-lab](../skills/planner-lab/SKILL.md), the first with
+`cmu_turn_guard: {turn_room: 0.0}`. Each is the drawing of
+`skills/planner-lab/scripts/show.py RUN --png FILE --at T --span 8` (T =
+33.2 and 33.5 s), with the frame set to x -3.6 to -0.9, y 2.0 to 4.7 and a
+title, so that both show the same place.
 
 ## Demo videos
 

@@ -133,6 +133,8 @@ figure.video { margin: 0; }
 .video-labels b, figcaption b { color: var(--text); font-weight: 600; }
 figcaption { margin-top: 10px; font-size: .9rem; color: var(--muted); }
 .videos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+figure.plot { margin: 0; }
+figure.plot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); background: #fff; box-shadow: var(--shadow); }
 
 /* Stats */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 24px 0 0; }
