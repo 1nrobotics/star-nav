@@ -226,7 +226,8 @@ Record on the robot's page ([docs/QUADRUPED.md](../../docs/QUADRUPED.md),
 command, and what was tried and did not work. A fault that is fixed leaves
 the table in docs/TESTING.md by rule 4 only.
 
-Then the skill. The round is not done until this file, a script or an
+Then the skill ([RSI.md](RSI.md): why, and what would make this step run
+by itself). The round is not done until this file, a script or an
 instrument is better than when the round began. Answer from what happened
 in the round, not from what might:
 
