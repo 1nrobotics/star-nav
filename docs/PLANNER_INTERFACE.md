@@ -81,8 +81,8 @@ without touching the other:
 |---|---|---|---|
 | Source packages | `planner/ego/` (`plan_manage`, `plan_env`, `bspline_opt`, `path_searching`, `traj_utils`, `rosmsg_tcp_bridge`) | `planner/cmu/` (`local_planner`, `terrain_analysis`) | `planner/exploration_manager` (waypoint missions) |
 | Launch | `star_nav_bringup/launch/planners/ego.xml` | `star_nav_bringup/launch/planners/cmu.xml` | `launch/planner.xml`, `launch/planning_stack.xml` |
-| Helper nodes | none | `star_nav_bringup/scripts/planners/cmu/cmu_waypoint_router.py` | `scripts/frontier_explorer.py`, `frontier_map.py` |
-| License | GPLv3 | BSD (the router is this project's) | |
+| Helper nodes | none | `cmu_waypoint_router.py`, `cmu_turn_guard.py` in `star_nav_bringup/scripts/planners/cmu/` | `scripts/frontier_explorer.py`, `frontier_map.py` |
+| License | GPLv3 | BSD (the helper nodes are this project's) | |
 
 Package names did not change with the folders (`ego_planner`, `plan_env`,
 `local_planner`, ...), so `rosrun`, `roslaunch` and `find_package` work as
@@ -107,7 +107,7 @@ tests) relies on this and nothing else.
 | in | `/drone_<id>_<cloud_topic>` | `sensor_msgs/PointCloud2` | Lidar returns in the world frame (`sensor:=lidar`). |
 | in | `/drone_<id>_<depth_topic>`, `/drone_<id>_<camera_pose_topic>` | `sensor_msgs/Image`, `geometry_msgs/PoseStamped` | Depth image and the camera's pose (`sensor:=depth`). |
 | out | `/drone_<id>_planning/pos_cmd` | `quadrotor_msgs/PositionCommand` | Command kind `position`: setpoints (position, velocity, acceleration, yaw). |
-| out | `/cmd_vel` | `geometry_msgs/Twist` | Command kind `velocity`: body frame, forward and turn rate. |
+| out | `/cmd_vel` | `geometry_msgs/TwistStamped` | Command kind `velocity`: body frame, forward, sideways and turn rate. |
 
 A backend gives one kind of command, and the simulator's bridge listens for
 both: the quadrotor follows position setpoints, a walking robot's policy a
@@ -139,7 +139,7 @@ to know:
 | | `robot_length`, `robot_width`, `robot_radius` | The box around the robot (from its description, `config/robots/<robot>.yaml`), and how close to an obstacle its route may pass. |
 | Sensor | `sensor`, `lidar_offset`, `cx`, `cy`, `fx`, `fy` | `depth` or `lidar`; lidar position in the body frame; camera intrinsics. |
 | EGO options | `lidar_raycasting`, `lidar_max_hits`, `sliding_map`, `sliding_size`, `show_occ_time`, `planning_horizon`, `obj_num`, `visualization_min_height`, `visualization_max_height` | Used by `planners/ego.xml` only. |
-| CMU options | `cmu_obstacle_height`, `cmu_path_scale`, `cmu_min_path_scale` | Used by `planners/cmu.xml` only. |
+| CMU options | `cmu_obstacle_height`, `cmu_path_scale`, `cmu_min_path_scale`, `cmu_turn_room` | Used by `planners/cmu.xml` only. `cmu_turn_room` is the robot's `turn_room` in `exploration_ground.launch`: the room it is given before a turn on the spot (0: none). |
 
 The first six groups mean the same to every backend. A backend's own
 options are named for it and have defaults, so a launch file that does not

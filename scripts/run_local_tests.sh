@@ -26,6 +26,7 @@
 #   mujoco-frontier  mujoco_frontier_smoke.test: the quadrotor maps the
 #            area around its start without waypoints
 # legged: the Lite3 and the T1, walking with the CMU planner
+#   cmu-unit unit tests of our nodes round the CMU planner (the turn guard)
 #   lite3    lite3_smoke.test: Lite3 in the house
 #   t1       t1_smoke.test: T1 in the house
 #   frontier frontier map unit tests, then frontier_smoke.test: the Lite3
@@ -51,7 +52,7 @@ mkdir -p "${logs}"
 
 common=(lint build launch pytest)
 aerial=(unit sim mujoco mujoco-frontier)
-legged=(lite3 t1 frontier)
+legged=(cmu-unit lite3 t1 frontier)
 
 repeat=1
 steps=()
@@ -84,7 +85,7 @@ fi
 group_of() {
   case "$1" in
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier) echo aerial ;;
-    lite3|t1|frontier) echo legged ;;
+    cmu-unit|lite3|t1|frontier) echo legged ;;
     *) echo common ;;
   esac
 }
@@ -249,6 +250,13 @@ for step in "${steps[@]}"; do
       ;;
     mujoco-frontier)
       smoke mujoco-frontier mujoco_frontier_smoke.test
+      ;;
+    cmu-unit)
+      if ros_setup; then
+        run cmu-unit python3 -B "${repo}/star_nav_bringup/test/test_turn_guard.py"
+      else
+        record cmu-unit FAIL "(ROS environment)"
+      fi
       ;;
     lite3|t1)
       if downloaded "${step}" "${step}"; then

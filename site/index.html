@@ -149,7 +149,11 @@
             </tr>
             <tr>
               <td><a href="quadruped.html">Quadruped · Lite3</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>House, no waypoints given</td><td class="ok">98.6&nbsp;% of the floor mapped, 0 contacts</td>
+              <td>House, no waypoints given</td><td class="ok">98.6&nbsp;% of the floor mapped, 0 contacts (229 of 230 runs)</td>
+            </tr>
+            <tr>
+              <td><a href="quadruped.html">Quadruped · Lite3</a></td><td>CMU local planner</td><td>Lidar</td>
+              <td>10 generated houses, no waypoints given</td><td class="ok">99.6&nbsp;% of the floor mapped, 0 contacts (40 of 40 runs)</td>
             </tr>
             <tr>
               <td><a href="humanoid.html">Humanoid · T1</a></td><td>CMU local planner</td><td>Lidar</td>
@@ -169,6 +173,13 @@
       <p class="note">
         Each robot's page has the videos, what was measured and what does not
         work yet.
+      </p>
+      <p class="note">
+        A fault that shows in one run of many is measured in every run, not
+        counted: the repository has a
+        <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/SKILL.md">guide for coding agents</a>
+        that does it, and that is revised after each use. Its first result is
+        the quadruped's <a href="quadruped.html#turns">room to turn</a>.
       </p>
     </div>
   </section>

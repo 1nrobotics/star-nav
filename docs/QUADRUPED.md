@@ -11,7 +11,8 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 |---|---|
 | Lite3 in MuJoCo, upstream walking policy | Working |
 | CMU local planner driving the robot | Working: terrain analysis, local planner, path follower; velocity commands |
-| House with the lidar: furniture, 12° ramp, 0.21 m platform, 7 cm steps | 12/12 waypoints, no contacts |
+| House with the lidar: furniture, 12° ramp, 0.21 m platform, 7 cm steps | 12/12 waypoints, no contacts (65 of 65 runs, 2026-11-30) |
+| A turn on the spot next to an obstacle | A turn guard steps away first; no contact with an obstacle in 335 runs ([below](#a-turn-next-to-an-obstacle)) |
 | Frontier exploration (`explore:=frontier`) | Working in the house |
 | Depth camera | Not supported: the planner takes the lidar's scans |
 | Localisation | Simulator ground truth |
@@ -30,12 +31,15 @@ mission waypoints (exploration_manager)
      a waypoint up to 3 m along it
   -> localPlanner: the pre-computed path group that is free and best aligned
   -> pathFollower: body-frame velocity (forward, turn), 50 Hz
+  -> cmu_turn_guard.py: before a turn on the spot with less than 0.5 m of
+     room, a step to where there is more (forward, sideways, turn)
   ==== ZeroMQ bridge ==== MuJoCo
   -> tracking.Holonomic.limit: speed and turn-rate limits
   -> walking policy (ONNX, 83 Hz): command -> 12 joint targets
   -> PD (500 Hz): joint targets -> torques
 
-lidar (world frame) -> terrainAnalysis: height above the ground -> localPlanner
+lidar (world frame) -> terrainAnalysis: height above the ground -> localPlanner,
+                                                                  router, turn guard
 ```
 
 Until November 2026 the quadrotor's EGO planner could move the robot too
@@ -80,6 +84,7 @@ map). That path was removed; what it did and how it compared is in
   | `max_vel` | 0.6 m/s |
   | `robot_height` (higher returns are overhead) | 0.55 m |
   | Obstacle height (`cmu_obstacle_height`) | 0.15 m above the ground |
+  | Room before a turn on the spot (`turn_room`) | 0.5 m from its centre |
   | Waypoint tolerance | 0.3 m |
   | Waypoint timeout | 60 s |
 
@@ -175,10 +180,82 @@ without the furniture's footprints. No test step runs these:
 
 In all: 26 runs in houses with the corridor, 2 falls in it and 2 contacts
 with a door's jamb; 10 runs without it, 1 contact
-([Limitations](#limitations)).
+([Limitations](#limitations)). These are from before the turn guard; the
+runs with it are in
+[A turn next to an obstacle](#a-turn-next-to-an-obstacle).
 
 The forest test no longer compares a map with the pillars: that check read
 EGO's map.
+
+## A turn next to an obstacle
+
+The path follower turns the Lite3 round on the spot when its next point
+lies at its side or behind it, wherever the robot stands. A turn on the
+spot reaches 0.40 m from the robot's centre (a lower leg; the body's box
+alone 0.36 m), and the local planner walks past an obstacle as near as
+0.3 m from the centre. Until 2026-11-30 such a turn could touch the
+obstacle: 1 contact in 21 runs of `lite3_smoke.test` (a front foot on the
+north end of the corridor's west wall, at (0.65, 1.8)), 1 in 76 runs of
+`frontier_smoke.test` (a lower leg on the cabinet's corner at (3.7, -2.5),
+when the next frontier lay behind the robot), and in generated houses 3 in
+36 runs, then 4 in 40 (a door's jamb, a wall's end, a bed's corner).
+
+**How it was measured.** A contact in one run of twenty cannot be worked on
+by counting contacts. The simulator's `--near 0.3` logs every pass of the
+robot within 0.3 m of an obstacle, with the smallest distance, and a
+recorder writes the pose and the velocity command (`STAR_NAV_TRACE`), so
+every run has a number: how near a turn came.
+[skills/planner-lab](../skills/planner-lab/SKILL.md) has the procedure, and
+its [journal](../skills/planner-lab/JOURNAL.md) every run below with its
+command. What the turns of the code before the change showed (frontier
+exploration, generated houses without the corridor, 110 runs):
+
+| The turn began with, between the robot's centre and the nearest obstacle | Turns | Came within 0.10 m of an obstacle |
+|---|---|---|
+| 0.50 m or more | 365 | 0 |
+| less than 0.50 m | 187 | 62 |
+
+Where a turn began with less, a place with 0.50 m was 0.18 m away at most.
+
+**The turn guard** (`cmu_turn_guard.py`, `turn_room` 0.5 m for the Lite3)
+stands between the path follower and the robot. While the planner asks for
+a turn on the spot and an obstacle of the terrain map is nearer than 0.5 m
+to the robot's centre, the command it sends has a velocity towards where
+the room is larger (0.1 to 0.3 m/s, sideways too), and the turn waits: no
+turn rate at 0.4 m of room or less, all of it at 0.5 m. Every other command
+passes unchanged. So does the turn when no step of 5 cm gives more room, or
+after 3 s.
+
+Lite3, 2026-11-30, with the guard and without it (`turn_room` 0):
+
+| Runs | Without the guard | With the guard |
+|---|---|---|
+| Frontier exploration, 14 generated houses without the corridor, 30 runs each | 0 contacts; 19 turns within 0.10 m of an obstacle | 0 contacts; 0 turns within 0.10 m; mission time the same (52.8 and 52.6 s in the six houses with close turns) |
+| Frontier exploration, generated houses 1 to 10 with the corridor, 40 runs each | 36 passed; 4 contacts (houses 2 and 8, a front thigh on a wall); 32 turns within 0.10 m | 40 passed; 0 contacts; 6 turns within 0.10 m; time 71.0 and 69.2 s, 99.7 and 99.6 % known |
+| `lite3_smoke.test`, 65 runs | | 65 passed, 0 contacts, 140 to 173 s. At the wall's end the Lite3 began a turn with 0.35 to 0.48 m of room in every run; the guard took it to 0.52 to 0.56 m |
+| `frontier_smoke.test`, 230 runs | | 229 passed, 0 contacts with an obstacle, no frontier given up; 68 to 101 s. Next to the cabinet it turned with 0.36 to 0.49 m of room in 171 runs, and came no nearer to it than 0.109 m. 1 run ended on the corridor's platform ([Limitations](#limitations)) |
+
+By the rule of [TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)
+(a fault seen in `k` of `n` runs needs `3 n / k` runs without it) the wall's
+end needed 63 runs and the cabinet 228. Both rows have left that table.
+
+**What is left.** The guard acts when the turn begins. In 6 of the 40 runs
+with the corridor, and in 1 of the 65 missions, the Lite3 walked to within
+0.10 m of a wall's end before it was told to turn (its centre 0.25 to
+0.36 m away, the nearest pass 0.052 m); the guard then took it to 0.5 m.
+How near the walk into a turn comes is the local planner's, and is not
+changed.
+
+**Tried, and not taken:**
+
+| Change | Runs | Result |
+|---|---|---|
+| The waypoint router keeps 0.40 m from obstacles instead of 0.25 m (`robot_radius`) | 20 houses, once each | Close turns 0.25 a run against 0.30. The router moves the waypoint; the way to it is the local planner's, and the robot's centre was as near in the close turns (median 0.44 m against 0.43 m) |
+| The local planner's smallest path scale 0.75 instead of 0.5 (`cmu_min_path_scale`) | the same | No measure moved |
+| Both | the same | 1 contact in 20 runs |
+| The local planner's own check of a turn (`checkRotObstacle`), with the body's box | 14 houses, 30 runs | 4 contacts, 26 passed. The check forbids the turn and leaves the robot beside the obstacle with no path it allows; on 2026-11-28, in 6 scripted runs at the cabinet, it stopped 4 cm from it once |
+| The same with a box for the reach of 0.5 m | the same | 6 contacts, 16 passed |
+| A rule in the waypoint router: a new goal behind the robot waits until the robot has 0.7 m to turn in (2026-11-28; the code is not in the repository) | 228 runs of `frontier_smoke.test` | No contact at the cabinet, but 3 at the wall's end, where no goal changes, and 1 run that ended on the corridor's platform. Dropped |
 
 ## Limitations
 
@@ -188,68 +265,15 @@ EGO's map.
   ground is an obstacle (`cmu_obstacle_height`); the policy climbs 7 cm
   steps reliably. A step between 8 and 15 cm is not an obstacle to the
   planner and may stall the robot.
-- **A turn next to an obstacle can touch it.** The path follower turns the
-  robot round on the spot when its next point lies at its side or behind
-  it. The Lite3 walks past an obstacle as near as 0.3 m from its own centre,
-  and a turn on the spot takes a circle of 0.36 m round the centre, more
-  with the legs. The planner does not check that room (`checkRotObstacle`
-  is off). Seen in two tests
-  ([TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)) and
-  once from a script:
-  - On the way to the last waypoint of the house mission the Lite3 walks
-    past the north end of the corridor's west wall, to about (1.0, 1.95),
-    and turns round there, 0.35 m from the wall's end. In 1 of 21 runs of
-    `lite3_smoke.test` it stood 7 cm nearer and its front right foot touched
-    the wall for 0.09 s; it reached all 12 waypoints, and the test failed on
-    the contact.
-  - In 1 of 76 runs of `frontier_smoke.test` the frontier ahead was seen
-    while the Lite3 walked south past the cabinet, 0.45 m from its east
-    face, and the next frontier lay behind it. The local planner walks
-    forwards only and takes a goal behind the robot for one at its side,
-    here the cabinet's side: the Lite3 walked on for 1.6 s, went round the
-    cabinet's corner and turned round 0.25 m from it. Its front right lower
-    leg touched the corner at (3.7, -2.5) for 0.5 s. It mapped 98.7 % and
-    came home; the test failed on the contact.
-  - The same change of goal alone, from a script: the Lite3 starts at
-    (3.3, 1.0) with the goal (3.75, -3.35), and while it passes the cabinet
-    (at y between -1.0 and -1.7) the goal becomes (-4.55, 2.05). 1 contact
-    in 54 runs of 35 s: it turned round 0.32 m from the cabinet's east face
-    and a hind leg touched it. In the other 53 the box round the robot
-    (0.61 m x 0.39 m) came within 0.07 to 0.20 m of the cabinet.
-
-  - In generated houses, 3 contacts in 36 runs of `frontier_smoke.test`
-    ([Measured](#measured)), each where the route turns round a corner. In
-    houses 2 and 8 the Lite3 went through a door (1.5 m and 1.9 m wide)
-    0.18 m and 0.28 m from the jamb on the inside of its turn, and a front
-    leg touched the jamb for 1.3 s and 0.2 s. In house 2 without the
-    corridor it came through a door and turned along the bed 0.19 m from
-    its side; a front foot touched the bed's corner for 0.2 s. All three
-    runs mapped the house and came home. These ten houses have 2 to 5
-    doors each, so 4 to 10 jambs to turn round; the fixed house has one
-    wall end on the route. Here the contact showed in 1 run in 12.
-
-  It is not fixed. Two things were tried on 2026-11-28, on a branch that
-  was not merged (their code is not in the repository):
-  - **`checkRotObstacle`**, the local planner's own check, in the scripted
-    change of goal. In 6 runs the Lite3 turned round no further from the
-    cabinet, and in 1 of them it was left without a path half-way through
-    the turn and stopped 4 cm from the cabinet.
-  - **A rule in the waypoint router**: a new goal behind the Lite3 waited
-    while the robot walked on to its old goal, until it had 0.7 m round
-    its centre to turn in. In 228 runs of `frontier_smoke.test` the Lite3
-    did not touch the cabinet; the goal waited next to it in 159 of them,
-    2.1 s on average. The rule was dropped: in 1 of the 228, after such a
-    wait at the corridor's north mouth, the Lite3 went through the
-    corridor, came to lie with a thigh on the platform of its steps and
-    stayed there to the end of the run. The cause is not known, and 40
-    scripted runs of that change of goal did not show it again.
-  - The rule did not act at the wall's end, where no goal changes: 1
-    contact there in 22 runs of `lite3_smoke.test`, and 3 in the 228 runs
-    of `frontier_smoke.test`, on the way home after the last frontier.
-    `main` has not shown the contact on the way home (76 runs).
-
-  A larger smallest path scale (`cmu_min_path_scale`) has not been tested.
-- **A frontier given up in one run; the cause is not known.** In 1 of 56
+- **The walk into a turn can pass a wall's end within 0.1 m.** The turn
+  guard gives a turn on the spot room; it does not change how near the
+  local planner walks to an obstacle before the turn (0.052 m at the
+  nearest in 335 runs, no contact;
+  [A turn next to an obstacle](#a-turn-next-to-an-obstacle)). The guard
+  takes its obstacles from the terrain map, so it does not see one lower
+  than 15 cm (`cmu_obstacle_height`), and between obstacles where no step
+  gives more room the turn is as it was.
+- **A frontier was given up in one run; the cause is not known.** In 1 of 56
   runs of `frontier_smoke.test` the explorer gave up a frontier 6.3 m away
   in the open east room, 7 s after it chose it, with the Lite3 at
   (2.62, 2.33): for 6 s it had read a speed of 0.05 m/s or less
@@ -261,10 +285,11 @@ EGO's map.
   and a Lite3 that turns on the spot moves at 0.02 to 0.05 m/s: in the
   scripted runs above a turn of 85° to 126° (2.4 to 3.6 s) counted as up to
   3.5 s of standing still. Since 2026-11-27 a turn is not standing still
-  (yaw rate above 0.1 rad/s). 20 runs since have given no frontier up. That
-  does not show the fault is gone: half a turn takes 5.2 s, less than the
-  6 s, and 168 runs without it are needed
-  ([TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)).
+  (yaw rate above 0.1 rad/s). 250 runs since have given no frontier up (20,
+  then 230 on 2026-11-30 with the turn guard), more than the 168 that
+  [TESTING.md](TESTING.md#failures-that-do-not-happen-every-time) asks
+  for, and the fault has left its table. The cause of that one run is
+  still not known: half a turn takes 5.2 s, less than the 6 s.
 - **It can fall on the corridor's steps under frontier exploration.** The
   waypoint mission goes through the fixed house's corridor along its axis,
   up the ramp and down the steps. The frontier explorer's routes are not
@@ -281,9 +306,22 @@ EGO's map.
 
   Which of the two it is, the steps taken upwards or the place off the
   axis, has not been separated. In another run of house 10 it went through
-  the corridor without a fall (peak torso z 0.54 m). The run in the fixed
-  house that ended with the Lite3 lying on the steps' platform (above) may
-  be the same fault. `explore.py --no-terrain` measures a change in houses
+  the corridor without a fall (peak torso z 0.54 m), and 80 runs in houses
+  1 to 10 on 2026-11-30 had no fall.
+
+  In the fixed house the same shows in `frontier_smoke.test`, when the last
+  frontiers take the Lite3 south through the corridor, up the steps: in 10
+  of 230 runs on 2026-11-30. In 1 of the 10 it pitched onto its nose 0.26 m
+  onto the platform and lay there to the end of the run; the simulator
+  reports no fall for a body on the platform, and the test fails with
+  `did not get home`
+  ([TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)). The
+  entry does not tell that run from the other nine: all ten climbed at the
+  planner's 0.6 m/s, 0.06 to 0.26 m off the axis and up to 9° to 20°
+  across it (that run 0.18 m and 20°). A run of 2026-11-28 ended the same
+  way (1 of 228, on a branch that was not merged). The mission takes the
+  corridor the other way, up the ramp and down the steps: 65 of 65 runs
+  without a fault. `explore.py --no-terrain` measures a change in houses
   without the corridor.
 - **Static worlds only.** The terrain analysis is set up for a world that
   does not change (`clearDyObs` false).

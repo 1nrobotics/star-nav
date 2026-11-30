@@ -28,6 +28,7 @@
     <nav class="links">
       <a href="#frontier">No waypoints</a>
       <a href="#live">Live</a>
+      <a href="#turns">Turns</a>
       <a href="#results">Results</a>
       <a href="#specs">Key facts</a>
       <a class="hide-xs" href="https://github.com/1nrobotics/star-nav/blob/main/docs/QUADRUPED.md">Docs</a>
@@ -156,6 +157,67 @@
     </div>
   </section>
 
+  <section id="turns">
+    <div class="wrap">
+      <h2>Room to turn</h2>
+      <p class="sub">
+        When its next goal lies behind it, the Lite3 turns round on the spot,
+        and its legs sweep 0.40&nbsp;m from its centre. Next to a wall's end
+        that could touch: in 1 of 21 house missions, and in 4 of 40 runs in
+        generated houses. A turn guard between the planner and the robot now
+        steps to where there is 0.5&nbsp;m of room first, and then turns.
+      </p>
+      <div class="videos">
+        <figure class="plot">
+          <img src="assets/lite3-turn-before.png" width="700" height="700" loading="lazy"
+               alt="Seen from above: the Lite3 turns round next to a wall's end and a thigh touches it">
+          <figcaption>
+            <b>Before.</b> Past a wall's end and round on the spot, its centre
+            0.28&nbsp;m from it. The red dot is the contact.
+          </figcaption>
+        </figure>
+        <figure class="plot">
+          <img src="assets/lite3-turn-after.png" width="700" height="700" loading="lazy"
+               alt="Seen from above: at the same wall's end the Lite3 steps away before it turns">
+          <figcaption>
+            <b>After.</b> The same wall's end in the same house. It steps away
+            until the wall's end is 0.54&nbsp;m off, then turns. The red dot
+            is its nearest pass, 5&nbsp;cm, on the walk in.
+          </figcaption>
+        </figure>
+      </div>
+      <p class="note">
+        From above, in metres. Grey: walls and furniture. Boxes: the body
+        every half second; black: at the moment shown. Blue: the way walked;
+        orange: while told to turn on the spot. Dotted: the route to the next
+        goal (the star).
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Runs</th><th>Without the guard</th><th>With the guard</th></tr></thead>
+          <tbody>
+            <tr><td>10 generated houses, no waypoints, 40 runs each way</td><td class="warn">4 contacts</td><td class="ok">0 contacts</td></tr>
+            <tr><td>The same runs: turns that came within 10&nbsp;cm of an obstacle</td><td class="warn">32</td><td class="ok">6</td></tr>
+            <tr><td>House mission, 65 runs</td><td></td><td class="ok">65 complete, 0 contacts</td></tr>
+            <tr><td>House, no waypoints, 230 runs</td><td></td><td class="ok">0 contacts with an obstacle; no turn within 10&nbsp;cm in 1486</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        <b>How it was found.</b> A contact in one run of twenty cannot be
+        worked on by counting contacts. The simulator logs how near the robot
+        passes every obstacle, so every run has a number, and a change is
+        judged against a prediction written before the runs. Three changes
+        that looked right were measured and not taken first. The procedure
+        is a guide for coding agents in the repository,
+        <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/SKILL.md">planner-lab</a>;
+        each round of using it ends by improving the guide itself
+        (<a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/JOURNAL.md">the rounds</a>,
+        <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/RSI.md">how</a>).
+      </p>
+    </div>
+  </section>
+
   <section id="results">
     <div class="wrap">
       <h2>Results</h2>
@@ -168,9 +230,10 @@
           <table>
             <thead><tr><th>Mission</th><th>Result</th></tr></thead>
             <tbody>
-              <tr><td>House, lidar</td><td class="ok">12/12, 0 contacts, reached the platform</td></tr>
+              <tr><td>House, lidar, 65 runs</td><td class="ok">65 complete: 12/12, 0 contacts, reached the platform</td></tr>
               <tr><td>Forest, lidar</td><td class="ok">12/12, 0 contacts</td></tr>
-              <tr><td>House, no waypoints, 76 runs</td><td class="warn">74 complete: 98.6&nbsp;% of the floor mapped, back home, 0 contacts; 1 contact with a cabinet, 1 frontier given up</td></tr>
+              <tr><td>House, no waypoints, 230 runs</td><td class="warn">229 complete: 98.6&nbsp;% of the floor mapped, back home, 0 contacts; in 1 it climbed the corridor's steps and ended lying on their platform</td></tr>
+              <tr><td>10 generated houses, no waypoints, 40 runs</td><td class="ok">40 complete: 99.6&nbsp;% of the floor mapped, 0 contacts</td></tr>
             </tbody>
           </table>
         </div>
@@ -192,7 +255,8 @@
         <ul>
           <li>The pose comes from the simulator, not from odometry or SLAM.</li>
           <li>The planner does not know the gait's limits; its 15&nbsp;cm obstacle threshold is above the 7&nbsp;cm steps the policy climbs reliably.</li>
-          <li>In 1 of 21 house missions a foot touched a wall end while the robot turned round next to it.</li>
+          <li>Going up the corridor's steps on a route of its own, it can end lying on their platform: 1 of the 10 runs that climbed them. The mission goes down them: 65 of 65.</li>
+          <li>The turn guard gives a turn room; the walk up to it can still pass a wall's end within 10&nbsp;cm.</li>
           <li>Simulation only; no hardware branch yet.</li>
         </ul>
       </div>
@@ -231,6 +295,7 @@
             <dt>Planner</dt><dd>CMU local planner: one of 343 pre-computed paths</dd>
             <dt>Speed</dt><dd>Up to 0.6&nbsp;m/s</dd>
             <dt>Clearance</dt><dd>0.45&nbsp;m; 0.23&nbsp;m where nothing else is free</dd>
+            <dt>Turn guard</dt><dd>0.5&nbsp;m of room before a turn on the spot</dd>
           </dl>
         </div>
       </div>
