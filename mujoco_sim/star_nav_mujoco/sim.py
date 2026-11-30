@@ -21,6 +21,7 @@ from star_nav_mujoco import lidar as lidar_lib
 from star_nav_mujoco import overlay
 from star_nav_mujoco import protocol
 from star_nav_mujoco import robots
+from star_nav_mujoco import rooms as rooms_lib
 from star_nav_mujoco import scene
 from star_nav_mujoco import textures
 from star_nav_mujoco import world
@@ -37,6 +38,7 @@ class SimConfig:
   start: tuple[float, float, float] = (0.0, 0.0, 1.0)
   robot: str = robots.DEFAULT  # a module of robots/
   house: bool = False  # the house (house.py) instead of the forest
+  rooms: rooms_lib.Config | None = None  # a generated house (rooms.py) instead
   timestep: float = 0.002  # ground robots use their own (Robot.timestep)
   depth_range: float = 10.0  # returns beyond this are reported as 0
   cmd_timeout: float = 0.5  # hold position when commands stop (s)
@@ -54,7 +56,11 @@ class Simulator:
       obstacles: list[world.Obstacle] | None = None,
   ):
     self.cfg = cfg or SimConfig()
-    if obstacles is None and self.cfg.house:
+    self.plan = None  # of the generated house
+    if self.cfg.rooms is not None:
+      self.plan = rooms_lib.generate(
+          dataclasses.replace(self.cfg.rooms, start=self.cfg.start[:2]))
+    if obstacles is None and (self.cfg.house or self.plan is not None):
       obstacles = []
     if obstacles is None:
       obstacles = world.generate(
@@ -64,7 +70,9 @@ class Simulator:
     if self.cfg.lidar is not None:
       self.cfg.lidar = self.robot.mount_lidar(self.cfg.lidar)
     extra = ''
-    if self.cfg.house:
+    if self.plan is not None:
+      extra = self.plan.xml(self.robot.house_wall_height)
+    elif self.cfg.house:
       extra = house.xml(self.robot.house_wall_height)
     spec = self.robot.build(self.cfg, self.obstacles, extra)
     textures.apply(spec)

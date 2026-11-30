@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import signal
@@ -32,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
   from star_nav_mujoco import assets  # pylint: disable=g-import-not-at-top
   from star_nav_mujoco import lidar_models  # pylint: disable=g-import-not-at-top
   from star_nav_mujoco import robots  # pylint: disable=g-import-not-at-top
+  from star_nav_mujoco import rooms  # pylint: disable=g-import-not-at-top
 
   # What --fetch can download: robots and lidar models.
   fetchable = {n: robots.get for n in robots.names()}
@@ -54,11 +56,16 @@ def main(argv: list[str] | None = None) -> int:
   for name in fetchable:  # the earlier spelling, e.g. --fetch-lite3
     ap.add_argument(f'--fetch-{name}', dest='fetch', action='store_const',
                     const=name, help=argparse.SUPPRESS)
-  ap.add_argument('--world', choices=('forest', 'house'), default=None,
-                  help='forest (random pillars and rings) or house (rooms, a '
-                  'ramp and stairs; house.py). Default: forest (quadrotor), '
+  ap.add_argument('--world', choices=('forest', 'house', 'rooms'), default=None,
+                  help='forest (random pillars and rings), house (rooms, a '
+                  'ramp and stairs; house.py) or rooms (a house generated '
+                  'from --seed; rooms.py). Default: forest (quadrotor), '
                   'house (ground robots)')
-  ap.add_argument('--seed', type=int, default=1, help='forest seed')
+  ap.add_argument('--seed', type=int, default=1,
+                  help='of the forest or of the generated house')
+  rooms.add_arguments(ap.add_argument_group(
+      'generated house (--world rooms)',
+      'python -m star_nav_mujoco.rooms prints and draws the same house'))
   ap.add_argument('--map-size', type=float, nargs=2, default=(50.0, 50.0),
                   metavar=('X', 'Y'))
   ap.add_argument('--pillars', type=int, default=100)
@@ -137,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                               seed=args.seed, pillar_num=args.pillars,
                               ring_num=args.rings),
       start=tuple(args.start), robot=args.robot, house=args.world == 'house',
+      rooms=rooms.config(args, args.seed) if args.world == 'rooms' else None,
       draw=not args.no_viewer or bool(args.record))
   if args.sensor != 'depth':
     cfg.lidar = lidar.LidarConfig(
@@ -158,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
                'backend %s, MuJoCo %s', args.robot, len(simulator.obstacles),
                args.seed, args.sensor, os.environ['MUJOCO_GL'],
                __import__('mujoco').__version__)
+  if simulator.plan is not None:
+    logging.info('generated house: %s', json.dumps(simulator.plan.describe()))
   if simulator.lidar is not None:
     lc = simulator.cfg.lidar
     logging.info('lidar: %s, %d points per scan at %g Hz, range %g to %g m, '

@@ -59,8 +59,9 @@ cd mujoco_sim && .venv/bin/python -m star_nav_mujoco --help
 | `--robot` | quadrotor | `quadrotor`, `lite3` (quadruped) or `t1` (humanoid), see below |
 | `--fetch NAME` | | Download the model and policy of `lite3` or `t1`, or the beam table of the `mid360` lidar model, then exit |
 | `--describe ROBOT` | | Print the robot's description (size, lidar mount, standing height, speed limits) as the file the launch files load, `star_nav_bringup/config/robots/<robot>.yaml`, then exit |
-| `--world` | forest | `forest` or `house` (rooms, ramp, platform, stairs; `house.py`) |
-| `--seed` | 1 | Forest layout |
+| `--world` | forest | `forest`, `house` (rooms, ramp, platform, stairs; `house.py`) or `rooms` (a generated house, one per seed; `rooms.py`, see [Generated houses](#generated-houses)) |
+| `--seed` | 1 | Forest layout, or which generated house |
+| `--rooms-size X Y`, `--rooms-count MIN MAX`, `--clutter C`, `--no-terrain` | 11 11, 2 4, 0.5, off | `--world rooms` only: plot (m), fewest and most rooms, furniture (0 none, 1 about a piece per 4 m2), no ramp and steps |
 | `--map-size X Y` | 50 50 | Forest extent (m) |
 | `--pillars`, `--rings` | 100, 50 (lite3, t1: 0 rings) | Obstacle counts |
 | `--start X Y Z` | 0 0 1 (walking robots ignore Z) | Spawn and initial hover point |
@@ -150,6 +151,28 @@ walking robots ([docs/QUADRUPED.md](../docs/QUADRUPED.md)).
 The house (`--world house`, 11 x 11 m) fits the default 9 m lawnmower
 mission: a furnished room with a table to walk under, and a corridor on one
 row with a ramp up to a 0.21 m platform and three steps down.
+
+### Generated houses
+
+`--world rooms --seed N` builds a house from the seed instead: 2 to 4 rooms
+with doors between them, furniture by kind of room, and a corridor with a
+ramp, a platform and 7 cm steps that the robot can also walk round. A seed
+names one house for every robot; only the walls' height follows the robot.
+
+```bash
+.venv/bin/python -m star_nav_mujoco --robot lite3 --world rooms --seed 7
+.venv/bin/python -m star_nav_mujoco.rooms --seed 7 --ascii      # draw it, no simulator
+.venv/bin/python -m star_nav_mujoco.rooms --seeds 1-200         # generate and check a range
+```
+
+Each house is checked before it is used: on a grid made from its geoms, a
+disc of the robot's clearance (0.45 m) starting at the robot's start must
+reach every free cell, every room and every door without using the
+corridor. `python -m star_nav_mujoco.rooms` prints the house and the check
+as one line of JSON (`--full`: every footprint). They are for frontier
+exploration (`explore:=frontier`); the waypoint mission's rows would cross
+their walls. How to use and change them:
+[skills/room-worlds](../skills/room-worlds/SKILL.md).
 
 ## T1 humanoid
 
@@ -265,7 +288,8 @@ override with `MUJOCO_GL=egl|osmesa|glfw`.
 cd mujoco_sim && .venv/bin/python -m pytest
 ```
 
-They cover world generation, the wire protocol, hover, step response,
+They cover world generation (the forest, and the generated houses with their
+check), the wire protocol, hover, step response,
 trajectory tracking, command timeout, collision detection and the depth
 camera geometry (pixels back-projected through the published pose and
 intrinsics must land on the ground plane and on the pillar surface).
