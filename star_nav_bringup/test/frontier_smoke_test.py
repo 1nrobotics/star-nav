@@ -5,6 +5,10 @@ Triggers exploration and checks that it reaches FINISH without giving up a
 frontier, that the explorer's map then covers ~min_coverage of ~area (xmin,
 ymin, xmax, ymax: the floor of the place), that the robot ended where it
 started and, with ~contacts_topic set, that it never bumped into anything.
+
+~not_counted lists rectangles of ~area that are left out of the coverage
+(xmin, ymin, xmax, ymax of each, one after another): the footprints of
+furniture in a generated house, whose inside no lidar sees.
 """
 
 import threading
@@ -34,6 +38,7 @@ class FrontierSmokeTest(unittest.TestCase):
 
         self.odom_topic = rospy.get_param("~odom_topic", "/drone_0_visual_slam/odom")
         self.area = rospy.get_param("~area", [-5.4, -5.4, 5.4, 5.4])
+        self.not_counted = np.reshape(rospy.get_param("~not_counted", []), (-1, 4))
         self.min_coverage = rospy.get_param("~min_coverage", 0.95)
         self.home_tolerance = rospy.get_param("~home_tolerance", 0.6)
         self.startup_timeout = rospy.get_param("~startup_timeout", 60.0)
@@ -91,14 +96,19 @@ class FrontierSmokeTest(unittest.TestCase):
         self.fail("Timed out after %.0f s waiting for %s" % (timeout, what))
 
     def coverage(self, msg):
-        """Fraction of the cells of ~area that are free or an obstacle."""
+        """Fraction of the counted cells of ~area that are free or an obstacle."""
         grid = np.array(msg.data, np.int8).reshape(msg.info.height, msg.info.width)
         res, o = msg.info.resolution, msg.info.origin.position
         x = o.x + (np.arange(msg.info.width) + 0.5) * res
         y = o.y + (np.arange(msg.info.height) + 0.5) * res
-        part = grid[np.ix_((y >= self.area[1]) & (y <= self.area[3]),
-                           (x >= self.area[0]) & (x <= self.area[2]))]
-        return float((part >= 0).mean()), float((part == 0).sum()) * res * res
+        in_x = (x >= self.area[0]) & (x <= self.area[2])
+        in_y = (y >= self.area[1]) & (y <= self.area[3])
+        part = grid[np.ix_(in_y, in_x)]
+        counted = np.ones(part.shape, bool)
+        for x0, y0, x1, y1 in self.not_counted:
+            counted[np.ix_((y[in_y] >= y0) & (y[in_y] <= y1),
+                           (x[in_x] >= x0) & (x[in_x] <= x1))] = False
+        return float((part[counted] >= 0).mean()), float((part == 0).sum()) * res * res
 
     def test_frontier_exploration(self):
         rospy.wait_for_message(self.odom_topic, Odometry, timeout=self.startup_timeout)

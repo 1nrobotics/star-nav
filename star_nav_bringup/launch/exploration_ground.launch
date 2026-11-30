@@ -20,6 +20,11 @@
          world:=forest      the quadrotor's pillar forest instead of the
                             default house (rooms with furniture, a ramp, a
                             platform and stairs; mujoco_sim/star_nav_mujoco/house.py)
+         world:=rooms seed:=7
+                            a generated house of the same size, one per
+                            seed (rooms.py, skills/room-worlds). For
+                            explore:=frontier: the waypoint mission's rows
+                            would cross its walls
          explore:=frontier  no preset waypoints: the robot maps the place by
                             walking to what it has not seen yet
                             (scripts/frontier_explorer.py).
