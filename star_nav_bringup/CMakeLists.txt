@@ -10,6 +10,7 @@ install(DIRECTORY launch config test
 )
 
 catkin_install_python(PROGRAMS scripts/planners/cmu/cmu_waypoint_router.py
+  scripts/planners/cmu/cmu_turn_guard.py
   scripts/frontier_explorer.py
   scripts/trace_recorder.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}

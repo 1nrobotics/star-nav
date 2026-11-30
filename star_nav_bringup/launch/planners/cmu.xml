@@ -6,7 +6,8 @@
 
            lidar scans (world frame) -> terrainAnalysis -> /terrain_map
            /terrain_map, waypoint    -> localPlanner    -> /path
-           /path                     -> pathFollower    -> /cmd_vel
+           /path                     -> pathFollower    -> /cmd_vel_planned
+           /cmd_vel_planned          -> cmu_turn_guard.py -> /cmd_vel
 
          The local planner looks 3 m ahead; scripts/planners/cmu/cmu_waypoint_router.py
          gives it waypoints along a route around the walls.
@@ -42,6 +43,10 @@
          free. -->
     <arg name="cmu_path_scale"/>
     <arg name="cmu_min_path_scale"/>
+    <!-- Before a turn on the spot the robot steps to where its centre is
+         this far from every obstacle: its reach in a turn and 0.1 m.
+         0: it turns where it stands -->
+    <arg name="cmu_turn_room"/>
     <!-- The waypoint router's grid -->
     <arg name="map_size_x"/>
     <arg name="map_size_y"/>
@@ -133,6 +138,7 @@
 
     <node pkg="local_planner" type="pathFollower" name="pathFollower" output="screen" required="true">
         <remap from="/state_estimation" to="$(arg odom)"/>
+        <remap from="/cmd_vel" to="/cmd_vel_planned"/>
         <param name="sensorOffsetX" type="double" value="0.0"/>
         <param name="sensorOffsetY" type="double" value="0.0"/>
         <param name="pubSkipNum" type="int" value="1"/>
@@ -162,6 +168,20 @@
         <param name="autonomyMode" type="bool" value="true"/>
         <param name="autonomySpeed" type="double" value="$(arg max_vel)"/>
         <param name="joyToSpeedDelay" type="double" value="2.0"/>
+    </node>
+
+    <!-- Between the path follower and the robot: room before a turn on the
+         spot (the path follower turns the robot where it stands, and the
+         local planner checks the path, not the turn). turn_room 0: every
+         command passes unchanged -->
+    <node pkg="star_nav_bringup" type="cmu_turn_guard.py" name="cmu_turn_guard" output="screen" required="true">
+        <remap from="cmd_planned" to="/cmd_vel_planned"/>
+        <remap from="cmd_vel" to="/cmd_vel"/>
+        <remap from="odom" to="$(arg odom)"/>
+        <remap from="terrain_map" to="/terrain_map"/>
+        <param name="obstacle_height" value="$(arg cmu_obstacle_height)"/>
+        <param name="turn_room" value="$(arg cmu_turn_room)"/>
+        <param name="reach" value="$(eval max(arg('cmu_turn_room') - 0.1, 0.0))"/>
     </node>
 
     <!-- The exploration manager's goals as waypoints the local planner can

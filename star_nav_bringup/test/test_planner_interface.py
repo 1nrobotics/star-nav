@@ -19,7 +19,8 @@ import yaml
 
 LAUNCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "launch")
 EGO = {"drone_0_ego_planner_node", "drone_0_traj_server"}
-CMU = {"terrainAnalysis", "localPlanner", "pathFollower", "cmu_waypoint_router"}
+CMU = {"terrainAnalysis", "localPlanner", "pathFollower", "cmu_turn_guard",
+       "cmu_waypoint_router"}
 # robot type -> its planner
 PLANNERS = {"aerial": "ego", "legged": "cmu"}
 ROBOTS = {"sim": "aerial", "mujoco": "aerial", "lite3": "legged", "t1": "legged"}
@@ -108,6 +109,12 @@ class PlannerInterfaceTest(unittest.TestCase):
         self.assertEqual(cmu.remaps("localPlanner")["/registered_scan"],
                          cmu.remaps("mujoco_bridge")["lidar_cloud"])
         self.assertEqual(cmu.remaps("mujoco_bridge")["cmd_vel"], "/cmd_vel")
+        # The path follower's command reaches the robot through the turn guard.
+        planned = cmu.remaps("pathFollower")["/cmd_vel"]
+        self.assertNotEqual(planned, "/cmd_vel")
+        self.assertEqual(cmu.remaps("cmu_turn_guard")["cmd_planned"], planned)
+        self.assertEqual(cmu.remaps("cmu_turn_guard")["cmd_vel"], "/cmd_vel")
+        self.assertEqual(cmu.remaps("cmu_turn_guard")["odom"], odom)
 
     def test_a_backend_is_one_launch_file(self):
         """Every backend of the table is launch/planners/<name>.xml, and
@@ -158,6 +165,17 @@ class PlannerInterfaceTest(unittest.TestCase):
                     # Its route keeps its sides clear
                     self.assertGreaterEqual(p["/cmu_waypoint_router/robot_radius"],
                                             d["width"] / 2)
+                    # Room for a turn on the spot, where it is given: its
+                    # corners go round inside it, and the turn waits below
+                    # less room than that
+                    room = p["/cmu_turn_guard/turn_room"]
+                    self.assertEqual(room, {"lite3": 0.5, "t1": 0.0}[robot])
+                    if room:
+                        self.assertGreater(room, math.hypot(d["length"], d["width"]) / 2)
+                        self.assertLess(p["/cmu_turn_guard/reach"], room)
+                    # The obstacles it steps away from are the local planner's
+                    self.assertEqual(p["/cmu_turn_guard/obstacle_height"],
+                                     p["/localPlanner/obstacleHeightThre"])
         # The quadrotor's lidar, for the planner's map
         mujoco = Launch("mujoco", "sensor:=lidar").params
         self.assertEqual(mujoco["/drone_0_ego_planner_node/grid_map/lidar_offset"],

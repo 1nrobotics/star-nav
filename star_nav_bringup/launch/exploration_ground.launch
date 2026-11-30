@@ -61,6 +61,9 @@
          robot_height: returns above this are overhead, not obstacles (at
                        least its height)
          robot_radius: how close to an obstacle its route may pass
+         turn_room: before it turns on the spot it steps to where its centre
+                    is this far from every obstacle (0: it turns where it
+                    stands)
          max_step: the highest step that is walkable (frontier exploration)
          obstacles_inflation: clearance frontier exploration keeps
          max_vel: speed the planner walks it at (m/s; at most its max_speed) -->
@@ -70,6 +73,7 @@
     <arg name="robot_width"/>
     <arg name="robot_height"/>
     <arg name="robot_radius"/>
+    <arg name="turn_room" default="0.0"/>
     <arg name="max_step"/>
     <arg name="obstacles_inflation"/>
     <arg name="max_vel"/>
@@ -212,6 +216,7 @@
         <arg name="cmu_obstacle_height" value="$(arg cmu_obstacle_height)"/>
         <arg name="cmu_path_scale" value="$(arg cmu_path_scale)"/>
         <arg name="cmu_min_path_scale" value="$(arg cmu_min_path_scale)"/>
+        <arg name="cmu_turn_room" value="$(arg turn_room)"/>
         <!-- Waypoints at body height -->
         <arg name="altitude" value="$(arg altitude)"/>
         <arg name="max_vel" value="$(arg max_vel)"/>
@@ -249,6 +254,7 @@
         <param name="file" value="$(optenv STAR_NAV_TRACE)"/>
         <remap from="odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
         <remap from="cmd_vel" to="/cmd_vel"/>
+        <remap from="cmd_planned" to="/cmd_vel_planned"/>
         <remap from="goal" to="/move_base_simple/goal"/>
         <remap from="way_point" to="/way_point"/>
         <remap from="route" to="/cmu_route"/>

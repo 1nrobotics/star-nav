@@ -86,11 +86,13 @@
     <arg name="visualization_max_height" default="1.8"/>
 
     <!-- Options of the cmu backend (planners/cmu.xml): height above the
-         ground from which a point is an obstacle, and the scale of its paths
-         (clearance 0.45 m and length 3 m, times it) -->
+         ground from which a point is an obstacle, the scale of its paths
+         (clearance 0.45 m and length 3 m, times it), and the room the robot
+         is given before a turn on the spot (m; 0: none) -->
     <arg name="cmu_obstacle_height" default="0.15"/>
     <arg name="cmu_path_scale" default="1.0"/>
     <arg name="cmu_min_path_scale" default="0.5"/>
+    <arg name="cmu_turn_room" default="0.0"/>
 
     <param name="/planner/backend" value="$(arg backend)"/>
     <param name="/planner/robot_type" value="$(arg robot_type)"/>
