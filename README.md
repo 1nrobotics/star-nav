@@ -38,7 +38,8 @@ flown path and the planner's occupancy map.*
 *Quadruped. Left: Lite3 on the ramp in the MuJoCo house, with its lidar
 returns and the planner's path. Right: RViz with the CMU planner's terrain
 map (green: ground to walk on; red: walls and furniture) and the path
-walked.* Full videos and the architecture are on the
+walked.* A four-minute overview video with narration, the full videos and the
+architecture are on the
 [project page](https://1nrobotics.github.io/star-nav/) (source in
 [`site/`](site/)).
 
