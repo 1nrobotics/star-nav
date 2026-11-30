@@ -1,0 +1,631 @@
+# Journal of the planner lab
+
+One entry a round, newest last. An entry has the question, the prediction
+written before the runs, the runs (the command, so that they can be made
+again), the result, the verdict by the rules of
+[SKILL.md](SKILL.md#7-decide), and under "Skill" what the round showed the
+skill to lack and what was changed in it.
+
+Bench folders are under `/tmp/star_nav_tests/lab/` (or
+`$STAR_NAV_TEST_LOG_DIR/lab/`) and are not kept; the numbers that matter
+are copied here.
+
+## Round 0 — 2026-11-30 — the instruments
+
+**Robot**: Lite3 (`legged`, the CMU planner).
+
+**Fault**: a turn next to an obstacle touches it
+([docs/QUADRUPED.md](../../docs/QUADRUPED.md#limitations)). Seen as a
+contact in 1 of 21 runs of `lite3`, 1 of 76 runs of `frontier`, and 3 of 36
+runs of frontier exploration in generated houses 1 to 10.
+
+**Question**: can the fault be measured in a run that passes?
+
+**Why it had to be asked**: two fixes were tried on 2026-11-28 by counting
+contacts. One needed 228 runs to judge and was dropped for a fault seen in
+one of them. At 1 contact in 12 to 76 runs, no change can be compared with
+another.
+
+**Built**:
+
+- `--near M` of the simulator: for each obstacle the robot comes within
+  `M` of, one line when it leaves with the smallest distance between their
+  collision geoms, the robot's part, the place, the speed and the turn
+  rate. 1105 pairs of geoms (the Lite3 in house 2) take 0.65 ms; at 50
+  measurements a second that is 3 % of real time.
+- `STAR_NAV_PARAMS`: ROS parameters from the environment, set last in
+  `exploration_ground.launch`, so that a variant needs no launch argument
+  passed down through three files.
+- `STAR_NAV_TRACE`: a recorder of the pose, the velocity command, the
+  goals, the router's waypoint and route (`trace_recorder.py`).
+- `bench.py`, `compare.py`, `show.py`.
+
+**Result**: yes. The first run with `--near 0.3` (house 2 without the
+corridor) passed with 0 contacts and had three passes under 0.15 m: 0.064 m
+(a lower leg and the bed), 0.088 m (a lower leg and a wall), 0.141 m (the
+torso and a wall's end). The second run of the same house passed with
+0.005 m between a lower leg and the bed's corner.
+
+**Skill**: version 0 written from this round.
+
+## Round 1 — 2026-11-30 — where the close passes come from, and the planner's size
+
+**Robot**: Lite3 (`legged`). **Fault**: as round 0.
+
+**Question**: what is the robot doing when it comes within 0.10 m of an
+obstacle, and does it stop when the planner takes the robot for as large
+as the circle it turns in?
+
+**Measure**: `close` and `close_turn` (passes under 0.10 m in a run, and
+those during a turn on the spot) and `near_min`. A contact is a pass of
+0 m.
+
+**Machine check** (20 cores): houses 1 to 10 without the corridor, 10 runs
+with `--jobs 1` and 20 with `--jobs 5`.
+
+| | `near_min` | `close` | `close_turn` | `time_s` | `track_m` | wall / simulated time |
+|---|---|---|---|---|---|---|
+| `--jobs 1` | 0.081 | 0.80 | 0.50 | 54.8 | 22.9 | 1.2 |
+| `--jobs 5` | 0.091 | 0.65 | 0.50 | 55.3 | 22.7 | 1.2 |
+
+Five at a time measure the same as one at a time.
+
+**The code as it is** (those 30 runs, `bench.py --name j1 --seeds 1-10
+--no-terrain`, and `--name j5 --jobs 5 --repeat 2`): 30 passed, 0 contacts,
+0 falls. 21 passes under 0.10 m, 12 under 0.05 m, the nearest 0.001 m.
+A house gives nearly the same number every time (house 4: 0.037, 0.012,
+0.022 m; house 3: 0.167, 0.170, 0.160 m): runs of one house differ far less
+than houses do.
+
+Check of the measure: none of the 30 runs showed the fault, so the runs
+cannot say that a contact is where `near_min` ends. What speaks for it: the
+nearest pass (0.001 m, 0.034 m, 0.055 m in the three runs of house 2) is at
+the bed's corner where the contact of 2026-11-30 was
+([docs/QUADRUPED.md](../../docs/QUADRUPED.md#limitations)).
+
+**Mechanism** (`show.py --pass 1` on house 2, and the count over all 21
+passes under 0.10 m):
+
+1. The Lite3 walks at 0.6 m/s to a frontier. Its centre is 0.3 to 0.4 m
+   from a door's jamb or a piece of furniture (trace: `pose`).
+2. The frontier is seen and the explorer sends the next goal (trace:
+   `goal`), which lies at the robot's side or behind it.
+3. The path follower stops the walk and turns the robot on the spot
+   (trace: `cv` 0, `cw` 0.7), 1 to 2 s after the goal came.
+4. The turn takes a circle of 0.36 m round the centre and the legs more: a
+   lower leg passes the obstacle (log: `Near at ... SHANK`).
+
+19 of the 21 passes are this: 15 during the turn, 4 in the half second
+before or after it (`how` says `walk`, the speed is under 0.2 m/s and the
+goal 1.4 to 2.2 s old). 15 of the 21 are at a wall's end: a frontier
+behind a door is seen from the doorway, so the goal changes there. The
+other 2 of the 21 are a hind thigh passing a wall's end at 0.55 m/s with a
+goal 17 to 20 s old: the route round the corner, not a turn on the spot.
+
+Not shown by anything: why the robot's centre is 0.3 m from the obstacle
+at link 1. The router keeps its route 0.25 m clear (`robot_radius`) and
+checks its straight line to the waypoint against that only; the local
+planner's paths go down to 0.5 of their scale, 0.225 m clear
+(`minPathScale`). Which of the two lets the robot that near is this
+round's test.
+
+**Prediction** (written before the runs):
+
+| Variant | Parameters | If the mechanism is right |
+|---|---|---|
+| `r40` | `cmu_waypoint_router: {robot_radius: 0.40}` | `close_turn` from 0.5 to under 0.15 a run; `near_min` from 0.09 to over 0.13 m; `time_s` within 5 % |
+| `s75` | `localPlanner: {minPathScale: 0.75}` (CMU's own default; 0.34 m clear) | the 2 passes at walking speed go; `close_turn` falls less than with `r40`, because the route still passes at 0.25 m |
+| `r40s75` | both | the least of the three |
+
+Wrong if `close_turn` stays over 0.3 with `r40s75`: then the place of the
+turn does not follow from either size. Costs to look for: longer ways
+(`track_m`, `time_s`), goals the router finds no route to (its `route`
+empty: a frontier nearer than 0.40 m to an obstacle; the explorer keeps
+its goals 0.40 m clear), frontiers given up, lower coverage.
+
+**Runs**: houses 1 to 20 without the corridor, each variant once, the four
+taking turns house by house (80 runs, 27 minutes).
+
+```bash
+skills/planner-lab/scripts/bench.py --name r1 --seeds 1-20 --no-terrain --jobs 5 \
+    --variant base='{}' --variant r40='{cmu_waypoint_router: {robot_radius: 0.40}}' \
+    --variant s75='{localPlanner: {minPathScale: 0.75}}' \
+    --variant r40s75='{cmu_waypoint_router: {robot_radius: 0.40}, localPlanner: {minPathScale: 0.75}}'
+```
+
+**Result**:
+
+| Variant | Passed | Contacts | `near_min` | `close` | `close_turn` | `time_s` | `near_min` against the base: better, worse (p) |
+|---|---|---|---|---|---|---|---|
+| `base` | 20 | 0 | 0.123 | 0.40 | 0.30 | 47.0 | |
+| `r40` | 20 | 0 | 0.156 | 0.25 | 0.25 | 46.6 | 17, 3 (0.003) |
+| `s75` | 20 | 0 | 0.134 | 0.30 | 0.20 | 48.9 | 12, 8 (0.50) |
+| `r40s75` | 19 | 1 | 0.158 | 0.25 | 0.20 | 44.9 | 15, 5 (0.04) |
+
+`close` and `close_turn` differ from the base in 3 to 5 of the 20 houses;
+no `p` is under 0.25.
+
+**Verdict**:
+
+- `r40`: rule 1 holds for `near_min` only. Rule 2 fails: `close_turn` was
+  to go under 0.15 and is 0.25. Not understood, not taken.
+- `s75`: no measure moved. No.
+- `r40s75`: a contact in house 2 (a thigh and a wall's end, in a turn on
+  the spot 2.9 s after a new goal, the robot's centre 0.28 m from the
+  wall's end). No.
+
+The mechanism's links 2 to 4 stand: the passes that are left are the same
+turns. Link 1's guess was wrong: the router's radius does not set where
+the robot's centre is when the goal changes. In the close turns the centre
+was 0.30 to 0.52 m from the obstacle with the base and 0.35 to 0.52 m with
+`r40` (median 0.43 and 0.44 m). The router gives a waypoint up to 3 m
+ahead; the way there is the local planner's, and the router's radius only
+moves the waypoint.
+
+Measured on the way: in a turn on the spot the Lite3 reaches up to 0.40 m
+from its centre (a lower leg; the box of its body alone is 0.36 m). A turn
+with 0.10 m to spare needs the centre 0.50 m from everything.
+
+**Skill** (what the round showed it to lack):
+
+1. I counted the passes by phase, obstacle, part and goal age with a
+   snippet, twice. Now `passes.py`, tried on the 30 runs of the machine
+   check: 19 of 21 in turns, as counted by hand.
+2. `how` called 4 of the 21 passes `walk` that were the half second before
+   or after a turn. Each pass now has `turn_dt` (seconds to the nearest
+   turn on the spot), and `lab.phase` counts a pass within 1 s of a turn as
+   that turn's.
+3. I worked out by hand, from three passes, how far the robot's centre was
+   from the obstacle. Each pass now has `centre`, and `passes.py` prints
+   the room the turns had and the room they took. This is the number that
+   refuted the prediction, and it was in the base's runs before any
+   variant ran: half the close turns already had more than the 0.40 m that
+   `r40` asks for. Step 5 now says to look, in the base's bad passes, at
+   the quantity the change acts through, before running anything.
+4. 13 of the 20 houses had no pass under 0.10 m with the base, and the
+   counts `close` and `close_turn` differed from the base in 3 to 5
+   houses: no verdict possible. Step 3 now ends by naming the worlds that
+   show the measure (`passes.py` lists the others as `quiet`), and step 6
+   runs the variants on those with `--repeat`, and on some quiet ones for
+   the costs.
+5. `near_min` moved with `r40` (p 0.003) and the turns did not: it mixes
+   the passes while walking with those in turns. `compare.py` now has
+   `near_turn`, the nearest pass in a turn. On this round's runs: `r40`
+   +0.005 m, better in 9 houses and worse in 5 (p 0.42). That is the
+   round's result in one line, and it was found after the runs; it does
+   not change the verdict.
+6. `show.py --pass` wrote a picture with a blank page under the drawing
+   (labels outside the frame counted for its size). Fixed.
+7. `compare.py` now shows `problems` (frontiers given up), the cost round
+   2 looks for.
+
+## Round 2 — 2026-11-30 — the local planner's own check of a turn
+
+**Robot**: Lite3 (`legged`). **Fault**: as round 0.
+
+**Question**: does the turn keep clear when the local planner checks, as
+CMU's code can (`checkRotObstacle`), that the robot has room to turn, with
+the room the Lite3 was measured to take?
+
+**Measure**: `near_turn` and `close_turn`, on the houses that show them.
+From the 50 runs of the base so far, houses 1, 2, 4, 6, 7 and 8 have a turn
+under 0.10 m in 21 of their 24 runs (`near_turn` 0.047 m, `close_turn`
+1.04 a run); houses 11 and 16 are at the limit (0.097 and 0.106 m, one run
+each). Houses 3, 5, 9, 10, 12 and 13 have none: they are run for the costs.
+
+**Mechanism**: as round 1, links 2 to 4. The check under test acts on
+link 3: with it the local planner drops the paths whose direction the
+robot cannot turn to because an obstacle is inside the circle of its box
+(`vehicleLength`, `vehicleWidth`). Tried on 2026-11-28 with the box of the
+body (0.61 by 0.39 m: a circle of 0.36 m) and judged by contacts: "no
+better", and one stop without a path.
+
+Checked on the base's data before running (round 1's lesson): of the 44
+turn passes under 0.15 m, the centre was nearer than 0.36 m to the
+obstacle in 10 and nearer than 0.50 m in 36. A circle of 0.36 m can act on
+10 of 44; one of 0.50 m on 36.
+
+**Prediction** (written before the runs):
+
+| Variant | Parameters | If the mechanism is right |
+|---|---|---|
+| `rot36` | `localPlanner: {checkRotObstacle: true}` | `close_turn` falls by a quarter at most (1.04 to 0.8 a run or more) |
+| `rot50` | the same and `vehicleLength: 0.84, vehicleWidth: 0.54` (a circle of 0.50 m, the same shape) | `close_turn` under 0.25 a run in houses 1, 2, 4, 6, 7, 8; `near_turn` there from 0.047 to over 0.10 m, better in all six |
+
+Wrong if `close_turn` with `rot50` stays over 0.5: then the robot turns
+although the check forbids it (the path follower turns towards a path the
+planner already gave), or the check does not see the obstacle.
+
+Costs to look for: the robot standing with no path (the explorer gives a
+frontier up after 6 s: `problems`, `frontiers`, `coverage`), `time_s` more
+than 10 % up, a run that does not end. An obstacle at the robot's side
+nearer than 0.27 m is inside the larger box and is not checked.
+
+**Runs**: houses 1, 2, 4, 6, 7, 8, 11 and 16 three times each, then houses
+3, 5, 9, 10, 12 and 13 once, the three variants in turn (90 runs):
+
+```bash
+skills/planner-lab/scripts/bench.py --name r2 --seeds 1,2,4,6,7,8,11,16 --repeat 3 \
+    --no-terrain --jobs 5 --variant base='{}' \
+    --variant rot36=@rot36.yaml --variant rot50=@rot50.yaml
+skills/planner-lab/scripts/bench.py --name r2q --seeds 3,5,9,10,12,13 \
+    --no-terrain --jobs 5 --variant base='{}' \
+    --variant rot36=@rot36.yaml --variant rot50=@rot50.yaml
+skills/planner-lab/scripts/compare.py /tmp/star_nav_tests/lab/r2 /tmp/star_nav_tests/lab/r2q
+```
+
+**Result**:
+
+| | `base` | `rot36` | `rot50` |
+|---|---|---|---|
+| Runs passed, of 30 | 30 | 26 | 16 |
+| Runs with a contact | 0 | 4 | 6 |
+| Houses 1, 2, 4, 6, 7, 8 (18 runs): `close_turn` a run | 0.78 | 0.78 | 0.56 |
+| The same: `near_turn`, m | 0.071 | 0.056 | 0.103 |
+| The same: `time_s` | 54.2 | 66.8 | 56.3 |
+| The same: frontiers given up a run (`problems`) | 0 | 1.83 | 1.67 |
+| Houses 11, 16 (6 runs): passed | 6 | 6 | 1 |
+| Quiet houses (6 runs): passed | 6 | 6 | 4 |
+
+No measure differs from the base's with `p` under 0.05, in either
+direction (8 worlds). What differs is the fault itself and the test's
+verdict.
+
+**Verdict**: both fail, and not by rule 1: they make the fault.
+
+- `rot50`: the prediction (`close_turn` under 0.25) fails at 0.56, and 14
+  of 30 runs do not pass: "did not get home" in houses 3, 8, 10, 11 and 16
+  (every run of 8 and 16), frontiers given up in houses 2, 4 and 10.
+- `rot36`: `close_turn` as the base's, as predicted, and house 1 fails in
+  3 runs of 3 at one box, (0.27, -1.61), with a contact each time.
+- The ten contacts have one form: the robot stays within 0.3 m of the
+  obstacle for 9 to 107 s and touches it with a leg or a foot at 0.02 to
+  0.08 m/s, its centre 0.19 to 0.38 m away. In the one read second by
+  second (`rot50`, house 16, `show.py --pass 1 --rows`) it is told to
+  turn one way, then the other, then to walk 0.2 m, and again. With the
+  check the local planner has no path it allows from where the robot
+  stands (a guess: nothing logs which paths the check dropped), and the
+  robot stays beside the obstacle until the explorer gives the frontier
+  up. The check forbids a turn; it does not move the robot to where it
+  can turn.
+
+What the turn needs is room at the place where it starts. Nothing tried so
+far gives it that: the router's radius moves the waypoint (round 1), the
+local planner's check forbids the turn (this round).
+
+**Skill**:
+
+1. `compare.py` lists, under each variant, the runs that failed or
+   touched, with the test's reason. Event: the table of means showed
+   `rot50`'s `near_turn` as better than the base's (0.103 against 0.071)
+   while 14 of its 30 runs had failed; I found the failures with a script
+   written on the spot.
+2. `show.py --rows`: the trace round a pass as a table (pose, speed,
+   command, goals, states). Event: the drawing of a contact showed where;
+   to see that the robot was told to turn to and fro I printed the trace
+   by hand.
+3. `bench.py --drop N`: a variant stops running once N more of its runs
+   than of the base's have failed or touched. Event: `rot50` had failed 7
+   of its first 15 runs, and 15 more were run to learn nothing new (a
+   sixth of the bench).
+4. SKILL.md, step 6: a variant of more than one parameter goes in a file,
+   `--variant name=@file.yaml`. Event: the bench did not start, the shell
+   had split `{a: 1, b: 2}` at the comma.
+5. SKILL.md, step 7: read the failed runs before the measures. A variant
+   whose runs fail has fewer close passes because it walks less.
+6. "What the rounds have shown" has the result.
+
+## Round 3 — 2026-11-30 — a step away before the turn
+
+**Robot**: Lite3 (`legged`). **Fault**: as round 0.
+
+**Question**: does the turn keep clear when the robot first steps to where
+it has room?
+
+**Measure**: `near_turn` and `close_turn`, on the houses of round 2. And
+the quantity the change acts through, which no script gave: the room a
+turn begins with (the distance from the robot's centre to the nearest
+obstacle). `turns.py` is new for it.
+
+**Checked on the runs there are** (the base's 80 runs of rounds 1 and 2,
+`turns.py j1 j5 r1 r2 r2q --variant base`):
+
+| The turn began with | Turns | Came within 0.10 m | Nearest, m |
+|---|---|---|---|
+| under 0.40 m of room | 18 | 11 | 0.001 |
+| 0.40 to 0.50 m | 117 | 32 | 0.012 |
+| over 0.50 m | 268 | 0 | 0.107 |
+
+The room at the start decides it: no turn of 268 that began with 0.50 m
+came within 0.10 m. For each of the 135 that began with less, the room was
+a step away: 0.06 m (median), 0.18 m at most, going where the room grows.
+The close pass comes 1.3 s (median; 0.3 s the earliest) after the turn
+begins.
+
+Also checked, and dropped without a run: the path follower's `dirDiffThre`
+(0.2 rad; the robot walks while it turns when the path's direction is
+within it). Of the 43 turns with a close pass, 12 were of less than
+0.6 rad; the other 31 would stay turns on the spot at 0.6.
+
+**Change**: `cmu_turn_guard.py`, a node between the path follower and the
+robot (`planner/cmu` is not touched). While the planner asks for a turn on
+the spot and a point of the terrain map is nearer than `turn_room` to the
+robot's centre, it sends a velocity towards where the room is larger
+(forward and sideways, up to 0.3 m/s) and holds the turn rate back: none
+at `reach` (0.40 m) of room or less, all of it at `turn_room`. No step
+that gives more room, or 3 s gone: the turn as asked. `turn_room` 0 (the
+default): every command passes unchanged, and that is `base`.
+
+The trace now has what the planner asked (`cv`, `cw`, as before) and, where
+the guard changed it, what was sent (`sv`, `sy`, `sw`): `how` and
+`near_turn` are read from what the planner asked, the same for every
+variant.
+
+**Prediction** (written before the bench; one run each of `base` and
+`guard50` in house 2 had been made to see that the node runs):
+
+| Variant | Parameters | If the mechanism is right |
+|---|---|---|
+| `guard50` | `cmu_turn_guard: {turn_room: 0.5}` | Houses 1, 2, 4, 6, 7, 8: `close_turn` from 0.8 to 1.0 a run to under 0.2; `near_turn` from 0.05 to 0.07 m to over 0.10 m, better in all six. Of the turns that begin with less than 0.50 m, under 1 in 20 comes within 0.10 m (base: 1 in 3). `time_s` within 5 % |
+| `guard50n` | the same and `reach: 0.0` (the turn does not wait) | Between `base` and `guard50`: the pass comes 1.3 s into the turn and the step takes 0.3 to 0.6 s, so some turns get there first |
+
+Wrong if `close_turn` with `guard50` stays over 0.4: then the robot does
+not step as told while it turns (the trace's `sy` against where it went),
+or the terrain map does not have the obstacle (the guard's log line gives
+the room it saw; `turns.py` the room there was).
+
+Costs to look for: `time_s` (a wait of up to 3 s a turn); the robot off
+its path after the step (`problems`, `passed`); a step towards something
+the terrain map does not hold (lower than 0.15 m). The houses here have no
+corridor: the steps are for rule 4.
+
+**Runs**: as round 2, the three variants in turn (90 runs):
+
+```bash
+skills/planner-lab/scripts/bench.py --name r3 --seeds 1,2,4,6,7,8,11,16 --repeat 3 \
+    --no-terrain --jobs 5 --drop 4 --variant base='{}' \
+    --variant guard50='{cmu_turn_guard: {turn_room: 0.5}}' --variant guard50n=@guard50n.yaml
+skills/planner-lab/scripts/bench.py --name r3q --seeds 3,5,9,10,12,13 \
+    --no-terrain --jobs 5 --drop 3 --variant base='{}' \
+    --variant guard50='{cmu_turn_guard: {turn_room: 0.5}}' --variant guard50n=@guard50n.yaml
+skills/planner-lab/scripts/compare.py /tmp/star_nav_tests/lab/r3
+skills/planner-lab/scripts/turns.py /tmp/star_nav_tests/lab/r3 /tmp/star_nav_tests/lab/r3q
+```
+
+(`base` was the code with `turn_room` 0, the default when these ran.)
+
+**Result**:
+
+| | `base` | `guard50` | `guard50n` |
+|---|---|---|---|
+| Runs passed, of 30 | 30 | 30 | 30 |
+| Runs with a contact | 0 | 0 | 0 |
+| Houses 1, 2, 4, 6, 7, 8 (18 runs): `close_turn` a run | 0.89 | 0.00 | 0.00 |
+| The same: `near_turn`, m | 0.058 | 0.144 | 0.142 |
+| The same: the nearest pass of all 18 runs, m | 0.017 | 0.092 | 0.110 |
+| The same: `time_s` | 52.8 | 52.6 | 54.0 |
+| Houses 11, 16 (6 runs): `close_turn`; `near_turn`, m | 0.67; 0.115 | 0; 0.158 | 0; 0.161 |
+| Quiet houses (6 runs): `near_turn`, m; `time_s` | 0.225; 48.7 | 0.199; 49.5 | 0.190; 47.8 |
+| Turns that began with less than 0.50 m of room | 52 | 56 | 51 |
+| Of those, came within 0.10 m of an obstacle | 19 | 0 | 0 |
+| The room at their end, m (median) | 0.47 | 0.51 | 0.52 |
+| Turns that began with 0.50 m or more; came within 0.10 m | 97; 0 | 92; 0 | 92; 0 |
+
+Against the base, over the 8 houses that show the measure: `near_turn`
++0.075 m with either variant, better in 8 of 8 (`p` = 0.008);
+`close_turn` better in 7, worse in none (`p` = 0.016); `time_s` -0.3 s
+(`guard50`, better in 3, worse in 2) and +0.8 s (`guard50n`, better in 2,
+worse in 6, `p` = 0.29); `coverage`, `problems`, `passed` the same. Over
+the 6 quiet houses nothing differs (`near_turn` better in 2, worse in 4,
+`p` = 0.69; all of it over 0.15 m).
+
+The one pass under 0.10 m left with a guard: 0.092 m from a wall's end,
+walking through a door at 0.41 m/s (`guard50`, house 2). Not a turn.
+
+**Verdict**:
+
+- `guard50` passes rules 1 to 3. Rule 1: `near_turn` better in 8 of 8.
+  Rule 2: every number of the prediction held (`close_turn` 0.00 for under
+  0.2; `near_turn` 0.144 m for over 0.10 m, better in each of the six; 0
+  of 56 short turns within 0.10 m for under 1 in 20; `time_s` 0.4 % off).
+  Rule 3: nothing got worse. The guard changed the command in 61 turns of
+  148; 56 began with less than 0.50 m and ended with 0.51 m (median).
+- `guard50n`: the prediction was wrong. It is not between the two: it does
+  as well as `guard50`. The step is done before the corners come round
+  (the pass came 1.3 s into a turn; a step of 0.06 m at 0.1 to 0.3 m/s
+  takes less). The wait
+  buys nothing that these runs can show; it is kept in the default because
+  the turns that begin under 0.40 m are few here (6) and it cost no time.
+- With the base's 110 runs of rounds 1 to 3: 365 turns began with 0.50 m
+  or more and none came within 0.10 m; 187 began with less and 62 did.
+- Rules 4 and 5 are the next entry: the guard as the Lite3's default
+  (`turn_room` 0.5 in `exploration_lite3.launch`), with the corridor.
+
+**Skill**:
+
+1. `turns.py`: every turn on the spot by the room it began with, how near
+   it came and the room at its end; for the short ones, the step to where
+   there is room. With `lab.room` and `lab.step_to_room`. Event: step 5
+   says to look at the quantity the change acts through in the base's
+   runs; no script gave the room of a turn, and I computed the table of
+   403 turns by hand. The same table from the variants' runs is the check
+   of rule 2.
+2. `turns.py` gives a pass to one turn, the nearest in time. Event: the
+   base's table showed one close pass among the turns with room; it was
+   the pass of the turn before, 0.8 s earlier, counted for both.
+3. The trace has the command the planner asked and, where a node changed
+   it, the command sent (`sv`, `sy`, `sw`), paired by the message's stamp;
+   `show.py --rows` prints both. Event: the guard changes the command that
+   `how` and `near_turn` are read from, so a guarded turn would have
+   counted as walking and left the measure. Paired by stamp because the
+   first version sampled the two topics apart and showed the base
+   "changing" 3 turns.
+4. SKILL.md, steps 4, 5 and 7 name `turns.py`; "What the rounds have
+   shown" has the room rule.
+5. Question 5 of step 8 (what did the round not use): `passes.py`'s
+   "places that come up in more than one run" was not read in rounds 2
+   and 3. One more round without and it goes.
+
+## Round 4 — 2026-11-30 — the guard as the Lite3's default, and the fault itself
+
+**Robot**: Lite3 (`legged`). **Fault**: as round 0, and its two rows in
+[docs/TESTING.md](../../docs/TESTING.md#failures-that-do-not-happen-every-time).
+
+**Question**: with `turn_room` 0.5 as the Lite3's own setting
+(`exploration_lite3.launch`), does the contact stay away in the tests that
+showed it (rule 4), and does the corridor cost anything (rule 3; rounds 1
+to 3 ran without it)?
+
+**Measure**: the fault itself (`touched`), `fell` and `passed`. `near_turn`
+and `turns.py` as round 3, to see that the guard does in these worlds what
+it did there.
+
+**Prediction** (the rule was fixed before; the numbers needed are those of
+"Claiming a fix"):
+
+| Scenario | The fault showed in | Runs without it needed |
+|---|---|---|
+| Frontier exploration, generated houses 1 to 10 with the corridor | 3 of 36 runs (before this round) | 36 |
+| `lite3` (the waypoint mission, fixed house): the wall's end | 1 of 21 | 63 |
+| `frontier` (fixed house): the cabinet | 1 of 76 | 228 |
+
+Wrong if a run touches in a turn on the spot. A fall on the corridor's
+steps is a known fault of its own (2 of 26 runs before this round): more
+falls with the guard than without it would be a cost of the guard.
+
+**Runs**: `guard` is the code as it is now; `off` sets the guard's
+`turn_room` to 0.
+
+```bash
+skills/planner-lab/scripts/bench.py --name r4c --seeds 1-10 --repeat 4 --jobs 5 \
+    --variant off='{cmu_turn_guard: {turn_room: 0.0}}' --variant guard='{}'
+skills/planner-lab/scripts/bench.py --name r4m --test mission --world house --repeat 65 \
+    --jobs 5 --variant guard='{}'
+skills/planner-lab/scripts/bench.py --name r4f --test frontier --world house --repeat 230 \
+    --jobs 5 --variant guard='{}'
+skills/planner-lab/scripts/compare.py /tmp/star_nav_tests/lab/r4c --base off
+```
+
+**Result**, generated houses 1 to 10 with the corridor (80 runs):
+
+| | `off` | `guard` |
+|---|---|---|
+| Runs passed, of 40 | 36 | 40 |
+| Runs with a contact | 4 (house 2 in 3 runs of 4, house 8 in 1) | 0 |
+| Falls | 0 | 0 |
+| `near_turn`, m | 0.095 | 0.141 |
+| `close_turn` a run | 0.80 | 0.15 |
+| `time_s`; `coverage` | 71.0; 0.997 | 69.2; 0.996 |
+| Turns that began with less than 0.50 m; came within 0.10 m | 110; 31 | 105; 6 |
+| Turns that began with 0.50 m or more; came within 0.10 m | 173; 1 (0.099 m) | 180; 0 |
+
+`near_turn` better in 10 of 10 houses (`p` = 0.002), `close_turn` in 8,
+worse in none (`p` = 0.008); `time_s`, `coverage`, `turns` and `problems`
+do not differ (`p` over 0.5).
+
+The 6 turns that still came within 0.10 m (0.052 m the nearest; houses 2
+and 8, at the two wall ends where `off` touched, and house 6): the pass is
+within 0.2 s of the turn's start. In 5 of them the Lite3 arrived with its
+centre 0.25 to 0.36 m from the wall's end and a thigh or a foot 0.05 to
+0.10 m from it; the guard then took it to 0.54 to 0.56 m. The sixth (house
+6, 0.097 m) is a hind thigh at 0.32 m/s just before the turn. What is left
+is how near the walk into the turn comes, which the guard does not act on.
+
+The waypoint mission, fixed house (65 runs): 65 passed, 0 contacts, 0
+falls, 140 to 173 s. At the wall's end of the fault's row, (1.0, 2.0), the
+Lite3 began a turn with 0.35 to 0.48 m of room in every run (66 turns);
+the guard took each to 0.52 to 0.56 m, and the nearest pass there was
+0.083 m (the others 0.10 m and more).
+
+Frontier exploration, fixed house (230 runs): 229 passed, 0 contacts with
+an obstacle. No turn on the spot came within 0.10 m of anything (1486
+turns; 498 began with less than 0.50 m, the nearest of them 0.104 m).
+`turns.py --list` has the places: next to the cabinet of the fault's row,
+round (4.0, -2.5), the Lite3 turned with 0.36 to 0.49 m of room in 171 of
+the 230 runs (174 turns, nearest 0.109 m), and at the wall's end of the
+other row, round (1.0, 2.0), in 54 runs (68 turns, nearest 0.104 m). No
+frontier was given up in any run.
+
+The run that failed (run 223) is another fault. The last frontiers took
+the Lite3 south through the corridor, up its three 7 cm steps at 0.61 m/s
+as the planner asked. At t = 62.66 s, 0.26 m onto the platform, it pitched
+onto its nose (the body's first contact is with the platform's top, the
+body's centre 0.27 m above it), and from 63.2 s it lay on the platform
+with no command but 0 until the explorer's time for the way home ran out:
+`[frontier] TIMEOUT: did not get home`. The simulator reported no fall
+(the body lay 0.28 m above the floor, on the 0.21 m platform). The guard
+changed no command in the 9 s before; its last step was at the turn into
+the corridor's mouth, at 51 s. The Lite3 went south through the corridor
+in 10 of the 230 runs and came through in 9, and the entry does not tell
+the one from the nine (all at 0.6 m/s, 0.06 to 0.26 m off the axis, up to
+9° to 20° across it; run 223 0.18 m and 20°); the mission takes it north
+(up the ramp, down the steps) in every run, 65 of 65 without a fault. The
+same end was seen once before, in 1 of 228 runs of the branch of
+2026-11-28, also after a wait at the corridor's north mouth.
+
+**Verdict** (Lite3):
+
+- Rule 4, generated houses with the corridor: 0 contacts in 40 runs (36
+  needed). The same bench without the guard: 4 in 40.
+- Rule 4, the wall's end in `lite3`: 0 in 65 runs (63 needed), and the
+  Lite3 turned there in every one. The row leaves the table.
+- Rule 4, the cabinet in `frontier`: 0 in 230 runs (228 needed), 171 of
+  them with a turn next to it. The row leaves the table.
+- Rule 3: with the corridor, time, coverage and falls do not differ in the
+  generated houses. The one run down on the platform cannot be put on the
+  guard or taken off it: 1 of 230 with it, 0 of 76 on `main` before it, 1
+  of 228 on the other branch, and the guard did not act where it happened.
+  It gets its own row in docs/TESTING.md, with the route as its scenario:
+  1 of the 10 runs that climbed the steps.
+- The row "a frontier is given up" needed 168 runs without it: 250 now
+  (20 before this round, 230 here). It leaves the table too; the cause of
+  the one run of 2026-11-27 stays unknown.
+- Rule 5: `./scripts/run_local_tests.sh` passed whole on 2026-11-30, with
+  the guard as the Lite3's default: all 14 steps of `common`, `aerial`
+  and `legged`, once.
+
+Not solved, the next rounds' questions:
+
+1. The walk into a turn. The local planner walks the Lite3 to 0.25 m
+   (centre) from a wall's end before the path follower turns it: 6 turns
+   in 40 runs of the corridor houses began within 0.10 m of the wall, the
+   nearest 0.052 m, and 1 in 65 missions (0.083 m). The guard cannot move
+   those: the pass is there when the turn begins.
+2. The Lite3 going up the corridor's steps at the planner's full speed: 1
+   of 10 climbs ended on the platform. The measure would be the body's
+   pitch or its height above the ground on the steps, in every climb; the
+   scenario a route south through the corridor, which the tests take in 1
+   run in 23.
+3. The T1: its guard is off (`turn_room` 0), and its turns have not been
+   measured.
+
+**Skill**:
+
+1. *By hand, twice*: the turns that still came close, with their run,
+   place and time, in rounds 3 and 4. `turns.py --list` prints them, with
+   how long after the turn's start the pass was. That number (0.0 to
+   0.2 s in all six) is what told the walk-in from the turn.
+2. *Wanted and not had*: how often the runs were at the fault's place. 230
+   runs without a contact at the cabinet prove little if few of them
+   turned there (171 did); and the corridor's fault is 1 of 10 climbs, not
+   1 of 230 runs. `turns.py --list` names the places where turns began
+   with too little room and the runs that turned there. Rule 4 now asks
+   for that count. `passes.py` listed places too, by pass; rounds 2 to 4
+   did not use it, and it is removed there.
+3. *Wrong instrument*: run 223 lay on the platform and the record said
+   `fell: false`. `bench.py` records `down` (the body itself on
+   something), and `compare.py` counts it and says "went down" for the
+   run.
+4. *Wrong instrument*: the bench without the guard reported "the command
+   was changed in 4 turns". Two commands can carry one stamp (it is the
+   odometry's), and the recorder kept one command a stamp. It keeps all of
+   them and calls the sent one changed only when it equals none. Checked
+   with four runs after the change (houses 2 and 8, once each way): no
+   turn changed without the guard, 10 of 18 with it. (Both runs without
+   the guard touched a wall, neither with it: 6 of 42 and 0 of 42 with
+   the round's.)
+5. *Missing in a step*: rule 4 says "with the change as the default", and
+   then `base='{}'` is the fix. The bench needs the variant that turns it
+   off, first on the line or named with `compare.py --base`: step 7 says
+   so.
+

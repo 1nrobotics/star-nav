@@ -9,6 +9,7 @@ parsing a log.
 | Skill | Task | Robot type |
 |---|---|---|
 | [room-worlds](room-worlds/SKILL.md) | Generate furnished houses for the simulator, check them, and measure frontier exploration over many seeds | `legged` (Lite3, T1) |
+| [planner-lab](planner-lab/SKILL.md) | Find out why planning goes wrong in some runs and show that a change makes it better: measure the margin in every run, see what the planner did, compare variants on the same worlds. Each round ends by improving the skill ([journal](planner-lab/JOURNAL.md)) | `legged` (Lite3, T1) |
 
 The format is the one agent tools load (`name` and `description` in the
 front matter of `SKILL.md`); `.claude/skills` links here. Read as plain
