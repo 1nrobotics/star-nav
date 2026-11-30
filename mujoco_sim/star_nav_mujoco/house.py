@@ -47,23 +47,25 @@ PLATFORM_Y = (-1.2, 0.6)
 TREAD = 0.3
 
 
-def _box(name, centre, half, material, euler=None):
+def box(name, centre, half, material, euler=None):
+  """A geom as ``geoms`` lists it; half sizes, ``euler`` in radians."""
   return ('box', name, tuple(centre), tuple(half), material, euler)
 
 
 def _wall_x(x, y0, y1, h=WALL_H):
-  return _box('', (x, (y0 + y1) / 2, h / 2), (WALL_T, (y1 - y0) / 2, h / 2), WALL)
+  return box('', (x, (y0 + y1) / 2, h / 2), (WALL_T, (y1 - y0) / 2, h / 2), WALL)
 
 
 def _wall_y(y, x0, x1, h=WALL_H):
-  return _box('', ((x0 + x1) / 2, y, h / 2), ((x1 - x0) / 2, WALL_T, h / 2), WALL)
+  return box('', ((x0 + x1) / 2, y, h / 2), ((x1 - x0) / 2, WALL_T, h / 2), WALL)
 
 
-def _table(x, y, hx, hy, h):
-  out = [_box('', (x, y, h - 0.015), (hx, hy, 0.015), WOOD)]
+def table(x, y, hx, hy, h):
+  """A top of half sizes ``hx``, ``hy`` at height ``h`` on four legs."""
+  out = [box('', (x, y, h - 0.015), (hx, hy, 0.015), WOOD)]
   for sx in (-1, 1):
     for sy in (-1, 1):
-      out.append(_box('', (x + sx * (hx - LEG), y + sy * (hy - LEG), (h - 0.03) / 2),
+      out.append(box('', (x + sx * (hx - LEG), y + sy * (hy - LEG), (h - 0.03) / 2),
                       (LEG, LEG, (h - 0.03) / 2), WOOD))
   return out
 
@@ -87,33 +89,33 @@ def geoms(wall_height=WALL_H):
   length = math.hypot(run, RISE)
   t = 0.05  # half thickness
   mid_y, mid_z = (RAMP_Y[0] + RAMP_Y[1]) / 2, RISE / 2
-  g.append(_box(WALKABLE + 'ramp',
+  g.append(box(WALKABLE + 'ramp',
                 (cx, mid_y + t * math.sin(pitch), mid_z - t * math.cos(pitch)),
                 (half_w, length / 2, t), STONE, (pitch, 0.0, 0.0)))
-  g.append(_box(WALKABLE + 'platform', (cx, sum(PLATFORM_Y) / 2, RISE / 2),
+  g.append(box(WALKABLE + 'platform', (cx, sum(PLATFORM_Y) / 2, RISE / 2),
                 (half_w, (PLATFORM_Y[1] - PLATFORM_Y[0]) / 2, RISE / 2), STONE))
   for i, top in enumerate((RISE - STEP, RISE - 2 * STEP)):
     y0 = PLATFORM_Y[1] + i * TREAD
-    g.append(_box(f'{WALKABLE}step{i}', (cx, y0 + TREAD / 2, top / 2),
+    g.append(box(f'{WALKABLE}step{i}', (cx, y0 + TREAD / 2, top / 2),
                   (half_w, TREAD / 2, top / 2), STONE))
-  g += [_box('', (3.5, -2.0, 0.4), (0.2, 0.5, 0.4), WOOD),  # cabinet
+  g += [box('', (3.5, -2.0, 0.4), (0.2, 0.5, 0.4), WOOD),  # cabinet
         ('cylinder', '', (3.6, 2.5, 0.3), (0.2, 0.3), GREEN, None)]  # plant
   # West room.
-  g += _table(-1.5, -2.0, 0.7, 0.5, 0.75)  # the robot walks under it
-  g += _table(-2.6, -2.0, 0.2, 0.2, 0.45)  # chair
-  g += _table(-2.6, -0.9, 0.2, 0.2, 0.45)  # chair
-  g += [_box('', (-3.5, 1.5, 0.225), (0.4, 0.9, 0.225), FABRIC),  # sofa
-        _box('', (-5.2, -1.0, 0.9), (0.15, 0.6, 0.9), WOOD),  # bookshelf
-        _box('', (-3.0, -3.5, 0.075), (0.15, 0.15, 0.075), RED)]  # box
+  g += table(-1.5, -2.0, 0.7, 0.5, 0.75)  # the robot walks under it
+  g += table(-2.6, -2.0, 0.2, 0.2, 0.45)  # chair
+  g += table(-2.6, -0.9, 0.2, 0.2, 0.45)  # chair
+  g += [box('', (-3.5, 1.5, 0.225), (0.4, 0.9, 0.225), FABRIC),  # sofa
+        box('', (-5.2, -1.0, 0.9), (0.15, 0.6, 0.9), WOOD),  # bookshelf
+        box('', (-3.0, -3.5, 0.075), (0.15, 0.15, 0.075), RED)]  # box
   return g
 
 
-def xml(wall_height=WALL_H) -> str:
-  """The house's geoms; ``wall_height`` for all walls."""
+def to_xml(geoms, floor=(5.5, 5.5)) -> str:
+  """``geoms`` as MJCF, on a floor of half sizes ``floor``."""
   # A wooden floor inside the walls, for show: sensors ignore its group.
-  out = ['<geom type="box" pos="0 0 0.001" size="5.5 5.5 0.001" material="floor" '
-         f'contype="0" conaffinity="0" group="{scene.MARKER_GROUP}"/>']
-  for kind, name, centre, half, material, euler in geoms(wall_height):
+  out = [f'<geom type="box" pos="0 0 0.001" size="{floor[0]:.4g} {floor[1]:.4g} 0.001" '
+         f'material="floor" contype="0" conaffinity="0" group="{scene.MARKER_GROUP}"/>']
+  for kind, name, centre, half, material, euler in geoms:
     attrs = f'class="obstacle" type="{kind}"'
     if name:
       attrs += f' name="{name}"'
@@ -125,3 +127,8 @@ def xml(wall_height=WALL_H) -> str:
       attrs += ' euler="{}"'.format(' '.join(f'{math.degrees(v):.6g}' for v in euler))
     out.append(f'<geom {attrs}/>')
   return '\n    '.join(out)
+
+
+def xml(wall_height=WALL_H) -> str:
+  """The house's geoms; ``wall_height`` for all walls."""
+  return to_xml(geoms(wall_height))

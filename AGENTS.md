@@ -39,6 +39,8 @@ working here should optimize for a clean public contributor experience.
    scripts in `/scripts` so docs stay short.
 5. If the change affects a test, a check's limit or a test step, update
    [docs/TESTING.md](docs/TESTING.md).
+6. If a guide in [skills/](skills/README.md) covers the task, follow it; if
+   the change affects what a guide says or runs, update the guide.
 
 ## Validation Expectations
 

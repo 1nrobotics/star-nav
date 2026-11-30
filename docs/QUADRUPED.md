@@ -158,6 +158,25 @@ each; times are simulated):
 | The same, 20 more runs (`run_local_tests.sh --repeat 20 frontier`), after the explorer stopped taking a turn on the spot for standing still | 20 passed: 16 to 21 frontiers, 0 given up, 0 contacts |
 | `pytest` in `mujoco_sim/` | 63 passed (with both robots downloaded) |
 
+Generated houses (`world:=rooms seed:=N`, 2 to 4 rooms with doors,
+furniture and a corridor with a ramp and steps;
+[skills/room-worlds](../skills/room-worlds/SKILL.md)), 2026-11-30. One run
+of `frontier_smoke.test` per house, by
+`skills/room-worlds/scripts/explore.py`; the coverage is that of the floor
+without the furniture's footprints. No test step runs these:
+
+| Check | Result |
+|---|---|
+| Houses 1 to 10 (`--seeds 1-10`) | 9 passed: 8 to 16 frontiers, 96.6 to 100 % known, 48 to 99 s, 18 to 47 m walked, home within 0.23 to 0.29 m, 0 contacts. House 2: a thigh touched a door's jamb |
+| House 8, 5 runs (`--seeds 8 --repeat 5`) | 4 passed; in 1 a lower leg touched a door's jamb |
+| Houses 1 to 10 without the corridor (`--seeds 1-10 --no-terrain`) | 9 passed: 6 to 15 frontiers, 99.9 to 100 % known, 43 to 70 s, 16 to 30 m walked. House 2: a foot touched the corner of the bed |
+| Houses 1 to 10, an earlier run that counted the furniture's floor too | 8 passed: 96.3 to 99.3 % known. House 8: fell in the corridor. House 10: 93.8 % known, nothing else wrong |
+| House 10, 1 more run | Fell on the corridor's steps |
+
+In all: 26 runs in houses with the corridor, 2 falls in it and 2 contacts
+with a door's jamb; 10 runs without it, 1 contact
+([Limitations](#limitations)).
+
 The forest test no longer compares a map with the pillars: that check read
 EGO's map.
 
@@ -198,6 +217,17 @@ EGO's map.
     and a hind leg touched it. In the other 53 the box round the robot
     (0.61 m x 0.39 m) came within 0.07 to 0.20 m of the cabinet.
 
+  - In generated houses, 3 contacts in 36 runs of `frontier_smoke.test`
+    ([Measured](#measured)), each where the route turns round a corner. In
+    houses 2 and 8 the Lite3 went through a door (1.5 m and 1.9 m wide)
+    0.18 m and 0.28 m from the jamb on the inside of its turn, and a front
+    leg touched the jamb for 1.3 s and 0.2 s. In house 2 without the
+    corridor it came through a door and turned along the bed 0.19 m from
+    its side; a front foot touched the bed's corner for 0.2 s. All three
+    runs mapped the house and came home. These ten houses have 2 to 5
+    doors each, so 4 to 10 jambs to turn round; the fixed house has one
+    wall end on the route. Here the contact showed in 1 run in 12.
+
   It is not fixed. Two things were tried on 2026-11-28, on a branch that
   was not merged (their code is not in the repository):
   - **`checkRotObstacle`**, the local planner's own check, in the scripted
@@ -235,12 +265,33 @@ EGO's map.
   does not show the fault is gone: half a turn takes 5.2 s, less than the
   6 s, and 168 runs without it are needed
   ([TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)).
+- **It can fall on the corridor's steps under frontier exploration.** The
+  waypoint mission goes through the fixed house's corridor along its axis,
+  up the ramp and down the steps. The frontier explorer's routes are not
+  bound to that: to the planner the steps are ground, so a route may go
+  through the corridor from either end. In 2 of 26 runs in generated houses
+  ([Measured](#measured)) the Lite3 fell, both times where it entered the
+  corridor at the steps' end to go up them:
+  - House 8 (2 steps): on the way home after the last frontier, 0.4 m off
+    the corridor's axis. A front lower leg touched the side wall 0.3 s
+    before the fall; the Lite3 lay on the first step.
+  - House 10 (3 steps): on the way to a frontier 13 m away, 0.17 m off the
+    axis. At t = 38.7 s a hind hip and thigh were down on the two lower
+    steps; it fell at 42.4 s at the foot of them.
+
+  Which of the two it is, the steps taken upwards or the place off the
+  axis, has not been separated. In another run of house 10 it went through
+  the corridor without a fall (peak torso z 0.54 m). The run in the fixed
+  house that ended with the Lite3 lying on the steps' platform (above) may
+  be the same fault. `explore.py --no-terrain` measures a change in houses
+  without the corridor.
 - **Static worlds only.** The terrain analysis is set up for a world that
   does not change (`clearDyObs` false).
 - **Ground-truth pose.** No odometry or SLAM is in the loop.
 - **Frontier exploration is tested with the Lite3 in the house only.** The
   T1 has done it there in 5 runs by hand ([HUMANOID.md](HUMANOID.md#measured));
-  neither robot has in the forest.
+  both robots have done it in generated houses ([Measured](#measured)),
+  which no test step runs; neither has in the forest.
 - **The frontier map is not checked or saved.** Coverage counts known cells;
   the map is not compared with the simulator's world, and it is not written
   to a file.

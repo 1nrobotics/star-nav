@@ -160,6 +160,17 @@ start.
 | Distance from the start at the end | 0.6 m at most | 0.6 m at most |
 | Contacts with obstacles | 0 | 0 |
 
+`frontier_smoke.test` also takes `world:=rooms seed:=N` (a generated house
+instead of the fixed one) and `robot:=t1`. No step runs it that way: the
+steps stay on the fixed house, so that their results can be compared from
+one change to the next. `skills/room-worlds/scripts/explore.py --seeds 1-10`
+runs it over a range of houses and prints one record per house
+([skills/room-worlds](../skills/room-worlds/SKILL.md)); a failure there is a
+finding to record on the robot's page, not a failed step. The checks are the
+same but for the coverage: it leaves out the footprints of the furniture
+(the test's `not_counted`, empty in the steps), which no lidar sees into and
+which take 5 to 11 % of a generated house's floor (seeds 1 to 200).
+
 The start is where the robot is just before the trigger. (Until 2026-11-27
 the test took it when it first saw `EXEC_FRONTIER`, up to a second later: a
 walking robot has hardly moved by then, the quadrotor has flown 0.8 m.)
