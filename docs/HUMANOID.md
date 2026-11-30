@@ -113,6 +113,17 @@ noted; times are simulated):
 | The same, 10 more runs (2026-11-27) | 9 passed; in 1 the T1 stumbled off the last step 73 s into the mission, leaned on the corridor's wall and fell 5 s later |
 | `exploration_t1.launch explore:=frontier` (house), 5 runs (2026-11-27; the first with the T1) | In all 5 no frontier was left and the T1 came home: 16 to 17 frontiers, 99.7 % of the floor inside the walls known, 80 to 84 s, 29 to 30 m walked, home within 0.21 to 0.30 m, no fall, 0 contacts. 2 more runs after the explorer stopped taking a turn on the spot for standing still: 15 and 17 frontiers, none given up, no fall, 0 contacts. No test runs it ([QUADRUPED.md](QUADRUPED.md#frontier-exploration-explorefrontier) describes the mission) |
 
+Generated houses (`world:=rooms seed:=N`;
+[skills/room-worlds](../skills/room-worlds/SKILL.md)), 2026-11-30: one run
+of `frontier_smoke.test robot:=t1` per house, by
+`skills/room-worlds/scripts/explore.py --robot t1`; the coverage is that of
+the floor without the furniture's footprints. No test step runs these:
+
+| Check | Result |
+|---|---|
+| Houses 1 to 10 (`--seeds 1-10`) | 9 passed: 10 to 14 frontiers, 99.3 to 100 % known, 56 to 67 s, 19 to 26 m walked, home within 0.23 to 0.29 m, no fall, 0 contacts. House 10: fell going up the corridor's steps ([Limitations](#limitations)) |
+| Houses 1 to 5 without the corridor (`--seeds 1-5 --no-terrain`) | 5 passed: 6 to 13 frontiers, 99.9 to 100 % known, 38 to 55 s, 14 to 20 m walked, no fall, 0 contacts |
+
 When the T1 was added it followed EGO (`planner:=ego`, since removed; these
 rows cannot be repeated from the launch files):
 
@@ -131,6 +142,12 @@ rows cannot be repeated from the launch files):
   [Measured](#measured)); going up does not. The mission goes up the
   ramp and down the steps, but nothing stops the planner from routing up
   the steps: to its terrain analysis anything lower than 0.15 m is ground.
+  Frontier exploration in generated house 10 shows it: the corridor's
+  steps face the south-east corner, the next frontier lay 13 m away to the
+  north-west, and the route went into the corridor at the steps' end. The
+  T1 fell there 40 s into the run, its trunk on the platform. The Lite3
+  fell at the same place in 1 of its 4 runs of that house
+  ([QUADRUPED.md](QUADRUPED.md#limitations)).
 - **Lidar only.** The CMU planner's terrain analysis takes lidar scans;
   there is no depth-camera mode. (With EGO and the depth camera the T1
   brushed a stump in the forest: EGO planned over an obstacle lower than
