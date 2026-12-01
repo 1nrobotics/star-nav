@@ -1,7 +1,6 @@
 <launch>
     <!-- ============================================ -->
     <!-- Exploration System Simulation               -->
-    <!-- Based on single_run_in_sim.launch           -->
     <!-- ============================================ -->
     <!-- Trigger exploration: rostopic pub /exploration/trigger geometry_msgs/PoseStamped "{}" -->
     <!-- 2D Nav Goal in RViz goes to EGO planner directly -->
