@@ -1,0 +1,165 @@
+// The console's interface: what an operator's program may ask of the robot.
+//
+// star_nav_console's gateway serves it as gRPC (port 50051) and, for
+// browsers, as gRPC-Web (port 8090, with the page). Units are SI: m, m/s,
+// rad, rad/s, s. Positions are in the world frame of the odometry.
+//
+// One source of commands at a time, and the last one wins: starting the
+// mission ends a route and manual control, sending waypoints ends the
+// mission, and so on. Stop ends them all.
+syntax = "proto3";
+
+package star_nav.console.v1;
+
+service Console {
+  // What the robot is and what it may be asked. It changes when the
+  // navigation starts or the mission's waypoints arrive: ask again now and
+  // then.
+  rpc GetInfo(Empty) returns (Info);
+
+  // The robot's state, `rate` times a second, until the caller ends the call.
+  rpc StreamState(StateRequest) returns (stream State);
+
+  // Starts the mission the navigation was launched with (the rows of
+  // waypoints, or frontier exploration).
+  rpc StartMission(Empty) returns (Reply);
+
+  // Sends the robot to these points, one after the other. A route in
+  // progress is replaced.
+  rpc SendWaypoints(Waypoints) returns (Reply);
+
+  // Ends the mission, the route and manual control; the robot stays where
+  // it is.
+  rpc Stop(Empty) returns (Reply);
+
+  // Manual control: one velocity command. Send it again at 5 Hz or more
+  // while it holds; the robot stops 0.4 s after the last one. All zero ends
+  // manual control.
+  rpc Teleop(Velocity) returns (Reply);
+
+  // The world from above, for a picture: the simulator's world when it
+  // publishes one, and what the lidar has seen so far. Empty (width 0)
+  // while there is neither.
+  rpc GetMap(Empty) returns (Map);
+}
+
+message Empty {}
+
+message Point {
+  double x = 1;
+  double y = 2;
+  // 0: the height the robot travels at (Info.altitude)
+  double z = 3;
+}
+
+message Info {
+  // lite3, t1, quadrotor; empty when the launch file does not say
+  string robot = 1;
+  // aerial or legged (/planner/robot_type); empty before the navigation runs
+  string robot_type = 2;
+  // ego or cmu (/planner/backend)
+  string planner = 3;
+  // The most a Velocity may ask: m/s and rad/s
+  double max_speed = 4;
+  double max_turn = 5;
+  // Height of the robot's body in travel: where a waypoint with z = 0 is
+  double altitude = 6;
+  // The box round the robot, for drawing it
+  double length = 7;
+  double width = 8;
+  // The frame of a Velocity: BODY for a legged robot, WORLD for the quadrotor
+  Frame teleop_frame = 9;
+  // The mission's own waypoints (none for frontier exploration)
+  repeated Point mission_waypoints = 10;
+}
+
+enum Frame {
+  BODY = 0;
+  WORLD = 1;
+}
+
+message StateRequest {
+  // States a second; 0: 10. At most 50.
+  double rate = 1;
+}
+
+message State {
+  // ROS time of this state (simulated time in simulation)
+  double stamp = 1;
+  // False until the first odometry, and when the last one is over a second
+  // (of the gateway's clock) old. The pose is then the last one known.
+  bool odom_ok = 2;
+  Point position = 3;
+  double yaw = 4;
+  // Speed over the ground and upward, and the turn rate
+  double speed = 5;
+  double climb = 6;
+  double turn = 7;
+  // The mission manager's state (WAIT_TRIGGER, EXEC_WAYPOINT, FINISH, ...);
+  // empty when none runs
+  string mission_state = 8;
+  bool mission_active = 9;
+  Route route = 10;
+  // The goal the planner was last given, by the console or anything else
+  bool has_goal = 11;
+  Point goal = 12;
+  // Manual control holds the robot
+  bool manual = 13;
+  // Manual control holds the robot and an obstacle is in the way it was
+  // told to walk: it turns but does not walk (legged robots)
+  bool blocked = 16;
+  // Contacts with obstacles the simulator has counted (MuJoCo only)
+  bool has_contacts = 14;
+  uint32 contacts = 15;
+}
+
+message Route {
+  enum Status {
+    NONE = 0;
+    // Waiting for the mission to end
+    PENDING = 1;
+    RUNNING = 2;
+    DONE = 3;
+    // A waypoint was not reached in time; `note` says which
+    FAILED = 4;
+    // Replaced by another command
+    CANCELLED = 5;
+  }
+  Status status = 1;
+  repeated Point waypoints = 2;
+  // Waypoints reached so far: the robot is on its way to waypoints[reached]
+  uint32 reached = 3;
+  string note = 4;
+}
+
+message Waypoints {
+  repeated Point points = 1;
+}
+
+message Velocity {
+  // BODY: forward, to the left, turning left. WORLD: along x, along y; a
+  // quadrotor keeps its height and does not turn on command.
+  double forward = 1;
+  double sideways = 2;
+  double turn = 3;
+}
+
+message Reply {
+  bool ok = 1;
+  // Why not, or what was done
+  string note = 2;
+}
+
+message Map {
+  // Cells of `resolution` m, row by row from (origin_x, origin_y): `width`
+  // cells along x in a row, `height` rows along y. 1: something between the
+  // heights min_z and max_z (world frame). Empty when there is no map.
+  double origin_x = 1;
+  double origin_y = 2;
+  double resolution = 3;
+  uint32 width = 4;
+  uint32 height = 5;
+  bytes cells = 6;
+  double min_z = 7;
+  double max_z = 8;
+}

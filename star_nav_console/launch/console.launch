@@ -1,0 +1,42 @@
+<launch>
+    <!-- The operator's console, next to a running navigation of any robot:
+           roslaunch star_nav_bringup exploration_lite3.launch   # one terminal
+           roslaunch star_nav_console console.launch             # another
+         then http://localhost:8090 : start the mission, send waypoints,
+         watch the robot, drive it by hand. The same calls as gRPC on port
+         50051 (proto/console.proto). docs/CONSOLE.md has the rest.
+
+         Needs python3-grpcio and python3-grpc-tools (rosdep installs them). -->
+    <arg name="drone_id" default="0"/>
+    <arg name="odom_topic" default="visual_slam/odom"/>
+    <!-- The lidar's scans in the world frame, for the page's picture -->
+    <arg name="scan_topic" default="lidar/cloud"/>
+    <!-- 127.0.0.1: this computer only. 0.0.0.0 opens both ports to the
+         network, and there is no login: whoever reaches them drives the robot -->
+    <arg name="host" default="127.0.0.1"/>
+    <arg name="grpc_port" default="50051"/>
+    <!-- 0: no page, gRPC only -->
+    <arg name="web_port" default="8090"/>
+    <!-- A waypoint of a route not reached in this many seconds ends the route -->
+    <arg name="waypoint_timeout" default="120.0"/>
+
+    <node pkg="star_nav_console" type="console_gateway.py" name="console_gateway" output="screen">
+        <param name="host" value="$(arg host)"/>
+        <param name="grpc_port" value="$(arg grpc_port)"/>
+        <param name="web_port" value="$(arg web_port)"/>
+        <param name="waypoint_timeout" value="$(arg waypoint_timeout)"/>
+        <param name="proto" value="$(find star_nav_console)/proto/console.proto"/>
+        <param name="web_root" value="$(find star_nav_console)/web"/>
+        <remap from="odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
+        <!-- A legged robot's velocity by hand, to its planner's last node
+             (launch/planners/cmu.xml) -->
+        <remap from="cmd_manual" to="/cmd_vel_manual"/>
+        <remap from="manual_blocked" to="/cmd_vel_manual/blocked"/>
+        <!-- For the page's picture: what the lidar has seen, the simulator's
+             world (the forest), the contacts it counted, the mission's waypoints -->
+        <remap from="scan" to="/drone_$(arg drone_id)_$(arg scan_topic)"/>
+        <remap from="world_cloud" to="/map_generator/global_cloud"/>
+        <remap from="contacts" to="/mujoco/contacts"/>
+        <remap from="mission_waypoints" to="/exploration_node/exploration/waypoints"/>
+    </node>
+</launch>
