@@ -1,0 +1,42 @@
+# What the image of docker/Dockerfile does not need (paths from the
+# repository's root, the build context). It keeps the sources, the docs, the
+# license files and the guides in skills/: it holds GPLv3 binaries, and the
+# tests and the guides' scripts run inside it.
+
+# Git, GitHub, editors and agents
+.git
+.github/
+.claude/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# The project page (videos, the in-browser demo)
+site/
+
+# Built on the host: the image builds its own
+build/
+devel/
+install/
+logs/
+.catkin_workspace
+**/build/
+**/devel/
+**/install/
+**/.venv/
+**/*.egg-info/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+
+# Logs, recordings and other large files
+**/*.log
+**/MUJOCO_LOG.TXT
+**/*.bag
+**/*.mp4
+**/*.avi
+*.tar.gz

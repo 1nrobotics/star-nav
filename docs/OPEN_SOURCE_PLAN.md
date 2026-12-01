@@ -74,5 +74,6 @@ a public-facing codebase.
 - Hardware branches depend on proprietary vendor tooling and cannot be fully
   validated in a public environment.
 - Tests run locally (`scripts/run_local_tests.sh`); no test runs on GitHub.
-- `main` has no Docker setup at present (removed in December 2026: it covered
-  the quadrotor only). The simulation runs on a ROS Noetic workspace.
+- The Docker image (`docker/Dockerfile`, `docker-compose.yml`) is built from
+  a checkout; none is published. It was run on Linux (amd64) only: Windows,
+  macOS and the arm64 build (Apple Silicon) are untested.

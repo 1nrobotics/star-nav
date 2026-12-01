@@ -11,6 +11,7 @@ body:
         - MuJoCo simulator / bridge
         - Planner / exploration manager
         - Scripts / tests
+        - Docker image (docker compose)
         - Documentation
         - Other
     validations:
@@ -35,7 +36,7 @@ body:
     id: env
     attributes:
       label: Environment
-      description: OS, ROS distro, Python version, GPU / MUJOCO_GL backend, branch and commit.
+      description: OS, ROS distro, Python version, GPU / MUJOCO_GL backend, branch and commit. In Docker, the output of `docker version` instead of the ROS distro and Python version.
     validations:
       required: true
   - type: textarea

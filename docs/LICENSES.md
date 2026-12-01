@@ -60,6 +60,11 @@ Notes:
   non-commercial license and is not in this repository.
 - The scene textures (`star_nav_mujoco/textures.py`) are generated with
   NumPy at run time; no image files are used.
+- The Docker image (`docker/Dockerfile`) is built on the user's machine from
+  a checkout; this project publishes none. It holds the built GPLv3 packages
+  next to their sources and license files, and while it builds it downloads
+  the models, policies, beam table and paths named above. Whoever passes
+  such an image on distributes all of these, under their licenses.
 - The MuJoCo quadrotor controller implements the published geometric
   tracking controller of Lee, Leok and McClamroch (2010); no code was copied.
 - Several imported packages inherited `TODO` license placeholders in

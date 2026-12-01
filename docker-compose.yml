@@ -1,0 +1,83 @@
+# Star Nav in Docker: one image, one service for each simulation.
+#
+#   docker compose up lite3                  # quadruped in the house
+#   docker compose up t1                     # humanoid in the house
+#   docker compose up quadrotor              # quadrotor in the forest, MuJoCo
+#   docker compose up quadrotor-kinematic    # quadrotor, lightweight simulator
+#
+# then open http://localhost:8080: the simulator, with the robot, what its
+# lidar sees and the planner's path. The mission starts by itself. The
+# lightweight simulator has no page of its own: it shows RViz, on
+# http://localhost:6080. One simulation at a time: they use the same ports.
+# The first command builds the image.
+#
+#   docker compose run --rm --service-ports lite3 explore:=frontier
+#                                            # with roslaunch arguments
+#   docker compose run --rm test             # every test (or: test legged)
+#   docker compose run --rm shell            # a shell in the workspace; the
+#                                            # tests' logs: /tmp/star_nav_tests
+#
+# Variables: RVIZ=1 (RViz as well, on http://localhost:6080; it is drawn
+# without a GPU and takes two to three processor cores), START=manual (start
+# the mission yourself), VIEWER_PORT and RVIZ_PORT (other ports on the
+# host). docs/SIMULATION.md has the details.
+
+name: star-nav
+
+x-star-nav: &star-nav
+  image: ${STAR_NAV_IMAGE:-1nrobotics/star-nav:local}
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  init: true
+
+x-simulation: &simulation
+  <<: *star-nav
+  environment:
+    RVIZ: ${RVIZ:-auto}
+    START: ${START:-auto}
+    # for the addresses the container prints
+    VIEWER_PORT: ${VIEWER_PORT:-8080}
+    RVIZ_PORT: ${RVIZ_PORT:-6080}
+  # Reachable from this machine only: neither page asks for a password.
+  ports:
+    - "127.0.0.1:${VIEWER_PORT:-8080}:8080"
+    - "127.0.0.1:${RVIZ_PORT:-6080}:6080"
+
+services:
+  lite3:
+    <<: *simulation
+    entrypoint: ["/catkin_ws/src/docker/entrypoint.sh", "lite3"]
+    command: []
+
+  t1:
+    <<: *simulation
+    entrypoint: ["/catkin_ws/src/docker/entrypoint.sh", "t1"]
+    command: []
+
+  quadrotor:
+    <<: *simulation
+    entrypoint: ["/catkin_ws/src/docker/entrypoint.sh", "quadrotor"]
+    command: []
+
+  quadrotor-kinematic:
+    <<: *simulation
+    entrypoint: ["/catkin_ws/src/docker/entrypoint.sh", "quadrotor-kinematic"]
+    command: []
+
+  test:
+    <<: *star-nav
+    entrypoint: ["/catkin_ws/src/docker/entrypoint.sh", "test"]
+    command: []
+    volumes:
+      - test-logs:/tmp/star_nav_tests
+
+  shell:
+    <<: *star-nav
+    command: ["bash"]
+    volumes:
+      - test-logs:/tmp/star_nav_tests
+
+volumes:
+  # The tests' logs, kept after the container that wrote them.
+  test-logs:

@@ -33,12 +33,18 @@ simulation fixes to `main` first.
 
 When you merge `main` into a hardware branch, keep what `main` removed and
 the hardware branch still uses: `px4ctrl/`, `utils/uav_utils/`,
-`utils/cmake_utils/`, and the Docker setup (`Dockerfile`, `.dockerignore`,
-`docker/`; `main` has none at present). Git takes a removal into the merge
-unless you restore the files before you commit it:
+`utils/cmake_utils/`, and the robot's Docker setup (`Dockerfile`,
+`.dockerignore` and its files in `docker/`). Git takes a removal into the
+merge unless you restore the files before you commit it:
 
 ```bash
 git merge --no-commit main
 git checkout HEAD -- px4ctrl utils/uav_utils utils/cmake_utils Dockerfile .dockerignore docker
 git commit
 ```
+
+`main`'s own Docker files are for the simulation and have other names
+(`docker/Dockerfile`, `docker/Dockerfile.dockerignore`,
+`docker/entrypoint.sh`, `docker-compose.yml`), so the two sets do not meet in
+a merge. `main`'s image builds `main`'s packages: it does not install what a
+hardware branch's packages need.

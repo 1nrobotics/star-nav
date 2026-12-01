@@ -12,6 +12,21 @@ Tests run on your machine, with one script:
 
 Nothing runs on GitHub when you push ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
+The script also runs in the Docker image
+([SIMULATION.md](SIMULATION.md#docker)), where the workspace, the simulator's
+environment and the walking robots' files are already there. The image holds
+a copy of the source, so build it again before you test a change:
+
+```bash
+docker compose build
+docker compose run --rm test                  # everything
+docker compose run --rm test common legged    # the same arguments as the script
+docker compose run --rm shell ls /tmp/star_nav_tests    # the logs, kept in a volume
+```
+
+A run in the image is a run of the script: the same steps, and the same
+rules for a step that fails.
+
 ## The two kinds of robot
 
 Every robot is of one type, and the type decides its planner

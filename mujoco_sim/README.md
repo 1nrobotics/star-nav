@@ -28,7 +28,11 @@ the physics instead of commanding the quadrotor faster than it can fly. Pass
 
 ## Run
 
-Ubuntu 20.04 with ROS Noetic, plus any Python >= 3.11:
+In Docker, on any system: `docker compose up quadrotor` (or `lite3`, `t1`),
+then http://localhost:8080; see
+[docs/SIMULATION.md](../docs/SIMULATION.md#docker).
+
+On Ubuntu 20.04 with ROS Noetic, plus any Python >= 3.11:
 
 ```bash
 ./scripts/setup_mujoco_env.sh             # creates mujoco_sim/.venv

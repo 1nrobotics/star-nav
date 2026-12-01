@@ -54,6 +54,38 @@ architecture are on the
 
 ## Quick Start
 
+Two ways to run it: in Docker, which needs neither ROS nor a GPU on the
+machine (run on Linux so far; Windows and macOS are untested); or in a ROS
+workspace on Ubuntu 20.04.
+
+### In Docker
+
+It needs Docker with Compose v2 (Docker Desktop has both) and a browser:
+
+```bash
+git clone https://github.com/1nrobotics/star-nav.git
+cd star-nav
+docker compose up lite3
+```
+
+The first run builds the image (about 5 minutes; 5 GB). When the log shows
+the address, open http://localhost:8080: the Lite3 walks its mission through
+the house, with what its lidar sees and the planner's path. `Ctrl+C` stops
+it.
+
+| Command | Simulation | Open |
+|---|---|---|
+| `docker compose up lite3` | Lite3 quadruped in the house, MuJoCo | http://localhost:8080 |
+| `docker compose up t1` | T1 humanoid in the house, MuJoCo | http://localhost:8080 |
+| `docker compose up quadrotor` | quadrotor in the pillar forest, MuJoCo | http://localhost:8080 |
+| `docker compose up quadrotor-kinematic` | quadrotor, kinematic simulation | http://localhost:6080 (RViz) |
+
+One simulation at a time. `docker compose run --rm test` runs the tests.
+RViz next to the MuJoCo viewer, launch arguments such as `explore:=frontier`
+and a shell in the image: [docs/SIMULATION.md](docs/SIMULATION.md#docker).
+
+### In a ROS workspace
+
 Ubuntu 20.04 with ROS Noetic. The repository is the `src` folder of a catkin
 workspace:
 
@@ -163,12 +195,15 @@ Every mission above as a test without a GUI, grouped by robot type
 - `rviz_gcs_plugin/`: RViz panel to trigger and monitor exploration
 - `utils/`: shared ROS messages and utilities
 - `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests
+- `docker-compose.yml`, `docker/`: the image with every simulation and test, and one service for each ([docs/SIMULATION.md](docs/SIMULATION.md#docker))
 - `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](skills/README.md))
 - `site/`: project page, published to GitHub Pages by `.github/workflows/pages.yml`
 
 ## Main Entry Points
 
 ```bash
+# in Docker: lite3, t1, quadrotor or quadrotor-kinematic
+docker compose up lite3
 # aerial: the quadrotor
 roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true     # kinematic simulation
 roslaunch star_nav_bringup exploration_mujoco.launch use_rviz:=true  # MuJoCo simulation

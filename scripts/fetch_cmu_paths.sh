@@ -30,7 +30,14 @@ for entry in "${files[@]}"; do
     continue
   fi
   echo "${name}: downloading"
-  curl --fail --location --silent --show-error -o "${dest}/${name}.part" "${base}/${name}"
+  for attempt in 1 2 3; do
+    curl --fail --location --silent --show-error -o "${dest}/${name}.part" "${base}/${name}" && break
+    if [[ ${attempt} -eq 3 ]]; then
+      exit 1
+    fi
+    echo "${name}: download failed; trying again" >&2
+    sleep $((attempt * 2))
+  done
   if ! echo "${sum}  ${dest}/${name}.part" | sha256sum --check --status; then
     echo "${name}: unexpected checksum; not kept (${dest}/${name}.part)" >&2
     exit 1

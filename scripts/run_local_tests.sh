@@ -112,11 +112,21 @@ run() {
   fi
 }
 
+# shell_scripts: every shell script of the repository, as paths from its
+# root. Without git or its folder (the Docker image), the files are searched.
+shell_scripts() {
+  if git -C "${repo}" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "${repo}" ls-files --cached --others --exclude-standard '*.sh'
+  else
+    (cd "${repo}" && find . -name '*.sh' -not -path '*/.venv/*' | sed 's|^\./||')
+  fi
+}
+
 lint() {
   local f status=0
   while IFS= read -r f; do
     bash -n "${repo}/${f}" || status=1
-  done < <(git -C "${repo}" ls-files --cached --others --exclude-standard '*.sh')
+  done < <(shell_scripts)
   return ${status}
 }
 

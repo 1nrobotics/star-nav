@@ -32,10 +32,95 @@ Two simulators are available behind the same ROS topics:
 The kinematic simulator is the quickest check of planner logic; MuJoCo shows
 how well the plan can actually be flown.
 
+Both run in [Docker](#docker) on any system, or in a
+[ROS workspace](#build) on Ubuntu 20.04.
+
+## Docker
+
+The whole of this guide also runs in a container, without ROS on the machine:
+one image holds ROS Noetic, the built workspace, the MuJoCo simulator with
+its Python, and the walking robots' models, policies and planner paths. It
+needs Docker with Compose v2 (Docker Desktop has both) and a browser; no
+GPU, no X server.
+
+So far it was run on Linux on an amd64 processor only. Windows and macOS
+have not been tried. On an Apple Silicon Mac the image is built for arm64:
+the base image, the ROS packages and the Python packages all exist for it,
+but that build has not been run either. If it fails on your system, please
+open an issue with the log.
+
+```bash
+git clone https://github.com/1nrobotics/star-nav.git
+cd star-nav
+docker compose up lite3
+```
+
+The first run builds the image, which needs the network: about 5 minutes
+and 5 GB of disk on a desktop with a fast connection. After that a
+simulation is ready about 15 seconds after the command. It prints where to
+look, and the mission starts by itself:
+
+| Service | Simulation | Open |
+|---|---|---|
+| `lite3` | `exploration_lite3.launch`: Lite3 in the house, MuJoCo | http://localhost:8080 |
+| `t1` | `exploration_t1.launch`: T1 in the house, MuJoCo | http://localhost:8080 |
+| `quadrotor` | `exploration_mujoco.launch`: quadrotor in the forest, MuJoCo | http://localhost:8080 |
+| `quadrotor-kinematic` | `exploration_sim.launch`: quadrotor, kinematic | http://localhost:6080 (RViz) |
+
+Port 8080 is the MuJoCo simulator's viewer: the robot, what its lidar sees,
+the planner's path, the frontiers. Port 6080 is RViz, on a desktop inside
+the container that the browser opens (noVNC). `Ctrl+C` stops a simulation;
+`docker compose down` removes its container. Run one simulation at a time:
+they use the same ports.
+
+```bash
+RVIZ=1 docker compose up lite3            # RViz as well, on http://localhost:6080
+START=manual docker compose up lite3      # do not start the mission
+docker compose exec lite3 ./scripts/trigger_exploration.sh    # start it (again), from a second terminal
+VIEWER_PORT=8081 docker compose up lite3  # the viewer on another port of the host (RVIZ_PORT for RViz)
+```
+
+In Windows PowerShell set a variable first (`$env:RVIZ = "1"`), then run the
+command. RViz is drawn without a GPU and takes two to three processor
+cores, which is why the MuJoCo services leave it out unless asked; its **Start
+Exploration** button starts a mission as on a host.
+
+Launch arguments go after the service's name, with `run` in place of `up`:
+
+```bash
+docker compose run --rm --service-ports lite3 explore:=frontier
+docker compose run --rm --service-ports lite3 world:=rooms seed:=7 explore:=frontier
+docker compose run --rm --service-ports quadrotor sensor:=lidar
+```
+
+Everything else in this guide runs in a shell in the image, which starts in
+the repository's folder with ROS set up:
+
+```bash
+docker compose run --rm shell
+rostest star_nav_bringup sim_smoke.test                      # for example
+skills/room-worlds/scripts/explore.py --seeds 1-3
+```
+
+The tests ([TESTING.md](TESTING.md)), all of them or a group or a step:
+
+```bash
+docker compose run --rm test
+docker compose run --rm test common legged
+docker compose run --rm shell ls /tmp/star_nav_tests         # their logs, kept in a volume
+```
+
+The image holds a copy of the source: after a change, `docker compose build`
+(about a minute when only the ROS packages changed), or
+`docker compose up --build lite3`. The ports are published to the machine
+itself only (127.0.0.1): neither page asks for a password. The image is not
+published; it is built from the checkout, and the models it downloads keep
+their own licenses ([LICENSES.md](LICENSES.md)).
+
 ## Build
 
-Ubuntu 20.04 with ROS Noetic. The repository is the `src` folder of a catkin
-workspace:
+Without Docker: Ubuntu 20.04 with ROS Noetic. The repository is the `src`
+folder of a catkin workspace:
 
 ```bash
 git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
@@ -255,6 +340,20 @@ rostopic echo /move_base_simple/goal
   forwarding.
 - Leave out `use_rviz:=true` first to validate the rest of the stack. The
   MuJoCo simulator's browser view (http://localhost:8080) needs no display.
+
+### Docker
+
+- `port is already allocated`: another program on the host uses the port.
+  Take another one: `VIEWER_PORT=8081 docker compose up lite3` (`RVIZ_PORT`
+  for RViz).
+- The build stops at a download: run the command again. The steps that
+  finished are kept.
+- The build stops in `catkin_make` with `Killed`: Docker has too little
+  memory. The four compile jobs need about 4 GB; give Docker more (Docker
+  Desktop: Settings, Resources), or use fewer jobs:
+  `docker compose build --build-arg BUILD_JOBS=2`.
+- A change to the source does not show: the image holds a copy. Run
+  `docker compose build`.
 
 ### Exploration does not start
 
