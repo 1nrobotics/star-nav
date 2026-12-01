@@ -30,6 +30,7 @@ packages with their own license file are marked.
 | `utils/pose_utils` | LGPLv3 | upstream |
 | `star_nav_bringup`, `rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
+| `star_nav_console` | MIT (`LICENSE`) | original |
 
 Notes:
 
@@ -58,6 +59,9 @@ Notes:
   This is CMU's planner for ground vehicles. CMU's planner for aerial
   vehicles (aerial_navigation_development_environment) is under a CMU
   non-commercial license and is not in this repository.
+- `star_nav_console` uses gRPC for Python (grpcio and grpcio-tools,
+  Apache-2.0) and protobuf (BSD-3-Clause), installed as Ubuntu packages and
+  not vendored. Its web page loads no third-party code.
 - The scene textures (`star_nav_mujoco/textures.py`) are generated with
   NumPy at run time; no image files are used.
 - The MuJoCo quadrotor controller implements the published geometric

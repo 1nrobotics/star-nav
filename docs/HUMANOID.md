@@ -26,6 +26,9 @@ built, what was measured and what is still missing. The quadruped's page,
   by default; `world:=forest`). It is part of the `legged` group of
   `scripts/run_local_tests.sh`; what must hold, and how a fall in a test run
   is judged: [TESTING.md](TESTING.md).
+- **Operator's console** ([CONSOLE.md](CONSOLE.md)): it drives the T1 as
+  it drives the Lite3 (the same planner and turn guard), but has not been
+  tested with the T1.
 
 ## Architecture
 

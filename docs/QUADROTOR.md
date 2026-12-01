@@ -20,6 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
+| Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)); not tested in MuJoCo |
 | Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
 ## Architecture
@@ -90,7 +91,8 @@ from the trigger to `FINISH`):
 The `aerial` group of `scripts/run_local_tests.sh`: EGO's map unit tests,
 the mission in the lightweight simulator, the mission in MuJoCo with the
 depth camera and with the lidar, and frontier exploration in MuJoCo
-(`mujoco_frontier_smoke.test`). What each must show, and how a failure that
+(`mujoco_frontier_smoke.test`), and the operator's console in the lightweight
+simulator (`console_sim_smoke.test`). What each must show, and how a failure that
 does not happen every time is judged: [TESTING.md](TESTING.md).
 
 ## Planner faults
@@ -122,7 +124,27 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
 
 **Open**
 
-None known.
+### A goal that is not taken
+
+`EGOReplanFSM::getLocalTarget()` (`ego_replan_fsm.cpp`) walks along the
+global trajectory in steps of `planning_horizon / 20 / max_vel` (0.25 s with
+the defaults) and takes its last point when the walk passes the
+trajectory's end (`t > global_duration_`). A two-point global trajectory
+lasts `4 × distance / max_vel`. When that is an exact multiple of the step,
+the walk ends exactly on the end, the test is false, and the local target
+keeps the previous goal's value: the planner prints `[EGO] Close to goal`
+again and again and does not fly until it gets another goal.
+
+It needs a quadrotor at a standstill and exact numbers: a goal 2.25 m away
+along an axis (6.0 s), or 0.75, 1.5 or 3.0 m straight from the start
+(0, 0, 1). In the lightweight simulator, a goal exactly 2.25 m away was
+dropped (0.00 m flown); 2.2499999999999996 m and 2.2 m were flown. The
+mission tests have not shown it. The operator's console did, with its
+manual goals 1.5 s × 1.5 m/s ahead; it now sends a goal the quadrotor has
+not left its place for again, 2 cm further ([CONSOLE.md](CONSOLE.md)).
+
+The fix would be `t >= global_duration_` in that test; it is not applied
+yet.
 
 ## Limitations
 

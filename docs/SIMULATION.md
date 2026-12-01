@@ -239,6 +239,19 @@ rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
 - axes marker: the vehicle pose
 - GCS panel: start button, exploration area and current position
 
+## Operator's Console
+
+A web page and a gRPC service next to any running simulation: start the
+mission, send waypoints from the map, watch the robot, drive it by hand.
+
+```bash
+sudo apt install python3-grpcio python3-grpc-tools   # once
+roslaunch star_nav_console console.launch            # next to exploration_*.launch
+```
+
+Then open http://localhost:8090. [CONSOLE.md](CONSOLE.md) has the calls, the
+behaviour for each type of robot and the limits.
+
 ## Useful Topics
 
 ```bash
