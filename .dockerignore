@@ -25,13 +25,21 @@ install/
 .DS_Store
 Thumbs.db
 
-# Documentation (keep essential ones, exclude media)
+# Documentation (the image keeps README.md, the root LICENSE and the
+# license notes: it ships GPLv3 binaries)
 media/
-docs/
+docs/*
+!docs/LICENSES.md
 *.md
 !README.md
-!DEPLOYMENT.md
-LICENSE*
+
+# Not used inside the image: the project page, the agent guides (they need
+# the local MuJoCo environment), CI and editor settings
+site/
+skills/
+.github/
+.claude/
+mujoco_sim/experiments/
 
 # Docker files (don't include in build context to avoid recursion)
 Dockerfile*
@@ -42,23 +50,24 @@ docker-compose*
 *.tmp
 *.temp
 *.cache
-*.log
+**/*.log
+**/MUJOCO_LOG.TXT
 .cache/
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
 
 # OS generated files
 .Trashes
 ehthumbs.db
 
 # Large binary files and datasets
-*.bag
-*.avi
-*.mp4
-*.rosbag
-*.db3
+**/*.bag
+**/*.avi
+**/*.mp4
+**/*.rosbag
+**/*.db3
 
 # Test and benchmark artifacts
 test_results/

@@ -30,14 +30,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-${ROS_DISTRO}-mavros-msgs \
     ros-${ROS_DISTRO}-mavros \
     ros-${ROS_DISTRO}-tf2-ros \
-    ros-${ROS_DISTRO}-tf2-geometry-msgs \
     ros-${ROS_DISTRO}-pcl-ros \
     ros-${ROS_DISTRO}-pcl-conversions \
-    ros-${ROS_DISTRO}-eigen-conversions \
     ros-${ROS_DISTRO}-cmake-modules \
     ros-${ROS_DISTRO}-rviz \
     ros-${ROS_DISTRO}-cv-bridge \
-    ros-${ROS_DISTRO}-image-transport \
     libeigen3-dev \
     libpcl-dev \
     libarmadillo-dev \
@@ -58,10 +55,9 @@ RUN source /opt/ros/noetic/setup.bash \
     && rm -rf /var/lib/apt/lists/* \
     && catkin_make -DCMAKE_BUILD_TYPE=Release
 
+# docker/.bashrc sources ROS and the workspace
 COPY docker/.bashrc /root/.bashrc_custom
-RUN echo "source /opt/ros/noetic/setup.bash" >> /root/.bashrc && \
-    echo "source /catkin_ws/devel/setup.bash" >> /root/.bashrc && \
-    cat /root/.bashrc_custom >> /root/.bashrc
+RUN cat /root/.bashrc_custom >> /root/.bashrc
 
 WORKDIR /catkin_ws
 
