@@ -18,6 +18,9 @@ working here should optimize for a clean public contributor experience.
   including GPLv3 components from the planning/control stack.
 - Keep root documentation public-facing and task-oriented.
 - When changing launch behavior, verify the simulation path first.
+- The Docker image (`docker/Dockerfile`, `docker-compose.yml`) runs what a
+  ROS workspace runs, with the same scripts. A new system dependency goes
+  into the Dockerfile's package list as well as into the `package.xml`.
 - Do not add proprietary SDK or sensor-specific dependencies to `main`.
 - Keep the two robot types apart: `aerial` (the quadrotor, EGO-Planner) and
   `legged` (Lite3 and T1, the CMU planner) share no planner code. Say which
@@ -68,6 +71,9 @@ procedure and what each step must show to pass.
   and the change touches nothing that type of robot runs; report both runs.
 - A fix for such a fault is shown by repeated runs
   (`./scripts/run_local_tests.sh --repeat N <step>`), not by one pass.
+- Docker (`docker/`, `docker-compose.yml`): `docker compose build`, then
+  `docker compose run --rm test` passes and a simulation service shows its
+  page (`docker compose up lite3`, http://localhost:8080).
 - MuJoCo simulator or bridge changes: keep
   `mujoco_sim/star_nav_mujoco/protocol.py` and `mujoco_bridge/src/protocol.h`
   in sync.

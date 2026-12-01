@@ -30,6 +30,11 @@ The MuJoCo simulator and the walking robots need one more step each
 (`./scripts/setup_mujoco_env.sh`, `./scripts/fetch_cmu_paths.sh`): see the
 [README](README.md#quick-start).
 
+On another system, or without installing ROS: the Docker image holds all of
+this (`docker compose up lite3`, `docker compose run --rm test`; see
+[docs/SIMULATION.md](docs/SIMULATION.md#docker)). It is built from your
+checkout, so build it again after a change: `docker compose build`.
+
 ## Before Opening a PR
 
 - Update user-facing docs when launch commands or prerequisites change,
@@ -48,6 +53,9 @@ The MuJoCo simulator and the walking robots need one more step each
   | `common` | every robot | `bash -n` on the shell scripts, `catkin_make`, the planner interface, `pytest` in `mujoco_sim/` |
   | `aerial` | the quadrotor (EGO-Planner) | EGO's map unit tests, `sim_smoke.test`, `mujoco_smoke.test` (depth camera and lidar), `mujoco_frontier_smoke.test` |
   | `legged` | the Lite3 and the T1 (CMU planner) | `lite3_smoke.test`, `t1_smoke.test` and `frontier_smoke.test`, when the robots are downloaded |
+
+  In Docker the same script is `docker compose build && docker compose run
+  --rm test`, with the same arguments.
 
   It prints a summary and exits non-zero when a step fails. While you work,
   run the group of the code you change
