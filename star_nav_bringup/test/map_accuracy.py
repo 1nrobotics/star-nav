@@ -6,6 +6,8 @@ polyline of capsules the simulator builds). Distances are to the nearest
 surface: the ground plane, a pillar or a ring tube.
 """
 
+import os
+import sys
 import threading
 
 import numpy as np
@@ -14,14 +16,12 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import PointCloud2
 from visualization_msgs.msg import Marker, MarkerArray
 
-
-def cloud_to_xyz(msg):
-    """x, y, z float32 fields of a PointCloud2 as an (n, 3) array."""
-    offsets = {f.name: f.offset for f in msg.fields}
-    n = msg.width * msg.height
-    raw = np.frombuffer(msg.data, dtype=np.uint8).reshape(n, msg.point_step)
-    cols = [raw[:, offsets[k]:offsets[k] + 4].copy().view("<f4").ravel() for k in "xyz"]
-    return np.stack(cols, axis=1).astype(float)
+# nav_utils.py: in scripts/ in the source tree, in lib/star_nav_bringup once
+# installed.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path += [os.path.join(_HERE, "..", "scripts"),
+             os.path.join(_HERE, "..", "..", "..", "lib", "star_nav_bringup")]
+from nav_utils import cloud_fields  # noqa: E402
 
 
 class World(object):
@@ -144,7 +144,7 @@ class MapAccuracyMonitor(object):
         if ready is None:
             return
         world, _ = ready
-        pts = cloud_to_xyz(msg)
+        pts = cloud_fields(msg).astype(float)
         if len(pts) > 4000:
             pts = pts[np.random.choice(len(pts), 4000, replace=False)]
         d = world.distance(pts)
@@ -159,7 +159,7 @@ class MapAccuracyMonitor(object):
         if ready is None:
             return
         world, pos = ready
-        vox = cloud_to_xyz(msg)
+        vox = cloud_fields(msg).astype(float)
         if not len(vox):
             return
         sample = vox if len(vox) <= 5000 else vox[np.random.choice(len(vox), 5000, replace=False)]

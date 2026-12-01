@@ -81,7 +81,7 @@ without touching the other:
 |---|---|---|---|
 | Source packages | `planner/ego/` (`plan_manage`, `plan_env`, `bspline_opt`, `path_searching`, `traj_utils`) | `planner/cmu/` (`local_planner`, `terrain_analysis`) | `planner/exploration_manager` (waypoint missions) |
 | Launch | `star_nav_bringup/launch/planners/ego.xml` | `star_nav_bringup/launch/planners/cmu.xml` | `launch/planner.xml`, `launch/planning_stack.xml` |
-| Helper nodes | none | `cmu_waypoint_router.py`, `cmu_turn_guard.py` in `star_nav_bringup/scripts/planners/cmu/` | `scripts/frontier_explorer.py`, `frontier_map.py` |
+| Helper nodes | none | `cmu_waypoint_router.py`, `cmu_turn_guard.py` in `star_nav_bringup/scripts/planners/cmu/` | `scripts/frontier_explorer.py`, `frontier_map.py`; `nav_utils.py` (point clouds and grids, imported by all of them) |
 | License | GPLv3 | BSD (the helper nodes are this project's) | |
 
 Package names did not change with the folders (`ego_planner`, `plan_env`,

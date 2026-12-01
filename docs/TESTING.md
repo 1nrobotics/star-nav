@@ -37,7 +37,7 @@ node; the `launch` step checks this. So a fault in EGO can only fail the
 the `legged` group.
 
 Both types share the exploration manager, the frontier explorer
-(`frontier_explorer.py`, `frontier_map.py`), the planner interface
+(`frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`), the planner interface
 (`launch/planner.xml`, `planning_stack.xml`), the MuJoCo simulator and its
 bridge (`mujoco_sim/`, `mujoco_bridge/`), `odom_visualization` and the mission
 tests themselves (`star_nav_bringup/test/mission_test.py`: what the
@@ -86,7 +86,7 @@ The summary lists the steps under their group. Logs are in
    |---|---|
    | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`) | `common aerial` |
    | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch` | `common legged` |
-   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
+   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
 
