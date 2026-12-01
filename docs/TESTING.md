@@ -40,8 +40,9 @@ Both types share the exploration manager, the frontier explorer
 (`frontier_explorer.py`, `frontier_map.py`), the planner interface
 (`launch/planner.xml`, `planning_stack.xml`), the MuJoCo simulator and its
 bridge (`mujoco_sim/`, `mujoco_bridge/`), `odom_visualization` and the mission
-tests themselves (`star_nav_bringup/test/sim_smoke_test.py`,
-`frontier_smoke_test.py`).
+tests themselves (`star_nav_bringup/test/mission_test.py`: what the
+waypoint test `sim_smoke_test.py` and the frontier test
+`frontier_smoke_test.py` have in common).
 
 ## Steps
 
