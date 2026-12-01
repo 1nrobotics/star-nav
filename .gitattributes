@@ -1,0 +1,4 @@
+# Text files are checked out with LF line endings on every system: the
+# scripts run in Linux (ROS on the host, or the Docker image built from a
+# checkout on Windows), where a CRLF ending breaks a script's first line.
+* text=auto eol=lf
