@@ -45,9 +45,9 @@ The MuJoCo simulator and the walking robots need one more step each
 
   | Group | For | Steps |
   |---|---|---|
-  | `common` | every robot | `bash -n` on the shell scripts, `catkin_make`, the planner interface, `pytest` in `mujoco_sim/` |
-  | `aerial` | the quadrotor (EGO-Planner) | EGO's map unit tests, `sim_smoke.test`, `mujoco_smoke.test` (depth camera and lidar), `mujoco_frontier_smoke.test` |
-  | `legged` | the Lite3 and the T1 (CMU planner) | `lite3_smoke.test`, `t1_smoke.test` and `frontier_smoke.test`, when the robots are downloaded |
+  | `common` | every robot | `bash -n` on the shell scripts, `catkin_make`, the planner interface, `pytest` in `mujoco_sim/`, the console's unit tests |
+  | `aerial` | the quadrotor (EGO-Planner) | EGO's map unit tests, `sim_smoke.test`, `mujoco_smoke.test` (depth camera and lidar), `mujoco_frontier_smoke.test`, `console_sim_smoke.test` |
+  | `legged` | the Lite3 and the T1 (CMU planner) | `test_turn_guard.py`; `lite3_smoke.test`, `t1_smoke.test`, `frontier_smoke.test` and `console_lite3_smoke.test`, when the robots are downloaded |
 
   It prints a summary and exits non-zero when a step fails. While you work,
   run the group of the code you change

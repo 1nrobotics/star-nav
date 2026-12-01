@@ -52,14 +52,17 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `build` | `catkin_make` | seconds when little changed |
 | | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, and that it is given the robot's sizes (`config/robots/<robot>.yaml`) | seconds |
 | | `pytest` | `mujoco_sim/tests`: the simulator, every robot; that each robot's description file is current | 20 s |
+| | `console-unit` | `star_nav_console/test/test_console.py`: the operator's console without ROS, its gRPC service and the page's protobuf codec ([CONSOLE.md](CONSOLE.md)) | seconds |
 | `aerial` | `unit` | EGO's map unit tests (`plan_env`) | seconds |
 | | `sim` | `sim_smoke.test`: the mission in the lightweight simulator | 1 min |
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
 | | `mujoco-frontier` | `mujoco_frontier_smoke.test`: the quadrotor maps the area round its start without waypoints | 40 s |
+| | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
 | `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
+| | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house | 40 s |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27);
 everything takes about a quarter of an hour there.
@@ -86,7 +89,7 @@ The summary lists the steps under their group. Logs are in
    |---|---|
    | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`) | `common aerial` |
    | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch` | `common legged` |
-   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
+   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/`, `star_nav_console/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
 
@@ -104,9 +107,9 @@ The summary lists the steps under their group. Logs are in
 |---|---|
 | `PASS` | Every check below held. With `--repeat N`: in all N runs. |
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
-| `SKIP` | A legged mission whose robot or path set is not downloaded. Not a pass. |
+| `SKIP` | A legged mission whose robot or path set is not downloaded, or a console mission without gRPC for Python. Not a pass. |
 
-`lint`, `build`, `unit`, `launch`, `pytest`, `cmu-unit` and `frontier-unit` pass when
+`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
 
 ### The waypoint mission
@@ -171,6 +174,28 @@ which take 5 to 11 % of a generated house's floor (seeds 1 to 200).
 The start is where the robot is just before the trigger. (Until 2026-11-27
 the test took it when it first saw `EXEC_FRONTIER`, up to a second later: a
 walking robot has hardly moved by then, the quadrotor has flown 0.8 m.)
+
+### The operator's console
+
+`console-sim` (aerial: the quadrotor in the lightweight simulator's forest)
+and `console-lite3` (legged: the Lite3 in the house) run the same test
+(`star_nav_console/test/console_smoke_test.py`). It asks, through gRPC alone,
+what an operator asks, in order ([CONSOLE.md](CONSOLE.md)):
+
+| Check | `console-sim` | `console-lite3` |
+|---|---|---|
+| The console answers, with odometry and a waiting mission, within | 90 s | 90 s |
+| The page and its schema are served | yes | yes |
+| Manual control | flown east at top speed for 3 s: more than 1.5 m, mostly along x, height kept within 0.5 m | turned left at 0.5 rad/s by 1.45 rad within 8 s, then walked 3 s at 0.3 m/s: more than 0.4 m |
+| After the commands end | at rest within 8 s, then less than 0.15 m in 3 s | the same |
+| Route, `DONE` within 120 s, ending within 0.6 m of its last waypoint | (0, 0, 1), (0.8, 0.8, 1.5) | (0, 1.8), (0, 2.6), along the corridor |
+| The mission | starts, the robot goes 0.3 m within 30 s; 12 waypoints | the same |
+| After Stop | the mission ends within 5 s; at rest as above | the same |
+| Contacts with obstacles | not measured | 0 |
+| The map | not empty | not empty |
+
+The whole test must end within 300 s (`console-sim`) and 420 s
+(`console-lite3`).
 
 ### Changing a check
 
