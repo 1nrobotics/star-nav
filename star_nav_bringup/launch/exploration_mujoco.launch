@@ -7,7 +7,7 @@
          http://localhost:8080. mujoco_bridge connects it to ROS over ZeroMQ
          using the same topics as exploration_sim.launch.
 
-         start_sim:=false   simulator already running (e.g. in Docker)
+         start_sim:=false   simulator already running (started by hand)
          viewer:=false      no web viewer (headless runs, CI)
          sensor:=lidar      avoid obstacles with a 360-degree lidar instead
                             of the forward depth camera (docs/SIMULATION.md)

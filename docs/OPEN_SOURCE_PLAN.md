@@ -30,12 +30,11 @@ a public-facing codebase.
 
 - [x] Add simple helper scripts for launching simulation and triggering
       exploration.
-- [x] Make the Docker-based simulation path work without proprietary SDKs.
+- [x] Make the simulation path work without proprietary SDKs.
 - [x] Move VK180 hardware integration to the `hardware/vk180` branch and the
       simulation launch files to `star_nav_bringup`.
 - [x] Add a headless end-to-end simulation smoke test
-      (`rostest star_nav_bringup sim_smoke.test`) runnable through
-      `docker compose run --rm test`.
+      (`rostest star_nav_bringup sim_smoke.test`).
 
 ## Phase 4: Metadata and Cleanup
 
@@ -74,6 +73,6 @@ a public-facing codebase.
 
 - Hardware branches depend on proprietary vendor tooling and cannot be fully
   validated in a public environment.
-- Tests run locally (`scripts/run_local_tests.sh`). The `sim-smoke` GitHub
-  Actions workflow (both quadrotor smoke tests and the MuJoCo unit tests, in
-  Docker) is started by hand only.
+- Tests run locally (`scripts/run_local_tests.sh`); no test runs on GitHub.
+- `main` has no Docker setup at present (removed in December 2026: it covered
+  the quadrotor only). The simulation runs on a ROS Noetic workspace.

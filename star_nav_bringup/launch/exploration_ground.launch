@@ -31,7 +31,7 @@
                             It stays inside the exploration area plus
                             frontier_margin
 
-         start_sim:=false   simulator already running (e.g. in Docker)
+         start_sim:=false   simulator already running (started by hand)
          viewer:=false      no web viewer (headless runs, CI)
 
          Two settings for experiments come from the environment, so that

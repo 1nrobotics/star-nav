@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Runs the project's tests on this machine (native ROS Noetic, no Docker).
-#
-# These are the checks the sim-smoke GitHub workflow ran on pull requests,
-# plus the walking robots, which need downloaded files and never ran there.
-# Run it before pushing; it exits non-zero when a step fails.
+# Runs the project's tests on this machine (ROS Noetic). Nothing runs on
+# GitHub. Run it before pushing; it exits non-zero when a step fails.
 #
 #   ./scripts/run_local_tests.sh                     # everything
 #   ./scripts/run_local_tests.sh common aerial       # groups

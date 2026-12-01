@@ -13,19 +13,8 @@ easy to review.
 
 ## Development Setup
 
-### Recommended: simulation-first Docker workflow
-
-```bash
-cd /path/to/star-nav
-./scripts/run_smoke_test.sh          # headless end-to-end test, any Docker host
-./scripts/run_mujoco_smoke_test.sh   # same, on the MuJoCo simulator
-./docker/local-deploy.sh             # Linux dev container with RViz
-./scripts/run_sim_exploration.sh     # SIM=mujoco for the MuJoCo simulator
-```
-
-### Native ROS Noetic workflow
-
-The repository is the `src` folder of a catkin workspace:
+Ubuntu 20.04 with ROS Noetic. The repository is the `src` folder of a catkin
+workspace:
 
 ```bash
 git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
@@ -36,6 +25,10 @@ catkin_make -DCMAKE_BUILD_TYPE=Release
 source devel/setup.bash
 roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
 ```
+
+The MuJoCo simulator and the walking robots need one more step each
+(`./scripts/setup_mujoco_env.sh`, `./scripts/fetch_cmu_paths.sh`): see the
+[README](README.md#quick-start).
 
 ## Before Opening a PR
 
@@ -48,7 +41,7 @@ roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
   ./scripts/run_local_tests.sh
   ```
 
-  It runs on a native ROS Noetic workspace, in three groups:
+  It runs in three groups:
 
   | Group | For | Steps |
   |---|---|---|
@@ -66,13 +59,9 @@ roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
   to [docs/QUADROTOR.md](docs/QUADROTOR.md), notes on the CMU planner and the
   walking policies to [docs/QUADRUPED.md](docs/QUADRUPED.md) and
   [docs/HUMANOID.md](docs/HUMANOID.md).
-- Without a native ROS installation, the Docker variants cover the quadrotor:
-  `./scripts/run_smoke_test.sh` and `./scripts/run_mujoco_smoke_test.sh`.
 
-No test runs on GitHub when you push or open a pull request. The `sim-smoke`
-workflow (`.github/workflows/sim-smoke.yml`, the Docker variants above) can
-only be started by hand from the Actions tab. The project page is deployed
-when `site/` changes on `main`.
+No test runs on GitHub when you push or open a pull request. The project page
+is deployed when `site/` changes on `main`.
 
 ## Style
 

@@ -17,7 +17,7 @@ working here should optimize for a clean public contributor experience.
 - Do not assume the whole repo is MIT: this repo contains mixed licenses,
   including GPLv3 components from the planning/control stack.
 - Keep root documentation public-facing and task-oriented.
-- When changing launch or Docker behavior, verify the simulation path first.
+- When changing launch behavior, verify the simulation path first.
 - Do not add proprietary SDK or sensor-specific dependencies to `main`.
 - Keep the two robot types apart: `aerial` (the quadrotor, EGO-Planner) and
   `legged` (Lite3 and T1, the CMU planner) share no planner code. Say which
@@ -54,10 +54,9 @@ procedure and what each step must show to pass.
   [docs/PLANNER_INTERFACE.md](docs/PLANNER_INTERFACE.md)); `pytest` in
   `mujoco_sim/` passes.
 - `aerial` (the quadrotor, EGO-Planner): `rostest star_nav_bringup
-  sim_smoke.test` (or `docker compose run --rm test`) and
-  `rostest star_nav_bringup mujoco_smoke.test`, with the depth camera and
-  with `sensor:=lidar` (or `./scripts/run_mujoco_smoke_test.sh`), and
-  `mujoco_frontier_smoke.test` must pass.
+  sim_smoke.test` and `rostest star_nav_bringup mujoco_smoke.test`, with the
+  depth camera and with `sensor:=lidar`, and `mujoco_frontier_smoke.test`
+  must pass.
 - `legged` (Lite3 and T1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py`, `lite3_smoke.test`,
   `t1_smoke.test` and `frontier_smoke.test` must pass.

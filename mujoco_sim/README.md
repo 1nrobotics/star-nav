@@ -28,19 +28,13 @@ the physics instead of commanding the quadrotor faster than it can fly. Pass
 
 ## Run
 
-Docker (any OS):
-
-```bash
-./scripts/run_mujoco_smoke_test.sh        # headless end-to-end test
-docker compose up -d mujoco               # simulator + viewer on :8080
-```
-
-Native (Ubuntu 20.04 with ROS Noetic, plus any Python >= 3.11):
+Ubuntu 20.04 with ROS Noetic, plus any Python >= 3.11:
 
 ```bash
 ./scripts/setup_mujoco_env.sh             # creates mujoco_sim/.venv
 roslaunch star_nav_bringup exploration_mujoco.launch use_rviz:=true
-rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
+./scripts/trigger_exploration.sh          # in a second terminal
+rostest star_nav_bringup mujoco_smoke.test          # headless end-to-end test
 ```
 
 Open http://localhost:8080 to watch the flight; the camera follows the
@@ -274,7 +268,7 @@ Two-frame ZeroMQ messages (`topic`, little-endian payload); layouts are in
 
 Measured on a laptop (i7-12700H, RTX 3050) for the default 150-obstacle world:
 
-| Item | EGL (GPU) | OSMesa (software, Docker) |
+| Item | EGL (GPU) | OSMesa (software) |
 | --- | --- | --- |
 | Physics + controller step | ~80 µs | ~80 µs |
 | Depth frame 640x480 | ~6 ms | ~17 ms |

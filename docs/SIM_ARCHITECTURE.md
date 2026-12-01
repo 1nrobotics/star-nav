@@ -269,11 +269,11 @@ Tests follow the layers:
 
 From a read-through of the simulator, bridge, launch files, tests and CI.
 
-1. **Ground robots had no CI.** `sim-smoke.yml` runs the quadrotor only.
-   `test_lite3.py` and `test_t1.py` skip without the
-   downloaded assets, and their smoke tests are not in the workflow. Since
+1. **Ground robots had no CI.** The GitHub workflow ran the quadrotor
+   only. `test_lite3.py` and `test_t1.py` skip without the
+   downloaded assets, and their smoke tests were not in the workflow. Since
    then tests run locally (`scripts/run_local_tests.sh`), the walking
-   robots included; the workflow is started by hand only.
+   robots included, and the workflow is removed.
 2. **The terrain filter's step limit is too high for the T1.** `max_step`
    is now set per robot (Lite3 and T1 9 cm), but the T1 falls on
    7 cm steps going up, yet the planner treats them as walkable. (The

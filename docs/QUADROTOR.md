@@ -20,7 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
-| Tests | Local: `scripts/run_local_tests.sh aerial`. Docker: `scripts/run_smoke_test.sh`, `scripts/run_mujoco_smoke_test.sh` |
+| Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
 ## Architecture
 

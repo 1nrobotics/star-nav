@@ -97,11 +97,6 @@ The summary lists the steps under their group. Logs are in
 5. **In the pull request**: paste the summary. For a step that was run
    again, give both results and the reason.
 
-Without a native ROS installation, Docker covers the quadrotor only:
-`./scripts/run_smoke_test.sh` (`sim`) and `./scripts/run_mujoco_smoke_test.sh`
-(`mujoco-depth`; `SENSOR=lidar` for `mujoco-lidar`). `mujoco-frontier` and
-the legged group need the native workspace.
-
 ## What a step must show
 
 | Result | Meaning |
