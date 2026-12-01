@@ -32,7 +32,6 @@ on a machine that N at a time gives the same numbers as one at a time
 
 import argparse
 import concurrent.futures
-import glob
 import json
 import os
 import queue
@@ -120,16 +119,9 @@ def run(args, name, params, seed, turn, slot):
            "test": args.test, "passed": code == 0, "slot": slot,
            "wall_s": round(time.time() - started)}
     if plan:
-        out["house"] = {"rooms": len(plan["rooms"]), "furniture": len(plan["items"]),
-                        "steps": plan["terrain"]["risers"] if plan["terrain"] else 0}
+        out["house"] = explore.size(plan)
     text = lab.read(log)
-    for path in sorted(glob.glob(os.path.join(folder, "ros", "**", "*.log"), recursive=True)):
-        match = explore.RESULT.search(lab.read(path))
-        if match:
-            for key, value in match.groupdict().items():
-                out[key] = (float(value) if "." in value else int(value) if value.isdigit()
-                            else value)
-            break
+    out.update(explore.result(os.path.join(folder, "ros")))
     sim, trace = lab.parse_log(text), lab.Trace(env["STAR_NAV_TRACE"])
     passes = lab.with_context(sim["passes"], trace)
     out["touched"] = bool(sim["contacts"]) or out.get("contacts") not in (0, None)
@@ -151,11 +143,7 @@ def run(args, name, params, seed, turn, slot):
         out.setdefault("track_m", round(trace.track(), 1))
         out.setdefault("time_s", round(trace.times[-1] - trace.times[0]))
     if code != 0:
-        fall = explore.FALL.search(text)
-        failure = explore.REPORTED.search(text) or explore.FAILURE.search(text)
-        last = [line for line in text.splitlines() if line.strip()][-1:]
-        out["why"] = (fall.group(0) if fall else failure.group(1).strip() if failure
-                      else "rostest did not end" if code == -1 else "".join(last))[:300]
+        out["why"] = explore.why(text, code)
     out["near"] = passes
     out["contacts_at"] = sim["contacts"][:5]
     out["folder"] = folder
