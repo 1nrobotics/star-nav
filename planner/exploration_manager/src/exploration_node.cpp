@@ -7,7 +7,6 @@ using namespace exploration_manager;
 int main(int argc, char** argv) {
   ros::init(argc, argv, "exploration_node");
   ros::NodeHandle nh("~");
-  ros::NodeHandle nh_global;
 
   ROS_INFO("========================================");
   ROS_INFO("       Waypoint Exploration Node        ");

@@ -19,7 +19,6 @@
     <arg name="exploration_width"/>
     <arg name="exploration_height"/>
     <arg name="line_spacing"/>
-    <arg name="enable_corner_smoothing"/>
     <!-- Depth camera intrinsics -->
     <arg name="cx"/>
     <arg name="cy"/>
@@ -40,7 +39,6 @@
     <!-- Exploration timing (s) and arrival distance (m) -->
     <arg name="waypoint_timeout" default="30.0"/>
     <arg name="waypoint_tolerance" default="0.5"/>
-    <arg name="max_exploration_time" default="300.0"/>
     <!-- waypoints: exploration_node and its preset waypoints. frontier:
          somebody else sends the goals (exploration_ground.launch) -->
     <arg name="explore" default="waypoints"/>
@@ -115,19 +113,16 @@
         
         <!-- FSM Parameters -->
         <param name="fsm/replan_time" value="0.05" type="double"/>
-        <param name="fsm/max_exploration_time" value="$(arg max_exploration_time)" type="double"/>
         <param name="fsm/waypoint_timeout" value="$(arg waypoint_timeout)" type="double"/>
         <param name="fsm/waypoint_tolerance" value="$(arg waypoint_tolerance)" type="double"/>
 
         <!-- Waypoint Mode Parameters -->
         <param name="exploration/center_x" value="$(arg exploration_center_x)" type="double"/>
         <param name="exploration/center_y" value="$(arg exploration_center_y)" type="double"/>
-        <param name="exploration/center_z" value="$(arg altitude)" type="double"/>
         <param name="exploration/width" value="$(arg exploration_width)" type="double"/>
         <param name="exploration/height" value="$(arg exploration_height)" type="double"/>
         <param name="exploration/altitude" value="$(arg altitude)" type="double"/>
         <param name="exploration/line_spacing" value="$(arg line_spacing)" type="double"/>
-        <param name="exploration/enable_corner_smoothing" value="$(arg enable_corner_smoothing)" type="bool"/>
     </node>
 
     <!-- ============================== -->

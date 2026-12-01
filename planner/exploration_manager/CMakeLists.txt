@@ -11,7 +11,6 @@ find_package(catkin REQUIRED COMPONENTS
   geometry_msgs
   nav_msgs
   visualization_msgs
-  tf
 )
 
 find_package(Eigen3 REQUIRED)
@@ -25,7 +24,6 @@ catkin_package(
     geometry_msgs
     nav_msgs
     visualization_msgs
-    tf
   DEPENDS EIGEN3
 )
 

@@ -11,8 +11,7 @@ lawnmower pattern and sends one goal at a time to the planner.
 - `INIT` waits for odometry.
 - `WAIT_TRIGGER` waits for `/exploration/trigger`.
 - `GENERATE_WAYPOINTS` builds the lawnmower path, starting with three lead-in
-  points that ease the approach to the first scan line. With `enable_corner_smoothing`, each 90
-  degree corner is replaced by four intermediate points.
+  points that ease the approach to the first scan line.
 - `PLAN_TO_WAYPOINT` publishes the next goal on `/move_base_simple/goal`.
 - `EXEC_WAYPOINT` waits until the vehicle is within 0.5 m of the goal, or
   has stopped within 1.5 m of it for 3 s (a waypoint next to an obstacle lies
@@ -37,12 +36,11 @@ lawnmower pattern and sends one goal at a time to the planner.
 | --- | --- | --- |
 | `exploration/center_x`, `center_y` | 0.0 | Area centre (m) |
 | `exploration/width`, `height` | 9.0 | Area size (m) |
-| `exploration/altitude` | 1.0 | Flight altitude (m) |
+| `exploration/altitude` | 1.0 | Height of the waypoints (m): the flight altitude, or a walking robot's body height |
 | `exploration/line_spacing` | 3.0 | Distance between lawnmower lines (m) |
-| `exploration/enable_corner_smoothing` | false | Round 90 degree corners |
 | `fsm/waypoint_timeout` | 30.0 | Seconds before a waypoint is skipped |
+| `fsm/waypoint_tolerance` | 0.5 | A waypoint is reached within this distance (m) |
 | `fsm/stall_radius`, `fsm/stall_time` | 1.5, 3.0 | Stopped this close (m) for this long (s) counts as reached |
-| `fsm/max_exploration_time` | 600.0 | Mission time limit (s) |
 
 ## Usage
 
