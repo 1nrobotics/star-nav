@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Star Nav</title>
-<meta name="description" content="Autonomous exploration for legged robots and drones: CMU's local planner walks the Lite3 quadruped and the T1 humanoid, and a quadrotor flies a forest, in a MuJoCo 4 simulator. Each robot also runs live in the browser.">
+<meta name="description" content="An open-source navigation framework for legged robots and drones, simulation first in MuJoCo 4: a quadruped, a humanoid and a quadrotor on waypoint missions and frontier exploration, in a repository laid out for coding agents. Each robot also runs live in the browser.">
 <meta property="og:title" content="Star Nav">
-<meta property="og:description" content="One navigation stack for a quadruped, a humanoid and a quadrotor, simulation first, in MuJoCo 4.">
-<meta property="og:image" content="assets/lite3-house-rviz.jpg">
+<meta property="og:description" content="An open navigation framework for a quadruped, a humanoid and a quadrotor, simulation first in MuJoCo 4, built for coding agents to work in.">
+<meta property="og:image" content="assets/star-nav-overview-en.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%232563eb' stroke-width='3'%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Ccircle cx='24' cy='8' r='5'/%3E%3Ccircle cx='8' cy='24' r='5'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Cpath d='M11 11l10 10M21 11L11 21'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
@@ -26,10 +26,12 @@
       Star Nav
     </a>
     <nav class="links">
+      <a class="hide-sm" href="#framework">Framework</a>
       <a class="hide-xs" href="#robots">Robots</a>
-      <a class="hide-xs" href="#live">Live</a>
-      <a class="hide-sm" href="#results">Results</a>
-      <a class="hide-sm" href="#architecture">Architecture</a>
+      <a class="hide-xs" href="#quadruped">Quadruped</a>
+      <a class="hide-sm" href="#live">Live</a>
+      <a class="hide-xs" href="#agents">Agents</a>
+      <a class="hide-sm" href="#rsi">Self-improvement</a>
       <a href="#quick-start">Quick start</a>
       <a class="hide-sm" href="https://github.com/1nrobotics/star-nav">GitHub</a>
     </nav>
@@ -38,159 +40,51 @@
 
 <main>
   <div class="wrap hero">
-    <p class="eyebrow">ROS · MuJoCo 4 · CMU planner</p>
-    <h1>One navigation stack for legged robots and drones</h1>
+    <p class="eyebrow">Open source · simulation first · MuJoCo 4</p>
+    <h1>An open navigation framework for legged robots and drones</h1>
     <p class="lead">
-      Star Nav explores unknown spaces with a waypoint mission and a local
-      planner for each kind of robot. CMU's local planner walks a quadruped and
-      a humanoid through a house with a ramp and steps; a quadrotor flies
-      through a forest. All of it runs in simulation first, and each robot
-      runs live in this page.
+      Star Nav is one navigation stack for a quadruped, a humanoid and a
+      quadrotor. Each explores unknown space on a waypoint mission or with no
+      waypoints at all, in a MuJoCo simulator first, and each runs live in
+      this page. The repository is laid out for coding agents to work in, and
+      one of its guides improves the planner, and itself, round by round.
     </p>
     <div class="cta">
-      <a class="btn primary" href="#live">Try it in your browser</a>
+      <a class="btn primary" href="#overview">Watch the overview</a>
+      <a class="btn" href="#live">Try it in your browser</a>
       <a class="btn" href="#quick-start">Run it yourself</a>
       <a class="btn" href="https://github.com/1nrobotics/star-nav">View on GitHub</a>
     </div>
   </div>
 
-  <section id="robots" style="padding-top:8px">
-    <div class="wrap">
-      <div class="robots">
-        <a class="robot" href="quadruped.html">
-          <img src="assets/lite3-house-rviz.jpg" alt="The Lite3 quadruped in the MuJoCo house" loading="lazy">
-          <div class="body">
-            <b>Quadruped · Lite3</b>
-            <span>Walks the house with its learned policy: under the table, up a ramp, down steps.</span>
-            <div class="more">Videos and results →</div>
-          </div>
-        </a>
-        <a class="robot" href="humanoid.html">
-          <img src="assets/t1-house.jpg" alt="The T1 humanoid in the textured MuJoCo house" loading="lazy">
-          <div class="body">
-            <b>Humanoid · T1</b>
-            <span>The same mission on two legs, with a lidar on its head.</span>
-            <div class="more">Videos and results →</div>
-          </div>
-        </a>
-        <a class="robot" href="quadrotor.html">
-          <img src="assets/exploration-demo.jpg" alt="The quadrotor in the MuJoCo forest" loading="lazy">
-          <div class="body">
-            <b>Quadrotor</b>
-            <span>Flies the mission through a forest of pillars and rings, with a depth camera or a lidar.</span>
-            <div class="more">Videos and results →</div>
-          </div>
-        </a>
+  <div class="wrap" id="overview">
+    <figure class="video">
+      <div class="lang-tabs" role="group" aria-label="Language of the narration">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="zh" aria-pressed="false" lang="zh">中文</button>
       </div>
-    </div>
-  </section>
-
-  <section id="live">
-    <div class="wrap">
-      <h2>Live in your browser</h2>
-      <p class="sub">
-        MuJoCo, compiled to WebAssembly, simulates each robot in this page in
-        real time, with the model, the world and the controller of the
-        simulator: the manufacturers' walking policies for the legged robots,
-        the flight controller for the quadrotor. No planner runs in the browser;
-        the robot follows the path its planner led it along in a recorded
-        mission. Drag to orbit, scroll to zoom.
-      </p>
-      <div class="live" data-live="lite3">
-        <div class="live-tabs" role="group" aria-label="Robot">
-          <button type="button" data-robot="lite3" aria-pressed="true">Quadruped · Lite3</button>
-          <button type="button" data-robot="t1" aria-pressed="false">Humanoid · T1</button>
-          <button type="button" data-robot="quadrotor" aria-pressed="false">Quadrotor</button>
-        </div>
-        <div class="live-frame">
-          <div class="live-status" data-live-status>The interactive scene loads when you scroll here.</div>
-          <div class="live-controls">
-            <button type="button" data-live-play>Pause</button>
-            <button type="button" data-live-follow aria-pressed="true">Follow</button>
-            <button type="button" data-live-restart>Restart</button>
-            <button type="button" data-live-drive aria-pressed="false" hidden>Drive</button>
-          </div>
-          <div class="live-pad" data-live-pad hidden>
-            <button type="button" data-key="strafe-left" aria-label="Step left">⇤</button>
-            <button type="button" data-key="forward" aria-label="Forward">▲</button>
-            <button type="button" data-key="strafe-right" aria-label="Step right">⇥</button>
-            <button type="button" data-key="left" aria-label="Turn left">↺</button>
-            <button type="button" data-key="back" aria-label="Back">▼</button>
-            <button type="button" data-key="right" aria-label="Turn right">↻</button>
-          </div>
-          <div class="live-hud" data-live-time></div>
-        </div>
-        <p class="note" data-live-note>Blue: the path of the recorded mission. Orange: the path walked in your browser.</p>
-        <p class="note">
-          <b>Drive</b> (legged robots) gives the walking policy your command in
-          place of the path: W and S walk, A and D turn, Q and E step sideways,
-          or use the buttons on the scene. Nothing avoids the walls then.
-        </p>
+      <div class="video-frame">
+        <video controls playsinline preload="metadata" poster="assets/star-nav-overview-en.jpg" src="assets/star-nav-overview-en.mp4">
+          Your browser cannot play this video. <a href="assets/star-nav-overview-en.mp4">Download it</a>.
+        </video>
       </div>
-    </div>
-  </section>
+      <figcaption>
+        <b>Star Nav in four minutes, with narration.</b> The framework, the
+        robots and their tasks, the quadruped in full, the design for coding
+        agents, and the guide that improves itself. Everything shown is
+        simulation. The voice is synthesised.
+      </figcaption>
+    </figure>
+  </div>
 
-  <section id="results">
+  <section id="framework">
     <div class="wrap">
-      <h2>Results</h2>
+      <h2>The framework: three parts</h2>
       <p class="sub">
-        Every robot runs the same mission, 12 waypoints over a
-        9&nbsp;&times;&nbsp;9&nbsp;m area, as an automated test that fails on any
-        contact with an obstacle, fall or waypoint timeout. The quadruped also
-        maps the house with no waypoints given.
-      </p>
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Robot</th><th>Planner</th><th>Sensor</th><th>World</th><th>Mission</th></tr></thead>
-          <tbody>
-            <tr>
-              <td><a href="quadruped.html">Quadruped · Lite3</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>House, forest</td><td class="ok">12/12, 0 contacts</td>
-            </tr>
-            <tr>
-              <td><a href="quadruped.html">Quadruped · Lite3</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>House, no waypoints given</td><td class="ok">98.6&nbsp;% of the floor mapped, 0 contacts (229 of 230 runs)</td>
-            </tr>
-            <tr>
-              <td><a href="quadruped.html">Quadruped · Lite3</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>10 generated houses, no waypoints given</td><td class="ok">99.6&nbsp;% of the floor mapped, 0 contacts (40 of 40 runs)</td>
-            </tr>
-            <tr>
-              <td><a href="humanoid.html">Humanoid · T1</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>House, forest</td><td class="ok">12/12, 0 contacts</td>
-            </tr>
-            <tr>
-              <td><a href="humanoid.html">Humanoid · T1</a></td><td>CMU local planner</td><td>Lidar</td>
-              <td>House, 20 missions</td><td class="warn">17 complete; 3 falls going down the steps</td>
-            </tr>
-            <tr>
-              <td><a href="quadrotor.html">Quadrotor</a></td><td>Trajectory planner</td><td>Depth camera or lidar</td>
-              <td>Forest</td><td class="ok">12/12, 0 contacts</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="note">
-        Each robot's page has the videos, what was measured and what does not
-        work yet.
-      </p>
-      <p class="note">
-        A fault that shows in one run of many is measured in every run, not
-        counted: the repository has a
-        <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/SKILL.md">guide for coding agents</a>
-        that does it, and that is revised after each use. Its first result is
-        the quadruped's <a href="quadruped.html#turns">room to turn</a>.
-      </p>
-    </div>
-  </section>
-
-  <section id="architecture">
-    <div class="wrap">
-      <h2>Architecture</h2>
-      <p class="sub">
-        Three parts with one contract between them: the robot reports its pose and
-        what it sees, and follows the commands its planner sends back. Only the
-        bottom of the simulator changes from robot to robot.
+        A simulator, a bridge and a navigation stack, with one contract
+        between them: the robot reports its pose and what it sees, and follows
+        the commands its planner sends back. Only the bottom of the simulator
+        changes from robot to robot.
       </p>
 
       <div class="diagram" role="img" aria-label="The MuJoCo simulator sends the robot's pose and sensor data through a bridge to the navigation stack, which builds a map, plans with the robot's local planner (CMU's local planner for the legged robots, a trajectory planner for the drone) and sends commands back through the bridge to the robot's controller.">
@@ -212,7 +106,7 @@
           <text x="42" y="202" font-size="12.5" class="t-muted">360° lidar or depth camera</text>
           <rect class="box-inner" x="28" y="230" width="284" height="58" rx="8"/>
           <text x="42" y="254" font-size="14" font-weight="600">Worlds</text>
-          <text x="42" y="274" font-size="12.5" class="t-muted">house with ramp and steps · forest</text>
+          <text x="42" y="274" font-size="12.5" class="t-muted">house · forest · generated houses</text>
           <rect class="box-key" x="28" y="310" width="284" height="92" rx="8"/>
           <text x="42" y="334" font-size="14" font-weight="600">Robot controller</text>
           <text x="42" y="356" font-size="12.5" class="t-muted">Legs: walking policy → joints</text>
@@ -231,7 +125,7 @@
           <text x="668" y="70" font-size="12.5" class="t-muted">ROS · one planner per kind of robot</text>
           <rect class="box-inner" x="668" y="86" width="304" height="58" rx="8"/>
           <text x="682" y="110" font-size="14" font-weight="600">Exploration mission</text>
-          <text x="682" y="130" font-size="12.5" class="t-muted">waypoints over the area to cover</text>
+          <text x="682" y="130" font-size="12.5" class="t-muted">waypoints, or the frontiers of its map</text>
           <rect class="box-inner" x="668" y="158" width="304" height="58" rx="8"/>
           <text x="682" y="182" font-size="14" font-weight="600">Map</text>
           <text x="682" y="202" font-size="12.5" class="t-muted">Legs: terrain map · Drone: occupancy grid</text>
@@ -293,6 +187,282 @@
           <p>The walking robots get a walking velocity for the manufacturers'
           learned policies; to their planner, ramps and low steps are ground.
           The drone tracks position setpoints with a flight controller.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="robots">
+    <div class="wrap">
+      <h2>Robots and tasks</h2>
+      <p class="sub">
+        Three robots today, of two types that share no planner code. The
+        legged robots walk with the ground version of CMU's local planner; the
+        quadrotor flies with its own trajectory planner.
+      </p>
+      <div class="robots">
+        <a class="robot" href="quadruped.html">
+          <img src="assets/lite3-house-rviz.jpg" alt="The Lite3 quadruped in the MuJoCo house" loading="lazy">
+          <div class="body">
+            <b>Quadruped · Lite3</b>
+            <span>Walks a house with its learned policy, maps it with no waypoints given, and explores generated houses.</span>
+            <div class="more">Videos and results →</div>
+          </div>
+        </a>
+        <a class="robot" href="humanoid.html">
+          <img src="assets/t1-house.jpg" alt="The T1 humanoid in the textured MuJoCo house" loading="lazy">
+          <div class="body">
+            <b>Humanoid · T1</b>
+            <span>The same missions on two legs, with a lidar on its head.</span>
+            <div class="more">Videos and results →</div>
+          </div>
+        </a>
+        <a class="robot" href="quadrotor.html">
+          <img src="assets/exploration-demo.jpg" alt="The quadrotor in the MuJoCo forest" loading="lazy">
+          <div class="body">
+            <b>Quadrotor</b>
+            <span>Flies a forest of pillars and rings with a depth camera or a lidar, and maps it with no waypoints given.</span>
+            <div class="more">Videos and results →</div>
+          </div>
+        </a>
+      </div>
+
+      <h3 id="results" style="margin-top:32px">Two tasks, and today's results</h3>
+      <p class="sub">
+        A waypoint mission: 12 waypoints over a 9&nbsp;&times;&nbsp;9&nbsp;m
+        area. Frontier exploration: no waypoints are given, and the robot
+        walks or flies to the borders of what it has seen until the place is
+        mapped, then comes home. Every run is an automated test that fails on
+        any contact with an obstacle, fall or timeout.
+      </p>
+      <div class="table-scroll">
+        <table style="min-width:640px">
+          <thead><tr><th>Task · world</th><th><a href="quadruped.html">Quadruped · Lite3</a></th><th><a href="humanoid.html">Humanoid · T1</a></th><th><a href="quadrotor.html">Quadrotor</a></th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Waypoints · house with a ramp, steps and a table</td>
+              <td class="ok">12/12 in 65 of 65 runs</td><td class="warn">12/12 in 17 of 20 runs</td><td>—</td>
+            </tr>
+            <tr>
+              <td>Waypoints · forest of pillars</td>
+              <td class="ok">12/12</td><td class="ok">12/12</td><td class="ok">12/12, depth camera or lidar</td>
+            </tr>
+            <tr>
+              <td>Exploration · house</td>
+              <td class="ok">229 of 230 runs</td><td class="ok">5 of 5 runs, by hand</td><td>—</td>
+            </tr>
+            <tr>
+              <td>Exploration · generated houses 1 to 10</td>
+              <td class="ok">40 of 40 runs</td><td class="warn">9 of 10 runs</td><td>—</td>
+            </tr>
+            <tr>
+              <td>Exploration · 12&nbsp;&times;&nbsp;12&nbsp;m of forest</td>
+              <td>—</td><td>—</td><td class="ok">10 of 10 runs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        A complete run has 0 contacts. The T1's failed runs are falls on the
+        steps. Each robot's page has the videos, what was measured and what
+        does not work yet.
+      </p>
+    </div>
+  </section>
+
+  <section id="quadruped">
+    <div class="wrap">
+      <h2>The quadruped, in full</h2>
+      <p class="sub">
+        The Lite3 is the robot taken furthest. It has 12 joints and walks
+        with DeepRobotics' open, learned policy; the planner only gives it a
+        velocity.
+      </p>
+      <div class="stats" style="margin:0 0 20px">
+        <div class="stat"><div class="v">65 / 65</div><div class="k">house missions: 12 waypoints, 0 contacts</div></div>
+        <div class="stat"><div class="v">98.6 %</div><div class="k">of the floor mapped with no waypoints</div></div>
+        <div class="stat"><div class="v">40 / 40</div><div class="k">explorations of 10 generated houses</div></div>
+        <div class="stat"><div class="v">0</div><div class="k">contacts with an obstacle in 335 runs with the turn guard</div></div>
+      </div>
+      <div class="grid2">
+        <figure class="video">
+          <div class="video-frame">
+            <video controls muted loop playsinline preload="metadata" poster="assets/lite3-house-frontier.jpg">
+              <source src="assets/lite3-house-frontier.mp4" type="video/mp4">
+              Your browser cannot play this video. <a href="assets/lite3-house-frontier.mp4">Download it</a>.
+            </video>
+          </div>
+          <figcaption>
+            <b>No waypoints given.</b> It maps the house and is home again in
+            78&nbsp;s; 2&times; speed. The corner shows the map as it grows.
+          </figcaption>
+        </figure>
+        <div class="card">
+          <ul>
+            <li><b>Terrain.</b> Under a table 0.75&nbsp;m high, up a 12° ramp, down three 7&nbsp;cm steps.</li>
+            <li><b>Waypoint missions.</b> The house and the forest of pillars: 12 of 12 waypoints.</li>
+            <li><b>Exploration.</b> It heads for what it has not seen, maps the whole house and comes home: 229 of 230 runs.</li>
+            <li><b>Generated houses.</b> One seed, one house: rooms, doors, furniture. 40 of 40 runs, 99.6&nbsp;% of the floor mapped.</li>
+            <li><b>Room to turn.</b> Turning on the spot next to an obstacle, a leg touched it in 4 of 40 runs. 552 turns were measured and one rule added: with too little room, step away first, then turn. 0 contacts in the 335 runs since. <a href="quadruped.html#turns">How →</a></li>
+            <li><b>In a browser.</b> The same model and walking policy run <a href="#live">in this page</a>, and you can drive it from the keyboard.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="limits">
+        Not yet: it is simulation only, with no hardware branch; the pose
+        comes from the simulator, not from odometry or SLAM; going up the
+        corridor's steps on a route of its own can fail (1 of the 10 runs
+        that climbed them).
+        <a href="quadruped.html">The quadruped's page →</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="live">
+    <div class="wrap">
+      <h2>Live in your browser</h2>
+      <p class="sub">
+        MuJoCo, compiled to WebAssembly, simulates each robot in this page in
+        real time, with the model, the world and the controller of the
+        simulator: the manufacturers' walking policies for the legged robots,
+        the flight controller for the quadrotor. No planner runs in the browser;
+        the robot follows the path its planner led it along in a recorded
+        mission. Drag to orbit, scroll to zoom.
+      </p>
+      <div class="live" data-live="lite3">
+        <div class="live-tabs" role="group" aria-label="Robot">
+          <button type="button" data-robot="lite3" aria-pressed="true">Quadruped · Lite3</button>
+          <button type="button" data-robot="t1" aria-pressed="false">Humanoid · T1</button>
+          <button type="button" data-robot="quadrotor" aria-pressed="false">Quadrotor</button>
+        </div>
+        <div class="live-frame">
+          <div class="live-status" data-live-status>The interactive scene loads when you scroll here.</div>
+          <div class="live-controls">
+            <button type="button" data-live-play>Pause</button>
+            <button type="button" data-live-follow aria-pressed="true">Follow</button>
+            <button type="button" data-live-restart>Restart</button>
+            <button type="button" data-live-drive aria-pressed="false" hidden>Drive</button>
+          </div>
+          <div class="live-pad" data-live-pad hidden>
+            <button type="button" data-key="strafe-left" aria-label="Step left">⇤</button>
+            <button type="button" data-key="forward" aria-label="Forward">▲</button>
+            <button type="button" data-key="strafe-right" aria-label="Step right">⇥</button>
+            <button type="button" data-key="left" aria-label="Turn left">↺</button>
+            <button type="button" data-key="back" aria-label="Back">▼</button>
+            <button type="button" data-key="right" aria-label="Turn right">↻</button>
+          </div>
+          <div class="live-hud" data-live-time></div>
+        </div>
+        <p class="note" data-live-note>Blue: the path of the recorded mission. Orange: the path walked in your browser.</p>
+        <p class="note">
+          <b>Drive</b> (legged robots) gives the walking policy your command in
+          place of the path: W and S walk, A and D turn, Q and E step sideways,
+          or use the buttons on the scene. Nothing avoids the walls then.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="agents">
+    <div class="wrap">
+      <h2>Built for coding agents</h2>
+      <p class="sub">
+        The repository is laid out so that a coding agent can change it and
+        find out whether the change was good by reading numbers, not by
+        watching a video. The same files serve a contributor.
+      </p>
+      <div class="grid2">
+        <div class="card">
+          <span class="tag plan">Rules</span>
+          <h3><code>AGENTS.md</code> at the root</h3>
+          <p>Keep the two robot types apart, <code>aerial</code> and
+          <code>legged</code>, and say which one a change, a result or a
+          fault concerns. Keep the licenses straight: the repository has
+          more than one. Make small changes that can be reviewed, and push
+          only when the whole test script passes.</p>
+        </div>
+        <div class="card">
+          <span class="tag sim">Guides</span>
+          <h3><code>skills/</code>: a task, step by step</h3>
+          <p>Each step of a guide is a command, and each script prints one
+          line of JSON, so nothing has to be read out of a log. Today:
+          <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/room-worlds/SKILL.md">room-worlds</a>
+          generates furnished houses and measures exploration in them;
+          <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/SKILL.md">planner-lab</a>
+          finds why planning goes wrong in some runs and shows whether a
+          change helps.</p>
+        </div>
+        <div class="card">
+          <span class="tag ros">Tests</span>
+          <h3>One script, three groups</h3>
+          <p><code>./scripts/run_local_tests.sh</code> runs
+          <code>common</code>, <code>aerial</code> and <code>legged</code>.
+          Every mission is an automated test that fails on a contact, a fall
+          or a timeout, and <code>--repeat N</code> shows how often a mission
+          fails, not only whether it failed once.
+          <a href="https://github.com/1nrobotics/star-nav/blob/main/docs/TESTING.md">What each step must show →</a></p>
+        </div>
+        <div class="card">
+          <span class="tag plan">Instruments</span>
+          <h3>A number for every run</h3>
+          <p>The simulator logs how near the robot came to each obstacle, so
+          a run that touched nothing still says how close it was. Trying a
+          setting is one line of YAML, and both variants run in the same
+          worlds from one build.</p>
+        </div>
+      </div>
+<pre style="margin-top:16px"><code>skills/planner-lab/scripts/bench.py --name scale --seeds 1-10 --no-terrain --jobs 4 \
+    --variant base='{}' --variant scale='{localPlanner: {minPathScale: 0.8}}'
+skills/planner-lab/scripts/compare.py /tmp/star_nav_tests/lab/scale   <span class="c"># the two variants, world by world</span></code></pre>
+    </div>
+  </section>
+
+  <section id="rsi">
+    <div class="wrap">
+      <h2>Self-improvement, in the style of RSI</h2>
+      <p class="sub">
+        RSI is recursive self-improvement. The framework supports it in a
+        narrow sense: the planner-lab guide improves the planner, and each
+        round of using it ends by improving the guide itself.
+      </p>
+      <div class="grid2">
+        <div class="card">
+          <span class="tag plan">Inner loop</span>
+          <h3>It improves the planner</h3>
+          <p><b>Measure</b> every run, not only the ones that fail.
+          <b>Predict</b>: write the number down before the runs.
+          <b>Bench</b>: the change and the baseline in the same worlds.
+          <b>Verdict</b>: by rules fixed beforehand.</p>
+        </div>
+        <div class="card">
+          <span class="tag sim">Outer loop</span>
+          <h3>It improves itself</h3>
+          <p>The last step of every round asks what the round showed the
+          guide to lack: a number it did not have, a step that was wrong, a
+          thing done by hand. Each answer becomes a change to its scripts
+          and steps, and the next round starts with them.</p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v">4</div><div class="k">rounds so far</div></div>
+        <div class="stat"><div class="v">635</div><div class="k">simulated runs</div></div>
+        <div class="stat"><div class="v">3</div><div class="k">changes measured, and dropped</div></div>
+        <div class="stat"><div class="v">1</div><div class="k">rule kept: <a href="quadruped.html#turns">room before a turn</a></div></div>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <div class="card">
+          <h3>What it is today</h3>
+          <p>No model is trained. What improves is text, scripts and
+          instruments in the repository. An agent runs each round, every
+          change is a commit, and a person reviews every commit.
+          <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/JOURNAL.md">The four rounds →</a></p>
+        </div>
+        <div class="card">
+          <h3>Not built yet</h3>
+          <p>A loop that runs by itself is a plan in five stages. In every
+          stage four things stay outside the loop: the judge, the worlds
+          held out from tuning, the journal, and merge and push.
+          <a href="https://github.com/1nrobotics/star-nav/blob/main/skills/planner-lab/RSI.md">The roadmap →</a></p>
         </div>
       </div>
     </div>
@@ -363,6 +533,19 @@ cd star-nav
 </footer>
 
 <script>
+  // The overview video: English or Chinese narration.
+  (function () {
+    var video = document.querySelector('#overview video');
+    var tabs = document.querySelectorAll('#overview [data-lang]');
+    function show(lang) {
+      tabs.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+      video.poster = 'assets/star-nav-overview-' + lang + '.jpg';
+      video.src = 'assets/star-nav-overview-' + lang + '.mp4';
+    }
+    tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.lang); }); });
+    if (/^zh\b/i.test(navigator.language || '')) show('zh');
+  })();
+
   // Copy buttons on code blocks.
   document.querySelectorAll('pre').forEach(function (pre) {
     var btn = document.createElement('button');

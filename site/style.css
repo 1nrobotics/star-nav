@@ -149,6 +149,8 @@ figure.plot img { display: block; width: 100%; height: auto; border-radius: 12px
 .card p { margin: 0; color: var(--muted); font-size: .95rem; }
 .card ul { margin: 0; padding-left: 1.2em; }
 .card li { margin: 6px 0; }
+.card li b, .card p b { color: var(--text); font-weight: 600; }
+.card li { color: var(--muted); font-size: .95rem; }
 .tag { display: inline-block; font-size: .72rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; margin-bottom: 10px; }
 .tag.sim { background: var(--sim-soft); color: var(--sim); }
 .tag.ros { background: var(--ros-soft); color: var(--ros); }
@@ -214,14 +216,14 @@ pre .c { color: var(--muted); }
 }
 .copy:hover { color: var(--text); }
 
-/* Live MuJoCo scene (assets/mujoco/embed.js) */
-.live-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.live-tabs button {
+/* Live MuJoCo scene (assets/mujoco/embed.js); .lang-tabs: the language of the overview video */
+.live-tabs, .lang-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.live-tabs button, .lang-tabs button {
   font: inherit; font-size: .92rem; font-weight: 550; padding: 6px 14px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface); color: var(--muted);
 }
-.live-tabs button:hover { color: var(--text); border-color: var(--muted); }
-.live-tabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.live-tabs button:hover, .lang-tabs button:hover { color: var(--text); border-color: var(--muted); }
+.live-tabs button[aria-pressed="true"], .lang-tabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .live-frame {
   position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden;
   border: 1px solid var(--border); background: #dbe6f2; box-shadow: var(--shadow);
