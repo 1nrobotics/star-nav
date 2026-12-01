@@ -90,8 +90,8 @@ nav.links a:hover { color: var(--text); text-decoration: none; }
 /* Hero */
 .hero { padding-top: 64px; padding-bottom: 32px; }
 .eyebrow { font-size: .8rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
-.hero h1 { font-size: clamp(1.9rem, 4.5vw, 2.8rem); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.02em; max-width: 24ch; }
-.hero p.lead { font-size: 1.12rem; color: var(--muted); max-width: 62ch; margin: 0 0 24px; }
+.hero h1 { font-size: clamp(1.9rem, 4.5vw, 2.8rem); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.02em; }
+.hero p.lead { font-size: 1.12rem; color: var(--muted); margin: 0 0 24px; }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; }
 .btn {
   display: inline-flex; align-items: center; gap: 8px;
@@ -106,7 +106,7 @@ nav.links a:hover { color: var(--text); text-decoration: none; }
 /* Sections */
 section { padding: 52px 0 8px; }
 section h2 { font-size: 1.55rem; margin: 0 0 8px; letter-spacing: -.01em; }
-section .sub { color: var(--muted); margin: 0 0 24px; max-width: 70ch; }
+section .sub { color: var(--muted); margin: 0 0 24px; }
 h3 { font-size: 1.05rem; margin: 0 0 6px; }
 
 /* Robot cards */
@@ -253,7 +253,7 @@ pre .c { color: var(--muted); }
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .live-hud:empty { display: none; }
-.note { margin-top: 10px; font-size: .9rem; color: var(--muted); max-width: 80ch; }
+.note { margin-top: 10px; font-size: .9rem; color: var(--muted); }
 .note b { color: var(--text); font-weight: 600; }
 .note + .note { margin-top: 4px; }
 

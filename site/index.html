@@ -10,12 +10,6 @@
 <meta property="og:image" content="assets/star-nav-overview-en.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%232563eb' stroke-width='3'%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Ccircle cx='24' cy='8' r='5'/%3E%3Ccircle cx='8' cy='24' r='5'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Cpath d='M11 11l10 10M21 11L11 21'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">
-  {"imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-  }}
-</script>
 </head>
 <body>
 
@@ -28,12 +22,9 @@
     <nav class="links">
       <a class="hide-sm" href="#framework">Framework</a>
       <a class="hide-xs" href="#robots">Robots</a>
-      <a class="hide-xs" href="#quadruped">Quadruped</a>
-      <a class="hide-sm" href="#live">Live</a>
       <a class="hide-xs" href="#agents">Agents</a>
       <a class="hide-sm" href="#rsi">Self-improvement</a>
-      <a href="#quick-start">Quick start</a>
-      <a class="hide-sm" href="https://github.com/1nrobotics/star-nav">GitHub</a>
+      <a href="https://github.com/1nrobotics/star-nav">GitHub</a>
     </nav>
   </div>
 </header>
@@ -46,13 +37,14 @@
       Star Nav is one navigation stack for a quadruped, a humanoid and a
       quadrotor. Each explores unknown space on a waypoint mission or with no
       waypoints at all, in a MuJoCo simulator first, and each runs live in
-      this page. The repository is laid out for coding agents to work in, and
-      one of its guides improves the planner, and itself, round by round.
+      your browser on its own page. The repository is laid out for coding
+      agents to work in, and one of its guides improves the planner, and
+      itself, round by round.
     </p>
     <div class="cta">
       <a class="btn primary" href="#overview">Watch the overview</a>
-      <a class="btn" href="#live">Try it in your browser</a>
-      <a class="btn" href="#quick-start">Run it yourself</a>
+      <a class="btn" href="quadruped.html#live">Try it in your browser</a>
+      <a class="btn" href="https://github.com/1nrobotics/star-nav#quick-start">Run it yourself</a>
       <a class="btn" href="https://github.com/1nrobotics/star-nav">View on GitHub</a>
     </div>
   </div>
@@ -206,7 +198,7 @@
           <div class="body">
             <b>Quadruped · Lite3</b>
             <span>Walks a house with its learned policy, maps it with no waypoints given, and explores generated houses.</span>
-            <div class="more">Videos and results →</div>
+            <div class="more">Videos, live scene and results →</div>
           </div>
         </a>
         <a class="robot" href="humanoid.html">
@@ -214,7 +206,7 @@
           <div class="body">
             <b>Humanoid · T1</b>
             <span>The same missions on two legs, with a lidar on its head.</span>
-            <div class="more">Videos and results →</div>
+            <div class="more">Videos, live scene and results →</div>
           </div>
         </a>
         <a class="robot" href="quadrotor.html">
@@ -222,7 +214,7 @@
           <div class="body">
             <b>Quadrotor</b>
             <span>Flies a forest of pillars and rings with a depth camera or a lidar, and maps it with no waypoints given.</span>
-            <div class="more">Videos and results →</div>
+            <div class="more">Videos, live scene and results →</div>
           </div>
         </a>
       </div>
@@ -267,99 +259,6 @@
         steps. Each robot's page has the videos, what was measured and what
         does not work yet.
       </p>
-    </div>
-  </section>
-
-  <section id="quadruped">
-    <div class="wrap">
-      <h2>The quadruped, in full</h2>
-      <p class="sub">
-        The Lite3 is the robot taken furthest. It has 12 joints and walks
-        with DeepRobotics' open, learned policy; the planner only gives it a
-        velocity.
-      </p>
-      <div class="stats" style="margin:0 0 20px">
-        <div class="stat"><div class="v">65 / 65</div><div class="k">house missions: 12 waypoints, 0 contacts</div></div>
-        <div class="stat"><div class="v">98.6 %</div><div class="k">of the floor mapped with no waypoints</div></div>
-        <div class="stat"><div class="v">40 / 40</div><div class="k">explorations of 10 generated houses</div></div>
-        <div class="stat"><div class="v">0</div><div class="k">contacts with an obstacle in 335 runs with the turn guard</div></div>
-      </div>
-      <div class="grid2">
-        <figure class="video">
-          <div class="video-frame">
-            <video controls muted loop playsinline preload="metadata" poster="assets/lite3-house-frontier.jpg">
-              <source src="assets/lite3-house-frontier.mp4" type="video/mp4">
-              Your browser cannot play this video. <a href="assets/lite3-house-frontier.mp4">Download it</a>.
-            </video>
-          </div>
-          <figcaption>
-            <b>No waypoints given.</b> It maps the house and is home again in
-            78&nbsp;s; 2&times; speed. The corner shows the map as it grows.
-          </figcaption>
-        </figure>
-        <div class="card">
-          <ul>
-            <li><b>Terrain.</b> Under a table 0.75&nbsp;m high, up a 12° ramp, down three 7&nbsp;cm steps.</li>
-            <li><b>Waypoint missions.</b> The house and the forest of pillars: 12 of 12 waypoints.</li>
-            <li><b>Exploration.</b> It heads for what it has not seen, maps the whole house and comes home: 229 of 230 runs.</li>
-            <li><b>Generated houses.</b> One seed, one house: rooms, doors, furniture. 40 of 40 runs, 99.6&nbsp;% of the floor mapped.</li>
-            <li><b>Room to turn.</b> Turning on the spot next to an obstacle, a leg touched it in 4 of 40 runs. 552 turns were measured and one rule added: with too little room, step away first, then turn. 0 contacts in the 335 runs since. <a href="quadruped.html#turns">How →</a></li>
-            <li><b>In a browser.</b> The same model and walking policy run <a href="#live">in this page</a>, and you can drive it from the keyboard.</li>
-          </ul>
-        </div>
-      </div>
-      <div class="limits">
-        Not yet: it is simulation only, with no hardware branch; the pose
-        comes from the simulator, not from odometry or SLAM; going up the
-        corridor's steps on a route of its own can fail (1 of the 10 runs
-        that climbed them).
-        <a href="quadruped.html">The quadruped's page →</a>
-      </div>
-    </div>
-  </section>
-
-  <section id="live">
-    <div class="wrap">
-      <h2>Live in your browser</h2>
-      <p class="sub">
-        MuJoCo, compiled to WebAssembly, simulates each robot in this page in
-        real time, with the model, the world and the controller of the
-        simulator: the manufacturers' walking policies for the legged robots,
-        the flight controller for the quadrotor. No planner runs in the browser;
-        the robot follows the path its planner led it along in a recorded
-        mission. Drag to orbit, scroll to zoom.
-      </p>
-      <div class="live" data-live="lite3">
-        <div class="live-tabs" role="group" aria-label="Robot">
-          <button type="button" data-robot="lite3" aria-pressed="true">Quadruped · Lite3</button>
-          <button type="button" data-robot="t1" aria-pressed="false">Humanoid · T1</button>
-          <button type="button" data-robot="quadrotor" aria-pressed="false">Quadrotor</button>
-        </div>
-        <div class="live-frame">
-          <div class="live-status" data-live-status>The interactive scene loads when you scroll here.</div>
-          <div class="live-controls">
-            <button type="button" data-live-play>Pause</button>
-            <button type="button" data-live-follow aria-pressed="true">Follow</button>
-            <button type="button" data-live-restart>Restart</button>
-            <button type="button" data-live-drive aria-pressed="false" hidden>Drive</button>
-          </div>
-          <div class="live-pad" data-live-pad hidden>
-            <button type="button" data-key="strafe-left" aria-label="Step left">⇤</button>
-            <button type="button" data-key="forward" aria-label="Forward">▲</button>
-            <button type="button" data-key="strafe-right" aria-label="Step right">⇥</button>
-            <button type="button" data-key="left" aria-label="Turn left">↺</button>
-            <button type="button" data-key="back" aria-label="Back">▼</button>
-            <button type="button" data-key="right" aria-label="Turn right">↻</button>
-          </div>
-          <div class="live-hud" data-live-time></div>
-        </div>
-        <p class="note" data-live-note>Blue: the path of the recorded mission. Orange: the path walked in your browser.</p>
-        <p class="note">
-          <b>Drive</b> (legged robots) gives the walking policy your command in
-          place of the path: W and S walk, A and D turn, Q and E step sideways,
-          or use the buttons on the scene. Nothing avoids the walls then.
-        </p>
-      </div>
     </div>
   </section>
 
@@ -468,52 +367,6 @@ skills/planner-lab/scripts/compare.py /tmp/star_nav_tests/lab/scale   <span clas
     </div>
   </section>
 
-  <section id="quick-start">
-    <div class="wrap">
-      <h2>Quick start</h2>
-      <p class="sub">
-        The walking robots need Ubuntu 20.04 with ROS 1. Docker runs the
-        quadrotor on Linux, macOS and Windows (WSL2). All options are in the
-        <a href="https://github.com/1nrobotics/star-nav/blob/main/docs/SIMULATION.md">simulation guide</a>.
-      </p>
-      <div class="steps">
-        <div class="card step">
-          <h3><span class="n">01</span>Build (Ubuntu 20.04 + ROS 1)</h3>
-          <p>The repository is the <code>src</code> folder of a catkin workspace.</p>
-<pre><code>git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
-cd ~/catkin_ws
-source /opt/ros/noetic/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-catkin_make -DCMAKE_BUILD_TYPE=Release
-source devel/setup.bash</code></pre>
-        </div>
-        <div class="card step">
-          <h3><span class="n">02</span>Walk the house: quadruped or humanoid</h3>
-          <p>The setup downloads each robot's model and walking policy from its manufacturer, and the planner's path set.</p>
-<pre><code>cd ~/catkin_ws/src
-./scripts/setup_mujoco_env.sh --lite3 --t1   <span class="c"># once</span>
-./scripts/fetch_cmu_paths.sh                 <span class="c"># once</span>
-roslaunch star_nav_bringup exploration_lite3.launch use_rviz:=true</code></pre>
-          <p style="margin-top:8px">
-            For the humanoid, launch <code>exploration_t1.launch</code>. Open
-            <a href="http://localhost:8080">localhost:8080</a> and press
-            <b>Start Exploration</b> in RViz.
-          </p>
-        </div>
-        <div class="card step">
-          <h3><span class="n">03</span>Fly the forest: quadrotor</h3>
-          <p>With the workspace of step 01:</p>
-<pre><code>cd ~/catkin_ws/src
-./scripts/setup_mujoco_env.sh   <span class="c"># once</span>
-roslaunch star_nav_bringup exploration_mujoco.launch use_rviz:=true</code></pre>
-          <p style="margin-top:8px">Or without ROS, a headless check in Docker; it exits non-zero on a failure or a collision:</p>
-<pre><code>git clone https://github.com/1nrobotics/star-nav.git
-cd star-nav
-./scripts/run_mujoco_smoke_test.sh</code></pre>
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer>
@@ -562,6 +415,5 @@ cd star-nav
     pre.appendChild(btn);
   });
 </script>
-<script type="module" src="assets/mujoco/embed.js"></script>
 </body>
 </html>

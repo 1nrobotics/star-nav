@@ -5,7 +5,7 @@ robots come first, then the quadrotor:
 
 | Page | What |
 | --- | --- |
-| `index.html` | Home: the overview video (English or Chinese narration), the framework, the robots with their tasks and results, the quadruped in full, the live MuJoCo scene with a robot switcher, the design for coding agents, self-improvement, quick start |
+| `index.html` | Home: the overview video (English or Chinese narration), the framework, the robots with their tasks and results, the design for coding agents, self-improvement. Its buttons lead to the quadruped's live scene and to the README's quick start |
 | `quadruped.html` | The Lite3 quadruped: videos, live scene, the turn guard (two drawings), results and key facts |
 | `humanoid.html` | The Booster T1 humanoid: videos, live scene, results and key facts |
 | `quadrotor.html` | The quadrotor: videos, live scene, results and key facts |
@@ -23,7 +23,8 @@ python3 -m http.server -d site 8000   # then open http://localhost:8000
 
 ## Live MuJoCo scene
 
-Every page has a "Live in your browser" section. It runs MuJoCo 4.0.1
+Each robot's page has a "Live in your browser" section (the home page has
+none). It runs MuJoCo 4.0.1
 compiled to WebAssembly (`@mujoco/mujoco`, Apache-2.0, ~11 MB) and draws it
 with three.js 0.170 (MIT), both from jsDelivr. No planner runs in the browser:
 each robot follows what its planner produced in one recorded mission, through
@@ -42,7 +43,7 @@ Files in `assets/mujoco/`:
 
 | File | What |
 | --- | --- |
-| `embed.js` | Starts the scene of a page's `<div class="live" data-live="lite3 \| t1 \| quadrotor">` when it is near; buttons with `data-robot` switch the robot |
+| `embed.js` | Starts the scene of a page's `<div class="live" data-live="lite3 \| t1 \| quadrotor">` when it is near; buttons with `data-robot` switch the robot (no page has such buttons at present) |
 | `live.js` | three.js rendering of the MuJoCo geoms (meshes too), mouse orbit, buttons, Drive |
 | `walk.js` | The walking robots: policy (ONNX or TorchScript weights, read in JavaScript), PD, path following; no rendering |
 | `flight.js` | The quadrotor: JavaScript port of `quadrotor.py` (same parameters and SE(3) controller) and the replay loop; no rendering |
@@ -110,7 +111,7 @@ title, so that both show the same place.
 ## Demo videos
 
 The videos (on the home page `star-nav-overview-en.mp4`,
-`star-nav-overview-zh.mp4`, `lite3-house-frontier.mp4`; on the quadruped page
+`star-nav-overview-zh.mp4`; on the quadruped page
 `lite3-house-rviz.mp4`, `lite3-house.mp4`,
 `lite3-forest-lidar.mp4`, `lite3-house-frontier.mp4`; on the humanoid page
 `t1-house.mp4`; on the quadrotor page `exploration-demo.mp4`,
