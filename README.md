@@ -170,7 +170,7 @@ rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
 - `uav_simulator/`: simulation, mapping, and local sensing components
 - `px4ctrl/`: PX4 controller integration
 - `rviz_gcs_plugin/`: RViz panel to trigger and monitor exploration
-- `utils/`: shared ROS messages, plugins, and utilities
+- `utils/`: shared ROS messages and utilities
 - `docker/`, `docker-compose.yml`: container build and development workflow
 - `scripts/`: helper scripts for the Docker workflow
 - `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](skills/README.md))
