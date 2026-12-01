@@ -13,12 +13,12 @@ os.environ.setdefault('MUJOCO_GL', 'egl')
 import numpy as np
 import pytest
 
-from star_nav_mujoco import commands
 from star_nav_mujoco import lidar
-from star_nav_mujoco import sim
 from star_nav_mujoco import tracking
 from star_nav_mujoco import world
 from star_nav_mujoco.robots import lite3
+
+import walkers
 
 
 # -- tracker (no assets needed) -------------------------------------------------
@@ -65,31 +65,10 @@ def test_velocity_command_is_kept_within_the_limits():
 # -- simulation (needs the downloaded robot) ------------------------------------
 
 
-def _assets_available() -> bool:
-  try:
-    lite3.check_assets()
-  except lite3.MissingAssets:
-    return False
-  return True
-
-
-needs_lite3 = pytest.mark.skipif(
-    not _assets_available(),
-    reason='Lite3 not downloaded (star-nav-mujoco --fetch lite3)')
-
-
-def _robot(obstacles, **kw):
-  cfg = sim.SimConfig(world=world.WorldConfig(size_x=10, size_y=10),
-                      start=(0.0, 0.0, lite3.STAND_HEIGHT), robot='lite3', **kw)
-  return sim.Simulator(cfg, obstacles=obstacles, render_depth=False)
-
-
-def _go(s, x, y, yaw, seconds):
-  cmd = commands.Setpoint(np.array([x, y, lite3.STAND_HEIGHT]), np.zeros(3),
-                          np.zeros(3), yaw, 0.0)
-  for _ in range(int(seconds / 0.1)):
-    s.set_command(cmd)  # keep it fresh (cmd_timeout)
-    s.step(int(0.1 / lite3.TIMESTEP))
+_walker = walkers.Walker(lite3)
+needs_lite3 = _walker.needs_assets
+_robot, _go, _house, _walk_y = (
+    _walker.robot, _walker.go, _walker.house, _walker.walk_y)
 
 
 @needs_lite3
@@ -163,29 +142,6 @@ def test_lidar_does_not_see_the_robot():
   assert nearest > 0.9 * height / math.sin(math.radians(22.5))
   assert np.allclose(scan.pos[:2], s.pos[:2] + 0.0, atol=0.05)
   s.close()
-
-
-def _house(start, yaw):
-  cfg = sim.SimConfig(start=(start[0], start[1], lite3.STAND_HEIGHT),
-                      robot='lite3', house=True)
-  s = sim.Simulator(cfg, render_depth=False)
-  s.data.qpos[3:7] = [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
-  s.step(int(1.0 / lite3.TIMESTEP))
-  return s
-
-
-def _walk_y(s, y0, y1, speed, yaw):
-  """Moves the setpoint along x = 1.5 (the terrain corridor) at ``speed``."""
-  d = 1.0 if y1 > y0 else -1.0
-  y, peak = y0, 0.0
-  for _ in range(int(abs(y1 - y0) / speed / 0.02) + 300):
-    y = min(y + d * speed * 0.02, y1) if d > 0 else max(y + d * speed * 0.02, y1)
-    vel = np.array([0.0, d * speed if y != y1 else 0.0, 0.0])
-    s.set_command(commands.Setpoint(np.array([1.5, y, lite3.STAND_HEIGHT]), vel,
-                                    np.zeros(3), yaw, 0.0))
-    s.step(int(0.02 / lite3.TIMESTEP))
-    peak = max(peak, s.pos[2])
-  return peak
 
 
 @needs_lite3
