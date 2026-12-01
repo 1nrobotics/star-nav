@@ -1,6 +1,7 @@
 # exploration_manager
 
-Waypoint exploration for the EGO planner: covers a rectangular area with a
+Waypoint missions for whichever planner runs (EGO-Planner for the quadrotor,
+the CMU planner for the walking robots): covers a rectangular area with a
 lawnmower pattern and sends one goal at a time to the planner.
 
 ## State Machine
@@ -51,6 +52,3 @@ The node is started by `star_nav_bringup/launch/exploration_sim.launch`:
 roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
 rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
 ```
-
-`launch/exploration.launch` is a standalone example and is not used by the
-simulation.

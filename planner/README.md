@@ -14,6 +14,5 @@ Each planner's launch file is `star_nav_bringup/launch/planners/<name>.xml`
 and its helper nodes, if it has any, are in
 `star_nav_bringup/scripts/planners/<name>/` (today only `cmu/`).
 
-`exploration_manager` builds on `ego/plan_env` (the grid map), so it cannot
-be built without the EGO folder. Licenses in full:
+`exploration_manager` depends on neither planner. Licenses in full:
 [docs/LICENSES.md](../docs/LICENSES.md).

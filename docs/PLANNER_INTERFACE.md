@@ -86,11 +86,10 @@ without touching the other:
 
 Package names did not change with the folders (`ego_planner`, `plan_env`,
 `local_planner`, ...), so `rosrun`, `roslaunch` and `find_package` work as
-before. Two things still cross the line: `exploration_manager` builds on
-`plan_env` of the EGO folder (its waypoint generator includes the grid
-map's header), and each simulator launch file and RViz configuration
-names its planner's display topics (EGO's trajectory markers for the
-quadrotor, the CMU planner's paths and terrain map for the walking robots).
+before. One thing still crosses the line: each simulator launch file and
+RViz configuration names its planner's display topics (EGO's trajectory
+markers for the quadrotor, the CMU planner's paths and terrain map for the
+walking robots). `exploration_manager` depends on neither planner.
 
 ## The contract
 
@@ -250,6 +249,3 @@ chosen with `planner:=<name>`. The simulator side of a new robot is in
   `nav_msgs/Path` in the vehicle frame. The simulator's bridge takes both.
 - **The table is in a launch file.** `roslaunch` cannot read it from a
   configuration file, so a new robot type is an edit of `planner.xml`.
-- **`exploration_manager` needs the EGO folder to build** (`plan_env`), so
-  the CMU planner cannot yet be built without the GPLv3 packages
-  ([LICENSES.md](LICENSES.md)).
