@@ -53,9 +53,6 @@ def main(argv: list[str] | None = None) -> int:
   ap.add_argument('--describe', choices=robots.names(), metavar='ROBOT',
                   help="print a robot's description file "
                   '(star_nav_bringup/config/robots/), then exit')
-  for name in fetchable:  # the earlier spelling, e.g. --fetch-lite3
-    ap.add_argument(f'--fetch-{name}', dest='fetch', action='store_const',
-                    const=name, help=argparse.SUPPRESS)
   ap.add_argument('--world', choices=('forest', 'house', 'rooms'), default=None,
                   help='forest (random pillars and rings), house (rooms, a '
                   'ramp and stairs; house.py) or rooms (a house generated '
@@ -83,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
                   default='depth', help='onboard sensor(s) to simulate')
   ap.add_argument('--depth-rate', type=float, default=30.0)
   lid = ap.add_argument_group('lidar (with --sensor lidar or both)')
-  lid.add_argument('--lidar-model', '--lidar-pattern',
+  lid.add_argument('--lidar-model',
                    choices=lidar_models.names(), default=lidar_models.DEFAULT,
                    help='the sensor to imitate. ' + '; '.join(
                        f'{n}: {lidar_models.get(n).title}'

@@ -49,7 +49,6 @@
         <param name="ObstacleShape/z_l" value="0.7"/>
         <param name="ObstacleShape/z_h" value="0.8"/>
         <param name="ObstacleShape/theta" value="0.5"/>
-        <param name="pub_rate" value="1.0"/>
         <param name="min_distance" value="0.8"/>
     </node>
 

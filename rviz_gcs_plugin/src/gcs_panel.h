@@ -3,10 +3,8 @@
 
 #include <rviz/panel.h>
 #include <ros/ros.h>
-#include <std_msgs/Empty.h>
 #include <std_msgs/String.h>
 #include <geometry_msgs/PoseStamped.h>
-#include <visualization_msgs/MarkerArray.h>
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -31,7 +29,6 @@ private Q_SLOTS:
 
 private:
   void odomCallback(const nav_msgs::OdometryConstPtr& msg);
-  void waypointsCallback(const visualization_msgs::MarkerArray::ConstPtr& msg);
   void paramsCallback(const std_msgs::String::ConstPtr& msg);
 
   ros::NodeHandle nh_;

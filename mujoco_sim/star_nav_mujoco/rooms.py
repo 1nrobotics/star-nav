@@ -802,11 +802,6 @@ def generate(cfg: Config | None = None) -> Plan:
   raise RuntimeError(f'no house passed the check for seed {cfg.seed}')
 
 
-def xml(plan: Plan, wall_height: float = house.WALL_H) -> str:
-  """The plan's geoms as MJCF, for ``scene.build_xml(extra=...)``."""
-  return plan.xml(wall_height)
-
-
 # Drawing ---------------------------------------------------------------
 
 _LETTERS = {'sofa': 'S', 'armchair': 'a', 'bookshelf': 'K', 'cabinet': 'C',
