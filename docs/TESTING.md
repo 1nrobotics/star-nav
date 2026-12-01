@@ -83,7 +83,7 @@ The summary lists the steps under their group. Logs are in
 
    | Change in | Run |
    |---|---|
-   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`), `px4ctrl/` | `common aerial` |
+   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`) | `common aerial` |
    | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch` | `common legged` |
    | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
    | Shell scripts | `lint` |

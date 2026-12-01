@@ -4,8 +4,8 @@ This repository is a mixed-license distribution.
 
 ## Repository-Level Summary
 
-- The planning and control stack includes GPLv3 upstream components from
-  EGO-Planner / Fast-Planner and `px4ctrl`.
+- The planning stack includes GPLv3 upstream components from
+  EGO-Planner / Fast-Planner.
 - Some utility and message packages remain BSD, LGPLv3, or MIT.
 - As distributed in this repository, the overall branch should be treated
   conservatively as GPLv3-compatible software with per-package exceptions
@@ -24,11 +24,10 @@ packages with their own license file are marked.
 | `planner/ego/bspline_opt`, `path_searching`, `plan_env`, `plan_manage`, `traj_utils` | GPLv3 | EGO-Planner / Fast-Planner |
 | `planner/exploration_manager` | MIT (`LICENSE`) | original |
 | `planner/cmu/local_planner`, `terrain_analysis` | BSD | CMU autonomous_exploration_development_environment |
-| `px4ctrl` | GPLv3 (`LICENSE`) | upstream px4ctrl |
 | `uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
 | `uav_simulator/odom_visualization` | BSD | upstream simulator |
 | `utils/quadrotor_msgs` | BSD | upstream |
-| `utils/cmake_utils`, `pose_utils`, `uav_utils` | LGPLv3 | upstream |
+| `utils/pose_utils` | LGPLv3 | upstream |
 | `star_nav_bringup`, `rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
 

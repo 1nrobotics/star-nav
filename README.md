@@ -13,7 +13,7 @@ planner interface drive every robot:
 | World | random forest of pillars and rings | furnished house with a ramp and stairs (default), or the forest | the house (taller walls), or the forest |
 | Obstacle sensor | forward depth camera or 360° lidar | lidar on its back | lidar on its head |
 | Local planner | EGO-Planner | CMU local planner (ground version) | CMU local planner (ground version) |
-| Robot-specific parts | SE(3) flight controller; `px4ctrl` for PX4 | velocity command to the walking policy; CMU terrain analysis for ramps and steps | the same as the Lite3 |
+| Robot-specific parts | SE(3) flight controller in the simulator; `px4ctrl` for PX4 on the hardware branch | velocity command to the walking policy; CMU terrain analysis for ramps and steps | the same as the Lite3 |
 | Launch | `exploration_mujoco.launch` | `exploration_lite3.launch` | `exploration_t1.launch` |
 | End-to-end test | `sim_smoke.test`, `mujoco_smoke.test` | `lite3_smoke.test` (the robot is downloaded) | `t1_smoke.test` (the robot is downloaded) |
 | Page | [quadrotor page](https://1nrobotics.github.io/star-nav/quadrotor.html) | [quadruped page](https://1nrobotics.github.io/star-nav/quadruped.html) | [humanoid page](https://1nrobotics.github.io/star-nav/humanoid.html) |
@@ -160,7 +160,6 @@ Every mission above as a test without a GUI, grouped by robot type
 - `mujoco_bridge/`: ROS bridge between `mujoco_sim` and the planning stack
 - `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD), and the exploration manager. They sit behind one interface: [docs/PLANNER_INTERFACE.md](docs/PLANNER_INTERFACE.md)
 - `uav_simulator/`: simulation, mapping, and local sensing components
-- `px4ctrl/`: PX4 controller integration
 - `rviz_gcs_plugin/`: RViz panel to trigger and monitor exploration
 - `utils/`: shared ROS messages and utilities
 - `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests
