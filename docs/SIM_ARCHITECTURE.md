@@ -19,7 +19,7 @@ Written November 2026.
 │ commands      commands.py (Setpoint, Velocity)                   │
 │ shared by     tracking.py (setpoint → velocity command)          │
 │ the robots    locomotion.py (policy timing, joint PD)            │
-│               policy.py (MLP, GRU, ONNX weights, in NumPy)       │
+│               policy.py (MLP in NumPy, gravity direction)        │
 │               assets.py (download, checksum, cache directory)    │
 │               quadrotor.py (SE(3) flight controller)             │
 │ scenes        world.py (forest) │ house.py │ scene.py (MJCF)     │
@@ -313,7 +313,7 @@ changing: more robots, better controllers, and measured results.
 
 1. **Shared modules.** `tracking.py` (the trackers, out of the robot
    modules), `assets.py` (one download and checksum function, one cache
-   layout) and `policy.py` (MLP, GRU, gravity direction, ONNX weights).
+   layout) and `policy.py` (MLP, gravity direction).
 2. **One description per robot.** The `Robot` object replaces
    `__main__._DEFAULTS`, `scene.ROBOT_BODIES`, `scene.follow_camera` and the
    module-name convention. The launch files' `$(eval dict(...)[robot])`
