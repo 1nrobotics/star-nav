@@ -8,8 +8,11 @@ star_nav_bringup/test/test_planner_interface.py checks what the nodes are
 given in the end.
 """
 
+import io
 import pathlib
 import sys
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -60,6 +63,31 @@ def test_missing_files_name_the_download_command(name, tmp_path, monkeypatch):
   monkeypatch.setenv(f'STAR_NAV_{name.upper()}_DIR', str(tmp_path))
   with pytest.raises(assets.MissingAssets, match=f'--fetch {name}'):
     sim.Simulator(sim.SimConfig(robot=name), render_depth=False)
+
+
+def test_a_download_is_tried_again_after_a_failed_connection(tmp_path, monkeypatch):
+  calls = []
+
+  def urlopen(url, timeout):
+    calls.append(url)
+    if len(calls) < 3:
+      raise urllib.error.URLError('temporary failure in name resolution')
+    return io.BytesIO(b'model')
+
+  monkeypatch.setattr(urllib.request, 'urlopen', urlopen)
+  assets.download('https://example.invalid/a', tmp_path / 'a', pause=0)
+  assert (tmp_path / 'a').read_bytes() == b'model' and len(calls) == 3
+
+  # a file that is not there is not asked for again
+  def missing(url, timeout):
+    calls.append(url)
+    raise urllib.error.HTTPError(url, 404, 'Not Found', None, None)
+
+  del calls[:]
+  monkeypatch.setattr(urllib.request, 'urlopen', missing)
+  with pytest.raises(urllib.error.HTTPError):
+    assets.download('https://example.invalid/b', tmp_path / 'b', pause=0)
+  assert len(calls) == 1 and not (tmp_path / 'b').exists()
 
 
 def test_the_quadrotor_is_found_in_its_scene():
