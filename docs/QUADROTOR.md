@@ -20,7 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
-| Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)); not tested in MuJoCo |
+| Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)). In MuJoCo the camera's image (`camera_rate:=10`) was checked by hand; the rest not tested there |
 | Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
 ## Architecture
@@ -132,19 +132,35 @@ the defaults) and takes its last point when the walk passes the
 trajectory's end (`t > global_duration_`). A two-point global trajectory
 lasts `4 × distance / max_vel`. When that is an exact multiple of the step,
 the walk ends exactly on the end, the test is false, and the local target
-keeps the previous goal's value: the planner prints `[EGO] Close to goal`
-again and again and does not fly until it gets another goal.
+is not set:
+
+- after an earlier goal it keeps that goal's value: the planner prints
+  `[EGO] Close to goal` again and again and does not fly until it gets
+  another goal;
+- for the planner's first goal it is never set (`local_target_pt_` has no
+  initial value), and what is in its memory decides. Seen: the planner
+  plans towards a far point, and the first planning of its life
+  (`reboundReplan` with `flag_first_call`) halves its sampling step without
+  end, collecting points: one processor core busy, the memory growing by
+  gigabytes, no more callbacks (every later goal is ignored) and no answer
+  to SIGINT. It depends on the memory's content: it showed or not by the
+  forest's seed, and not under a debugger.
 
 It needs a quadrotor at a standstill and exact numbers: a goal 2.25 m away
-along an axis (6.0 s), or 0.75, 1.5 or 3.0 m straight from the start
+along an axis (6.0 s), or 0.75, 1.125, 1.5 or 3.0 m straight from the start
 (0, 0, 1). In the lightweight simulator, a goal exactly 2.25 m away was
 dropped (0.00 m flown); 2.2499999999999996 m and 2.2 m were flown. The
-mission tests have not shown it. The operator's console did, with its
-manual goals 1.5 s × 1.5 m/s ahead; it now sends a goal the quadrotor has
-not left its place for again, 2 cm further ([CONSOLE.md](CONSOLE.md)).
+mission tests have not shown it. The operator's console did: its manual
+goals are 1.5 s ahead at the speed asked, from the start 2.25 m at full
+speed and 1.125 m at half. `console_sim_smoke.test` failed in 2 of 6 runs
+(2026-12-02, the planner hung on the first goal), both times in the same two
+forests out of six, and failed there again in every run. The console now
+puts every goal 1 mm a metre further, and sends a goal the quadrotor has not
+left its place for again, 2 cm further ([CONSOLE.md](CONSOLE.md)): the two
+forests passed twice each, then 10 of 10 runs in new forests.
 
-The fix would be `t >= global_duration_` in that test; it is not applied
-yet.
+The fix in EGO would be `t >= global_duration_` in that test, and an initial
+value for the local target; it is not applied yet.
 
 ## Limitations
 

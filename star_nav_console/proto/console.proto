@@ -41,6 +41,11 @@ service Console {
   // publishes one, and what the lidar has seen so far. Empty (width 0)
   // while there is neither.
   rpc GetMap(Empty) returns (Map);
+
+  // The robot's camera: each new image, at most `rate` a second, until the
+  // caller ends the call. Nothing while no image comes (State.camera); a
+  // MuJoCo simulation sends images when launched with camera_rate:=10.
+  rpc StreamImage(ImageRequest) returns (stream Image);
 }
 
 message Empty {}
@@ -111,6 +116,8 @@ message State {
   // Contacts with obstacles the simulator has counted (MuJoCo only)
   bool has_contacts = 14;
   uint32 contacts = 15;
+  // An image of the robot's camera came within the last second
+  bool camera = 17;
 }
 
 message Route {
@@ -148,6 +155,21 @@ message Reply {
   bool ok = 1;
   // Why not, or what was done
   string note = 2;
+}
+
+message ImageRequest {
+  // Images a second at most; 0: 10. At most 30.
+  double rate = 1;
+}
+
+message Image {
+  // ROS time of the image (simulated time in simulation)
+  double stamp = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  // The media type of `data`: image/jpeg
+  string format = 4;
+  bytes data = 5;
 }
 
 message Map {

@@ -286,6 +286,18 @@ h2 + .hint {
   display: none;
 }
 
+#camera {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: var(--grid);
+}
+
+#camera[hidden] {
+  display: none;
+}
+
 .field input[type="number"] {
   width: 6em;
   padding: 3px 6px;

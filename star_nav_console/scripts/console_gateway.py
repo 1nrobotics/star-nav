@@ -16,6 +16,9 @@ planner, so it serves every robot:
         cmd_manual (geometry_msgs/TwistStamped: a legged robot's velocity by hand)
   manual_blocked (std_msgs/Bool: an obstacle stopped that command)
 
+The robot's camera, when it has one: image (sensor_msgs/Image; rgb8, bgr8,
+rgba8, bgra8 or mono8), streamed as JPEG.
+
 For the page's picture, when they are published: scan and world_cloud
 (sensor_msgs/PointCloud2 in the world frame: the lidar's scans, the
 simulator's world), contacts (std_msgs/UInt32), mission_waypoints
@@ -35,7 +38,7 @@ import numpy as np
 import rospy
 from geometry_msgs.msg import PoseStamped, TwistStamped
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import PointCloud2
+from sensor_msgs.msg import Image, PointCloud2
 from std_msgs.msg import Bool, Empty, String, UInt32
 from visualization_msgs.msg import MarkerArray
 
@@ -43,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import console_rpc  # noqa: E402
 import console_web  # noqa: E402
+from console_camera import Camera  # noqa: E402
 from console_core import Console  # noqa: E402
 from console_map import Seen  # noqa: E402
 
@@ -76,6 +80,7 @@ class Gateway:
                          rospy.get_param("~map_reach", 60.0))
         self.world_size = None
         self.scan_wall = -1e9
+        self.camera = Camera(time.monotonic, rospy.get_param("~jpeg_quality", 80))
 
         rospy.Subscriber("odom", Odometry, self.on_odom, queue_size=1, tcp_nodelay=True)
         rospy.Subscriber("/exploration/state", String,
@@ -89,6 +94,7 @@ class Gateway:
         rospy.Subscriber("world_cloud", PointCloud2, self.on_world, queue_size=1,
                          buff_size=2 ** 26)
         rospy.Subscriber("scan", PointCloud2, self.on_scan, queue_size=1, buff_size=2 ** 24)
+        rospy.Subscriber("image", Image, self.on_image, queue_size=1, buff_size=2 ** 24)
 
     # -- what the console sends (console_core's ``out``) ---------------------
 
@@ -147,6 +153,12 @@ class Gateway:
             self.scan_wall = wall
             self.seen.add(points_of(msg))
 
+    def on_image(self, msg):
+        self.camera.put(msg.header.stamp.to_sec(), msg.encoding, msg.width, msg.height,
+                        msg.step, msg.data)
+        if self.camera.problem:
+            rospy.logwarn_throttle(10.0, "[console] camera: %s" % self.camera.problem)
+
     def read_info(self):
         """The robot's description from the parameters, which the navigation
         may set after this node starts."""
@@ -204,7 +216,8 @@ def main():
 
     pb = console_rpc.load_proto(proto)
     gateway = Gateway()
-    service = console_rpc.Service(pb, gateway.console, gateway.get_info, gateway.seen.grid)
+    service = console_rpc.Service(pb, gateway.console, gateway.get_info, gateway.seen.grid,
+                                  gateway.camera)
     try:
         server, grpc_port = console_rpc.serve(pb, service, host, grpc_port)
         web = None

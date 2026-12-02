@@ -11,7 +11,8 @@ With it an operator can:
   frontier exploration), and stop it;
 - **send waypoints**: click them on the map, send them as a route;
 - **watch the robot**: position, heading, speed, the mission's state, the
-  route's progress, contacts (MuJoCo), on a map of what the lidar has seen;
+  route's progress, contacts (MuJoCo), on a map of what the lidar has seen,
+  and **the image of its camera**;
 - **drive the robot by hand** with the keyboard or the page's buttons.
 
 ## Start
@@ -26,13 +27,21 @@ sudo apt install python3-grpcio python3-grpc-tools
 Then, next to a running simulation:
 
 ```bash
-# one terminal: any robot's navigation
-roslaunch star_nav_bringup exploration_lite3.launch
+# one terminal: any robot's navigation (camera_rate: see below)
+roslaunch star_nav_bringup exploration_lite3.launch camera_rate:=10
 # another terminal
 roslaunch star_nav_console console.launch
 ```
 
 and open http://localhost:8090. The gRPC service is on port 50051.
+
+**The camera.** The MuJoCo simulations (`exploration_lite3.launch`,
+`exploration_t1.launch`, `exploration_mujoco.launch`) render the robot's
+front camera in colour when launched with `camera_rate:=10` (images a
+second; 0, the default, renders none). The console streams them to the page
+as JPEG, about 5 kB an image at 320×240. The lightweight simulator
+(`exploration_sim.launch`) has no colour camera. On a robot, give the
+console the camera's `sensor_msgs/Image` topic (`image_topic`).
 
 | Argument of `console.launch` | Default | Meaning |
 |---|---|---|
@@ -41,6 +50,7 @@ and open http://localhost:8090. The gRPC service is on port 50051.
 | `web_port` | `8090` | The page and gRPC-Web; `0`: no page. |
 | `waypoint_timeout` | `120.0` | A route's waypoint not reached in this many seconds ends the route as `FAILED`. |
 | `drone_id`, `odom_topic`, `scan_topic` | `0`, `visual_slam/odom`, `lidar/cloud` | The robot's topics, as in the navigation's launch file. |
+| `image_topic` | `camera/image` | The camera (`/drone_<id>_camera/image`): `sensor_msgs/Image`, `rgb8`, `bgr8`, `rgba8`, `bgra8` or `mono8`. |
 
 **There is no login.** Whoever reaches the ports can drive the robot. Keep
 the default `host` on a shared network, or reach the console through an SSH
@@ -48,6 +58,7 @@ tunnel (`ssh -L 8090:localhost:8090 <robot>`).
 
 ## The page
 
+- **Camera**: the robot's camera, while images come.
 - **Map**: click to add a waypoint (for the quadrotor at the height in the
   height field), then **Send**. Zoom with the buttons or the wheel; **Follow**
   keeps the robot in the middle.
@@ -81,6 +92,7 @@ is described there.
 | `Stop` | Ends the mission, the route and manual control; the robot stays. |
 | `Teleop` | One velocity command. Send it at 5 Hz or more; the robot stops 0.4 s after the last one. |
 | `GetMap` | The world from above: what the lidar has seen, and the simulator's world when it publishes one. |
+| `StreamImage` | The camera's images as JPEG, each new one, at most `rate` a second (10 by default). `State.camera` says whether images come. |
 
 From Python (on the same machine, `star_nav_console/scripts` on the path):
 
@@ -93,6 +105,9 @@ print(client.GetInfo(pb.Empty()))
 client.SendWaypoints(pb.Waypoints(points=[pb.Point(x=0.0, y=1.8), pb.Point(x=0.0, y=2.6)]))
 for state in client.StreamState(pb.StateRequest(rate=2.0)):
     print(state.position, pb.Route.Status.Name(state.route.status))
+    break
+for image in client.StreamImage(pb.ImageRequest(rate=1.0)):
+    open("camera.jpg", "wb").write(image.data)  # the latest, once a second
 ```
 
 Other languages generate their client from `console.proto` with `protoc`.
@@ -115,18 +130,22 @@ goal 1.5 s ahead in that direction twice a second, so the quadrotor flies
 round obstacles, at the planner's speed whatever the slider says. At the end of manual control the planner gets a goal as far ahead as
 the quadrotor needs to stop.
 
-The planner does not take every goal it gets while the quadrotor hovers
-([QUADROTOR.md](QUADROTOR.md#a-goal-that-is-not-taken)). When the quadrotor
-has not left its place after a goal, the console sends it again a little
-further: after 0.25 s in manual control, after 2 s on a route.
+The planner does not take every goal it gets while the quadrotor hovers: one
+at certain round distances is dropped, and as its first goal it can stop the
+planner altogether ([QUADROTOR.md](QUADROTOR.md#a-goal-that-is-not-taken)).
+The console's own goals would often be at such distances (from the start,
+1.5 s at 1.5 m/s is 2.25 m), so it puts every goal of the quadrotor 1 mm a
+metre further. When the quadrotor has not left its place after a goal, the
+console sends it again a little further: after 0.25 s in manual control,
+after 2 s on a route.
 
 ## Tests
 
 | Step of `./scripts/run_local_tests.sh` | Group | What runs |
 |---|---|---|
-| `console-unit` | `common` | `star_nav_console/test/test_console.py`: the console's rules without ROS, the gRPC service, and the page's protobuf codec against Python's (that part needs Node.js; the gRPC parts are skipped without gRPC) |
+| `console-unit` | `common` | `star_nav_console/test/test_console.py`: the console's rules without ROS, the camera's images, the gRPC service, and the page's protobuf codec against Python's (that part needs Node.js; the gRPC parts are skipped without gRPC) |
 | `console-sim` | `aerial` | `console_sim_smoke.test`: the quadrotor in the lightweight simulator |
-| `console-lite3` | `legged` | `console_lite3_smoke.test`: the Lite3 in MuJoCo, in the house |
+| `console-lite3` | `legged` | `console_lite3_smoke.test`: the Lite3 in MuJoCo, in the house, with the camera |
 
 The two missions run `console_smoke_test.py`, which asks through gRPC what an
 operator asks; what they must show is in [TESTING.md](TESTING.md). Without
@@ -138,6 +157,10 @@ gRPC for Python they say `SKIP`.
 - One console per robot; several pages may be open, and the last command wins.
 - Quadrotor: no climbing, descending or turning by hand; a route's waypoint
   sets the height. Short vertical moves are not reliable (the planner's).
+- The camera's image is the simulator's rendering of the scene: no lens
+  distortion, noise or exposure. It is not used by the planner.
 - Tested in simulation only: the quadrotor in the lightweight simulator, the
-  Lite3 in MuJoCo. Not yet tested: the T1, the quadrotor in MuJoCo, a whole
-  mission to its end.
+  Lite3 in MuJoCo with the camera; the quadrotor's camera in MuJoCo was
+  checked by hand (10 images a second next to the depth camera). Not yet
+  tested: the T1, the quadrotor's mission in MuJoCo through the console, a
+  whole mission to its end.

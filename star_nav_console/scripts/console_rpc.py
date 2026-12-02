@@ -113,14 +113,16 @@ class Service:
     """The calls of console.proto.
 
     ``info`` returns the fields of Info that the robot's description gives
-    (a dict), ``world_map`` the fields of Map or None.
+    (a dict), ``world_map`` the fields of Map or None; ``camera`` is a
+    console_camera.Camera, or None.
     """
 
-    def __init__(self, pb, console, info=dict, world_map=lambda: None):
+    def __init__(self, pb, console, info=dict, world_map=lambda: None, camera=None):
         self.pb = pb
         self.console = console
         self.info = info
         self.world_map = world_map
+        self.camera = camera
         self.closed = threading.Event()
 
     def _reply(self, result):
@@ -144,7 +146,8 @@ class Service:
             stamp=s["stamp"], odom_ok=s["odom_ok"], position=self._point(s["position"]),
             yaw=s["yaw"], speed=s["speed"], climb=s["climb"], turn=s["turn"],
             mission_state=s["mission_state"], mission_active=s["mission_active"],
-            manual=s["manual"], blocked=s["blocked"])
+            manual=s["manual"], blocked=s["blocked"],
+            camera=self.camera is not None and self.camera.fresh())
         state.route.status = route["status"]
         state.route.waypoints.extend(self._point(p) for p in route["waypoints"])
         state.route.reached = route["reached"]
@@ -179,6 +182,16 @@ class Service:
 
     def GetMap(self, request, context):
         return self.pb.Map(**(self.world_map() or {}))
+
+    def StreamImage(self, request, context):
+        period = 1.0 / min(request.rate or 10.0, 30.0)
+        sent = 0
+        while context.is_active() and not self.closed.is_set():
+            image = self.camera.latest() if self.camera is not None else None
+            if image is not None and image[0] != sent:
+                sent = image[0]
+                yield self.pb.Image(**image[1])
+            time.sleep(period)
 
 
 def serve(pb, service, host="127.0.0.1", port=50051, streams=16):

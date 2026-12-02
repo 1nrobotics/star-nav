@@ -3,7 +3,7 @@
            roslaunch star_nav_bringup exploration_lite3.launch   # one terminal
            roslaunch star_nav_console console.launch             # another
          then http://localhost:8090 : start the mission, send waypoints,
-         watch the robot, drive it by hand. The same calls as gRPC on port
+         watch the robot and its camera, drive it by hand. The same calls as gRPC on port
          50051 (proto/console.proto). docs/CONSOLE.md has the rest.
 
          Needs python3-grpcio and python3-grpc-tools (rosdep installs them). -->
@@ -11,6 +11,9 @@
     <arg name="odom_topic" default="visual_slam/odom"/>
     <!-- The lidar's scans in the world frame, for the page's picture -->
     <arg name="scan_topic" default="lidar/cloud"/>
+    <!-- The robot's camera (sensor_msgs/Image). The MuJoCo simulations
+         publish it when launched with camera_rate:=10 -->
+    <arg name="image_topic" default="camera/image"/>
     <!-- 127.0.0.1: this computer only. 0.0.0.0 opens both ports to the
          network, and there is no login: whoever reaches them drives the robot -->
     <arg name="host" default="127.0.0.1"/>
@@ -35,6 +38,7 @@
         <!-- For the page's picture: what the lidar has seen, the simulator's
              world (the forest), the contacts it counted, the mission's waypoints -->
         <remap from="scan" to="/drone_$(arg drone_id)_$(arg scan_topic)"/>
+        <remap from="image" to="/drone_$(arg drone_id)_$(arg image_topic)"/>
         <remap from="world_cloud" to="/map_generator/global_cloud"/>
         <remap from="contacts" to="/mujoco/contacts"/>
         <remap from="mission_waypoints" to="/exploration_node/exploration/waypoints"/>

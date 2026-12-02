@@ -1,5 +1,6 @@
-// The console's page: the map with the robot, its state, the mission,
-// waypoints and manual control, over the calls of proto/console.proto.
+// The console's page: the map with the robot, its camera, its state, the
+// mission, waypoints and manual control, over the calls of
+// proto/console.proto.
 
 import {connect} from './grpcweb.mjs';
 
@@ -10,6 +11,8 @@ const TEXT = {
     fit: 'Fit', follow: 'Follow',
     legendRobot: 'robot', legendGoal: 'planner\'s goal', legendDraft: 'new waypoints',
     legendRoute: 'route', legendMission: 'mission',
+    camera: 'Camera', noCamera: 'No camera image. A MuJoCo simulation sends one when ' +
+      'launched with camera_rate:=10.',
     state: 'Robot', control: 'In control', position: 'Position', heading: 'Heading',
     speed: 'Speed', mission: 'Mission', route: 'Route', contacts: 'Contacts',
     byMission: 'mission', byRoute: 'route', byManual: 'manual', byNone: 'nothing',
@@ -39,6 +42,7 @@ const TEXT = {
     fit: '全图', follow: '跟随',
     legendRobot: '机器人', legendGoal: '规划器目标', legendDraft: '待发送任务点',
     legendRoute: '任务点路线', legendMission: '任务航点',
+    camera: '摄像头', noCamera: '没有摄像头图像。MuJoCo 仿真启动时加 camera_rate:=10 即可发送图像。',
     state: '机器人状态', control: '当前控制', position: '位置', heading: '朝向',
     speed: '速度', mission: '任务', route: '任务点路线', contacts: '碰撞次数',
     byMission: '任务', byRoute: '任务点', byManual: '手动遥控', byNone: '无',
@@ -103,6 +107,8 @@ let client = null;
 let info = null;        // Info
 let state = null;       // the last State
 let stateAt = -1e9;     // when it came (ms)
+let imageAt = -1e9;     // when the camera's last image came (ms)
+let painting = false;   // an image is being drawn
 let world = null;       // the map: {image, x, y, resolution}
 const drafts = [];      // waypoints not sent yet: {x, y, z}
 const trail = [];       // where the robot has been: [x, y]
@@ -188,6 +194,45 @@ function onState(message) {
   if (firstLook && state.odom_ok) fit();
   showState();
   draw();
+}
+
+async function watchCamera() {
+  for (;;) {
+    try {
+      await client.call('StreamImage', {rate: 10}, {onMessage: onImage});
+    } catch (e) {
+      // The gateway is away: again in a moment
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}
+
+async function onImage(image) {
+  imageAt = performance.now();
+  // A slow browser leaves out images rather than fall behind
+  if (painting) return;
+  painting = true;
+  try {
+    const bitmap = await createImageBitmap(new Blob([image.data], {type: image.format}));
+    const canvas = $('camera');
+    if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+    }
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    bitmap.close();
+  } catch (e) {
+    // Not an image the browser reads: the next one may be
+  } finally {
+    painting = false;
+  }
+  showCamera();
+}
+
+function showCamera() {
+  const live = performance.now() - imageAt < 2000;
+  $('camera').hidden = !live;
+  $('camera-none').hidden = live;
 }
 
 async function readInfo() {
@@ -728,12 +773,14 @@ async function main() {
     }
   }
   watchState();
+  watchCamera();
   readInfo();
   readMap();
   setInterval(readInfo, 2000);
   setInterval(readMap, 10000);
   setInterval(() => {
     showState();
+    showCamera();
     draw();
   }, 500);
 }

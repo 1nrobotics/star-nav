@@ -21,8 +21,11 @@ wins:
   planner's speed.
 
 The quadrotor's planner does not take every goal it gets while it hovers
-(docs/QUADROTOR.md, "A goal that is not taken"). The console sees that the
-quadrotor has not left its place and sends the goal again, a little further.
+(docs/QUADROTOR.md, "A goal that is not taken"): one at certain round
+distances, which the console's own goals would often be (1.5 s at 1.5 m/s is
+2.25 m). Every goal goes 1 mm a metre further, which leaves those distances;
+and when the quadrotor has not left its place, the console sends the goal
+again, a little further.
 
 ``Console.tick`` does the work that takes time, 20 times a second.
 """
@@ -307,15 +310,16 @@ class Console:
         self._goal(*self.waypoints[self.reached])
 
     def _goal(self, x, y, z):
-        """Gives the planner a goal. One that follows a goal the quadrotor has
-        not left its place for goes 2 cm further, the next 4 cm, up to 10 cm."""
+        """Gives the planner a goal. The quadrotor's goes 1 mm a metre
+        further; one that follows a goal the quadrotor has not left its place
+        for, 2 cm more, the next 4 cm, up to 10 cm."""
         if self.robot_type == "aerial" and self.pose is not None:
             here = self.pose[:3]
             self.unanswered = min(self.unanswered + 1, 5) if self._still() else 0
             self.sent_from, self.sent_wall = here, self.wall()
             d = math.dist(here, (x, y, z))
-            if self.unanswered and d > 0.0:
-                k = 1.0 + 0.02 * self.unanswered / d
+            if d > 0.0:
+                k = 1.001 + 0.02 * self.unanswered / d
                 x, y, z = (h + (g - h) * k for h, g in zip(here, (x, y, z)))
         self.out.goal(x, y, z)
 

@@ -62,7 +62,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
-| | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house | 40 s |
+| | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27);
 everything takes about a quarter of an hour there.
@@ -189,6 +189,7 @@ what an operator asks, in order ([CONSOLE.md](CONSOLE.md)):
 | Manual control | flown east at top speed for 3 s: more than 1.5 m, mostly along x, height kept within 0.5 m | turned left at 0.5 rad/s by 1.45 rad within 8 s, then walked 3 s at 0.3 m/s: more than 0.4 m |
 | After the commands end | at rest within 8 s, then less than 0.15 m in 3 s | the same |
 | Route, `DONE` within 120 s, ending within 0.6 m of its last waypoint | (0, 0, 1), (0.8, 0.8, 1.5) | (0, 1.8), (0, 2.6), along the corridor |
+| The camera, after the route | not checked (no colour camera) | 10 new images as JPEG within 30 s, each once, the last not of one colour (pixel spread over 10); `State.camera` true |
 | The mission | starts, the robot goes 0.3 m within 30 s; 12 waypoints | the same |
 | After Stop | the mission ends within 5 s; at rest as above | the same |
 | Contacts with obstacles | not measured | 0 |

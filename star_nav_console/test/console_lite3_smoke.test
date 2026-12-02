@@ -4,9 +4,9 @@
          Needs what lite3_smoke.test needs: the robot (the lite3 option of
          scripts/setup_mujoco_env.sh) and the CMU planner's paths
          (scripts/fetch_cmu_paths.sh).
-         Through gRPC alone it turns and walks the robot by hand, sends it a
-         route, starts the mission and stops it, without a contact
-         (test/console_smoke_test.py). The robot starts in the house's
+         Through gRPC alone it watches the robot's camera, turns and walks
+         the robot by hand, sends it a route, starts the mission and stops
+         it, without a contact (test/console_smoke_test.py). The robot starts in the house's
          corridor facing its wall: it is turned left until it faces along
          the corridor, walks there, and the route goes on along it. -->
     <arg name="start_sim" default="true"/>
@@ -22,6 +22,7 @@
         <arg name="start_sim" value="$(arg start_sim)"/>
         <arg name="sim_host" value="$(arg sim_host)"/>
         <arg name="sim_args" value="$(arg sim_args)"/>
+        <arg name="camera_rate" value="10"/>
     </include>
     <include file="$(find star_nav_console)/launch/console.launch">
         <arg name="grpc_port" value="$(arg grpc_port)"/>
@@ -32,5 +33,6 @@
         <param name="grpc_address" value="127.0.0.1:$(arg grpc_port)"/>
         <param name="web_address" value="127.0.0.1:$(arg web_port)"/>
         <rosparam param="route">[[0.0, 1.8], [0.0, 2.6]]</rosparam>
+        <param name="camera" value="true"/>
     </test>
 </launch>

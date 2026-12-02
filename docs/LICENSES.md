@@ -60,8 +60,9 @@ Notes:
   vehicles (aerial_navigation_development_environment) is under a CMU
   non-commercial license and is not in this repository.
 - `star_nav_console` uses gRPC for Python (grpcio and grpcio-tools,
-  Apache-2.0) and protobuf (BSD-3-Clause), installed as Ubuntu packages and
-  not vendored. Its web page loads no third-party code.
+  Apache-2.0), protobuf (BSD-3-Clause) and OpenCV for its JPEG encoding
+  (`python3-opencv`; BSD-3-Clause up to 4.4, Apache-2.0 from 4.5), installed
+  as Ubuntu packages and not vendored. Its web page loads no third-party code.
 - The scene textures (`star_nav_mujoco/textures.py`) are generated with
   NumPy at run time; no image files are used.
 - The MuJoCo quadrotor controller implements the published geometric

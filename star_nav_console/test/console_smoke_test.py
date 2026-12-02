@@ -7,7 +7,8 @@ from the state the console streams (docs/TESTING.md lists the limits):
   1. the console answers and serves its page;
   2. manual control moves the robot, ends when the commands do, and the
      robot then stays where it is;
-  3. a route of waypoints is walked or flown to its end;
+  3. a route of waypoints is walked or flown to its end; the console streams
+     the robot's camera when the simulation sends images (~camera);
   4. the mission starts, and the robot goes;
   5. Stop ends the mission and the robot stays where it is;
   6. the robot touched nothing (MuJoCo), and the console has a map.
@@ -22,7 +23,9 @@ import time
 import unittest
 import urllib.request
 
+import cv2
 import grpc
+import numpy as np
 import rospy
 import rostest
 
@@ -49,6 +52,7 @@ class ConsoleSmokeTest(unittest.TestCase):
         self.min_walk = rospy.get_param("~min_walk", 0.4)  # m in 3 s
         self.min_flight = rospy.get_param("~min_flight", 1.5)  # m in 3 s
         self.hold_radius = rospy.get_param("~hold_radius", 0.15)  # m
+        self.camera = rospy.get_param("~camera", False)  # the simulation sends images
 
         proto = os.path.join(HERE, "..", "proto", "console.proto")
         self.pb = console_rpc.load_proto(proto)
@@ -124,6 +128,35 @@ class ConsoleSmokeTest(unittest.TestCase):
         moved = math.dist(a, self.position())
         self.assertLess(moved, self.hold_radius,
                         "%s: the robot moved %.2f m in 3 s after it stopped" % (what, moved))
+
+    def check_camera(self):
+        """Images of the camera come, as JPEG, each once, and the last one
+        is not all one colour."""
+        stream = self.client.StreamImage(self.pb.ImageRequest(rate=10.0), timeout=30.0)
+        images = []
+        start = time.monotonic()
+        try:
+            for image in stream:
+                images.append(image)
+                if len(images) == 10:
+                    break
+        except grpc.RpcError as e:
+            self.fail("camera: %d images, then %s" % (len(images), e.code()))
+        finally:
+            stream.cancel()
+        span = time.monotonic() - start
+        self.assertGreaterEqual(len(images), 10, "camera: %d images" % len(images))
+        image = images[-1]
+        self.assertEqual(image.format, "image/jpeg")
+        self.assertEqual(image.data[:2], b"\xff\xd8", "camera: not a JPEG")
+        pixels = cv2.imdecode(np.frombuffer(image.data, np.uint8), cv2.IMREAD_COLOR)
+        self.assertEqual(pixels.shape, (image.height, image.width, 3))
+        self.assertGreater(pixels.std(), 10.0, "camera: a blank image")
+        self.assertTrue(self.latest.camera)
+        stamps = [i.stamp for i in images]
+        self.assertEqual(stamps, sorted(set(stamps)), "camera: an image sent twice")
+        rospy.loginfo("[console_smoke] camera: %d x %d, %d images in %.1f s, %d bytes",
+                      image.width, image.height, len(images), span, len(image.data))
 
     # -- the test ----------------------------------------------------------------
 
@@ -203,6 +236,9 @@ class ConsoleSmokeTest(unittest.TestCase):
         away = math.dist(self.position()[:2], (last.x, last.y))
         self.assertLess(away, 0.6, "route done %.2f m from its last waypoint" % away)
         rospy.loginfo("[console_smoke] route done at (%.2f %.2f %.2f)", *self.position())
+        if self.camera:
+            # Where it now looks along the house, not at a wall
+            self.check_camera()
 
         # 4. The mission
         start = self.position()

@@ -5,7 +5,7 @@
   <description>
     The operator's console of Star Nav: a gRPC service (and gRPC-Web with a
     page for browsers) to start the mission, send waypoints, watch the robot
-    and drive it by hand, on the planner's interface.
+    and its camera, and drive it by hand, on the planner's interface.
   </description>
   <maintainer email="dev@1nrobotics.com">1nRobotics</maintainer>
   <license>MIT</license>
@@ -22,6 +22,7 @@
   <exec_depend>python3-grpcio</exec_depend>
   <exec_depend>python3-grpc-tools</exec_depend>
   <exec_depend>python3-protobuf</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
 
   <test_depend>rostest</test_depend>
   <test_depend>star_nav_bringup</test_depend>

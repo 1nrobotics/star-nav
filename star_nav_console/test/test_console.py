@@ -4,8 +4,8 @@
   python3 -B star_nav_console/test/test_console.py
 
 The rules of console_core (one source of commands, the route, manual control
-of each kind of robot, the hold), the map, the gRPC service with a client of
-its own, gRPC-Web over HTTP as the page speaks it, and the page's protobuf
+of each kind of robot, the hold), the map, the camera's images, the gRPC
+service with a client of its own, gRPC-Web over HTTP as the page speaks it, and the page's protobuf
 reader against Python's (with Node, when there is one).
 """
 
@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PACKAGE = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PACKAGE, "scripts"))
 import console_core  # noqa: E402
+from console_camera import Camera, to_rgb  # noqa: E402
 from console_core import Console  # noqa: E402
 from console_map import Seen  # noqa: E402
 
@@ -36,6 +37,22 @@ try:
 except ImportError as error:  # python3-grpcio, python3-grpc-tools
     PB = None
     NO_GRPC = "no gRPC for Python (%s)" % error
+
+try:
+    import cv2
+    NO_CV2 = None
+except ImportError as error:  # python3-opencv
+    NO_CV2 = "no OpenCV for Python (%s)" % error
+
+
+def picture(width=64, height=48):
+    """Red on the left, green on the right, blue below: red, green, blue
+    (height, width, 3)."""
+    rgb = np.zeros((height, width, 3), np.uint8)
+    rgb[:, :width // 2, 0] = 200
+    rgb[:, width // 2:, 1] = 200
+    rgb[height // 2:, :, 2] = 200
+    return rgb
 
 
 class Out:
@@ -134,7 +151,8 @@ class RouteTest(unittest.TestCase):
         rig.console.arrive = 0.5
         rig.console.send_waypoints([(2.0, 0.0, 2.0)])
         rig.run(0.1)
-        self.assertEqual(rig.out.take("goal"), [("goal", 2.0, 0.0, 2.0)])
+        # 1 mm a metre further (2.24 m): not at the round distance
+        self.assertEqual(rig.out.take("goal"), [("goal", 2.002, 0.0, 2.001)])
         rig.pose[:3] = [2.0, 0.0, 1.0]
         rig.run(0.1)
         self.assertEqual(rig.status(), console_core.RUNNING)
@@ -146,9 +164,9 @@ class RouteTest(unittest.TestCase):
         rig = Rig("aerial")
         rig.console.send_waypoints([(0.0, 3.0, 1.0)])
         rig.run(1.9)
-        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.0, 1.0)])
+        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.003, 1.0)])
         rig.run(0.3)
-        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.02, 1.0)])  # 2 cm further
+        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.023, 1.0)])  # 2 cm further
         rig.velocity = (0.0, 1.0)
         rig.run(2.5)
         self.assertEqual(rig.out.take(), [])
@@ -379,12 +397,13 @@ class AerialManualTest(unittest.TestCase):
         goals = rig.out.take()
         # One every 0.5 s, 1.5 s ahead at the velocity asked; nothing else
         self.assertEqual([g[0] for g in goals], ["goal"] * 3)
-        self.assertEqual(goals[0], ("goal", 1.55, 0.0, 1.0))
+        self.assertEqual(goals[0][2:], (0.0, 1.0))
+        self.assertAlmostEqual(goals[0][1], 1.55 * 1.001, delta=0.001)  # 1 mm a metre further
         self.assertIn(round(goals[1][1] - goals[0][1], 2), (0.5, 0.55))
         rig.pose[2] = 1.3  # the planner's own way up and down is not followed
         self.drive(rig, 0.5, 0.0, -1.0)
         goal = rig.out.take("goal")[-1]
-        self.assertAlmostEqual(goal[2], -1.5)
+        self.assertAlmostEqual(goal[2], -1.5, delta=0.002)
         self.assertEqual(goal[3], 1.0)
 
     def test_a_goal_is_never_too_near_for_the_planner(self):
@@ -396,14 +415,16 @@ class AerialManualTest(unittest.TestCase):
         rig = Rig("aerial")
         self.drive(rig, 0.7, 1.0, 0.0)
         # ... and sooner: after 0.25 s, not 0.5 s
-        self.assertEqual(rig.out.take(), [("goal", 1.5, 0.0, 1.0), ("goal", 1.52, 0.0, 1.0),
-                                          ("goal", 1.54, 0.0, 1.0)])
+        goals = rig.out.take()
+        self.assertEqual([g[0::2] for g in goals], [("goal", 0.0)] * 3)
+        for goal, x in zip(goals, (1.5015, 1.5215, 1.5415)):
+            self.assertAlmostEqual(goal[1], x, delta=0.001)
         rig.velocity = (1.0, 0.0)  # it flies
         self.drive(rig, 0.5, 1.0, 0.0)
         self.assertAlmostEqual(rig.out.take()[-1][1] - rig.pose[0], 1.5, places=1)
         rig.velocity = (0.0, 0.0)  # it cannot go on: no further than 10 cm
         self.drive(rig, 3.0, 1.0, 0.0)
-        self.assertAlmostEqual(rig.out.take()[-1][1] - rig.pose[0], 1.6)
+        self.assertAlmostEqual(rig.out.take()[-1][1] - rig.pose[0], 1.6, places=2)
 
     def test_it_does_not_turn_on_command(self):
         rig = Rig("aerial")
@@ -499,6 +520,69 @@ class MapTest(unittest.TestCase):
         self.assertEqual(seen.grid()["width"], 11)
 
 
+class CameraPixelsTest(unittest.TestCase):
+    """An image's bytes as the robot's camera sends them, read."""
+
+    def test_encodings(self):
+        rgb = picture(4, 2)
+        bgr = rgb[:, :, ::-1]
+        alpha = np.full((2, 4, 1), 255, np.uint8)
+        np.testing.assert_array_equal(to_rgb("rgb8", 4, 2, 12, rgb.tobytes()), rgb)
+        np.testing.assert_array_equal(to_rgb("bgr8", 4, 2, 12, bgr.tobytes()), rgb)
+        np.testing.assert_array_equal(
+            to_rgb("rgba8", 4, 2, 16, np.concatenate([rgb, alpha], 2).tobytes()), rgb)
+        np.testing.assert_array_equal(
+            to_rgb("bgra8", 4, 2, 16, np.concatenate([bgr, alpha], 2).tobytes()), rgb)
+        grey = np.array([[0, 50, 100, 150], [200, 250, 1, 2]], np.uint8)
+        np.testing.assert_array_equal(to_rgb("mono8", 4, 2, 4, grey.tobytes()),
+                                      np.repeat(grey[:, :, None], 3, 2))
+
+    def test_rows_longer_than_the_pixels(self):
+        rgb = picture(3, 2)
+        rows = b"".join(row.tobytes() + b"\x07" * 3 for row in rgb)
+        np.testing.assert_array_equal(to_rgb("rgb8", 3, 2, 12, rows), rgb)
+
+    def test_what_is_not_read(self):
+        for args in (("16UC1", 2, 2, 4, bytes(8)),  # a depth image
+                     ("rgb8", 2, 2, 6, bytes(11)),  # cut short
+                     ("rgb8", 2, 2, 5, bytes(12)),  # rows too short
+                     ("rgb8", 0, 2, 0, b"")):
+            self.assertRaises(ValueError, to_rgb, *args)
+
+
+@unittest.skipIf(NO_CV2, NO_CV2)
+class CameraTest(unittest.TestCase):
+    """The last image as JPEG."""
+
+    def setUp(self):
+        self.t = 0.0
+        self.camera = Camera(lambda: self.t)
+
+    def test_the_last_image_as_jpeg_once(self):
+        self.assertIsNone(self.camera.latest())
+        self.assertFalse(self.camera.fresh())
+        self.camera.put(12.5, "rgb8", 64, 48, 192, picture().tobytes())
+        self.assertTrue(self.camera.fresh())
+        seq, image = self.camera.latest()
+        self.assertEqual((seq, image["stamp"], image["width"], image["height"], image["format"]),
+                         (1, 12.5, 64, 48, "image/jpeg"))
+        back = cv2.imdecode(np.frombuffer(image["data"], np.uint8), cv2.IMREAD_COLOR)[:, :, ::-1]
+        self.assertLess(np.abs(back.astype(int) - picture()).mean(), 8)
+        self.assertIs(self.camera.latest()[1], image)  # not encoded again
+        self.t = 1.5
+        self.assertFalse(self.camera.fresh())
+        self.camera.put(13.0, "bgr8", 64, 48, 192, picture()[:, :, ::-1].tobytes())
+        self.assertEqual(self.camera.latest()[0], 2)
+
+    def test_an_image_it_cannot_show(self):
+        self.camera.put(1.0, "16UC1", 2, 2, 4, bytes(8))
+        self.assertIsNone(self.camera.latest())
+        self.assertIn("16UC1", self.camera.problem)
+        self.camera.put(2.0, "mono8", 2, 2, 2, bytes(4))
+        self.assertEqual(self.camera.latest()[0], 2)
+        self.assertIsNone(self.camera.problem)
+
+
 @unittest.skipIf(NO_GRPC, NO_GRPC)
 class RpcTest(unittest.TestCase):
     """The service with a client of its own, over a real connection."""
@@ -510,8 +594,10 @@ class RpcTest(unittest.TestCase):
                      "length": 0.6, "width": 0.4,
                      "mission_waypoints": [(1.0, 2.0, 0.3), (3.0, 4.0, 0.3)]}
         self.world = None
+        self.t = 0.0
+        self.camera = Camera(lambda: self.t)
         self.service = console_rpc.Service(PB, self.rig.console, lambda: self.info,
-                                           lambda: self.world)
+                                           lambda: self.world, self.camera)
         self.server, port = console_rpc.serve(PB, self.service, port=0)
         self.address = "127.0.0.1:%d" % port
         self.client = console_rpc.Client(PB, self.address)
@@ -570,14 +656,31 @@ class RpcTest(unittest.TestCase):
         world = self.client.GetMap(PB.Empty(), timeout=5.0)
         self.assertEqual((world.width, world.height, world.cells), (3, 1, b"\x01\x00\x01"))
 
+    @unittest.skipIf(NO_CV2, NO_CV2)
+    def test_camera(self):
+        state = next(self.client.StreamState(PB.StateRequest(), timeout=5.0))
+        self.assertFalse(state.camera)
+        stream = self.client.StreamImage(PB.ImageRequest(rate=30.0), timeout=5.0)
+        self.camera.put(7.0, "rgb8", 64, 48, 192, picture().tobytes())
+        image = next(stream)
+        self.assertEqual((image.stamp, image.width, image.height, image.format),
+                         (7.0, 64, 48, "image/jpeg"))
+        self.assertEqual(image.data[:2], b"\xff\xd8")  # a JPEG
+        # The same image is not sent twice; a new one is
+        self.camera.put(8.0, "rgb8", 64, 48, 192, picture().tobytes())
+        self.assertEqual(next(stream).stamp, 8.0)
+        stream.cancel()
+        state = next(self.client.StreamState(PB.StateRequest(), timeout=5.0))
+        self.assertTrue(state.camera)
+
     def test_the_schema_has_the_whole_interface(self):
         schema = json.loads(json.dumps(console_rpc.schema(PB)))
         self.assertEqual(schema["service"], "star_nav.console.v1.Console")
         self.assertEqual(set(schema["methods"]), {
             "GetInfo", "StreamState", "StartMission", "SendWaypoints", "Stop", "Teleop",
-            "GetMap"})
-        self.assertEqual([n for n, m in schema["methods"].items() if m["stream"]],
-                         ["StreamState"])
+            "GetMap", "StreamImage"})
+        self.assertEqual(sorted(n for n, m in schema["methods"].items() if m["stream"]),
+                         ["StreamImage", "StreamState"])
         for method in schema["methods"].values():
             self.assertIn(method["request"], schema["messages"])
             self.assertIn(method["reply"], schema["messages"])
@@ -735,15 +838,19 @@ class CodecTest(unittest.TestCase):
         state.route.note = "路点 1 was not reached"
         world = PB.Map(origin_x=-0.5, resolution=0.1, width=300, height=2,
                        cells=bytes(range(256)) * 2)
+        image = PB.Image(stamp=3.5, width=320, height=240, format="image/jpeg",
+                         data=b"\xff\xd8" + bytes(range(256)) * 300)
         result = self.run_node(
             [("State", state), ("Map", world), ("Info", PB.Info(teleop_frame=PB.WORLD)),
-             ("State", PB.State())],
+             ("State", PB.State()), ("Image", image)],
             [("Waypoints", {"points": [{"x": 1.5, "y": -2.0, "z": 0}, {"x": 0, "y": 0, "z": 2}]}),
              ("Velocity", {"forward": 0.25, "sideways": 0, "turn": -0.5}),
              ("StateRequest", {"rate": 10}), ("Empty", {}),
              ("Route", {"status": "DONE", "reached": 300, "note": "好", "waypoints": []})])
 
-        seen, seen_map, info, blank = result["decoded"]
+        seen, seen_map, info, blank, seen_image = result["decoded"]
+        self.assertEqual((seen_image["width"], seen_image["format"]), (320, "image/jpeg"))
+        self.assertEqual(seen_image["data"], [0xff, 0xd8] + list(range(256)) * 300)
         self.assertEqual(seen["stamp"], 1234.5)
         self.assertEqual(seen["position"], {"x": -1.5, "y": 2.25, "z": 0.3})
         self.assertEqual((seen["odom_ok"], seen["manual"], seen["blocked"]), (True, True, True))
