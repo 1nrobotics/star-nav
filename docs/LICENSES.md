@@ -24,11 +24,11 @@ packages with their own license file are marked.
 | `planner/ego/bspline_opt`, `path_searching`, `plan_env`, `plan_manage`, `traj_utils` | GPLv3 | EGO-Planner / Fast-Planner |
 | `planner/exploration_manager` | MIT (`LICENSE`) | original |
 | `planner/cmu/local_planner`, `terrain_analysis` | BSD | CMU autonomous_exploration_development_environment |
-| `uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
-| `uav_simulator/odom_visualization` | BSD | upstream simulator |
+| `utils/uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
+| `utils/uav_simulator/odom_visualization` | BSD | upstream simulator |
 | `utils/quadrotor_msgs` | BSD | upstream |
 | `utils/pose_utils` | LGPLv3 | upstream |
-| `star_nav_bringup`, `rviz_gcs_plugin` | MIT (`LICENSE`) | original |
+| `star_nav_bringup`, `utils/rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
 | `star_nav_console` | MIT (`LICENSE`) | original |
 
