@@ -16,7 +16,10 @@ working here should optimize for a clean public contributor experience.
 - Do not remove upstream license files from subpackages.
 - Do not assume the whole repo is MIT: this repo contains mixed licenses,
   including GPLv3 components from the planning/control stack.
-- Keep root documentation public-facing and task-oriented.
+- Keep `README.md` short and written for people: what Star Nav is and does,
+  how to try it, where to read on. Commands, the robots' table, the
+  repository layout and other details belong in
+  [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) and the docs it links.
 - When changing launch behavior, verify the simulation path first.
 - Do not add proprietary SDK or sensor-specific dependencies to `main`.
 - Keep the two robot types apart: `aerial` (the quadrotor, EGO-Planner) and
@@ -27,8 +30,12 @@ working here should optimize for a clean public contributor experience.
 
 ## Recommended Workflow
 
-1. Read [README.md](README.md) first.
+1. Read [README.md](README.md), then
+   [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md): how to build and run
+   every robot, the tests, the repository layout and the main entry points.
 2. If the change affects onboarding, update:
+   - [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) (and the README
+     only when what Star Nav does changes)
    - [docs/SIMULATION.md](docs/SIMULATION.md)
    - [docs/HARDWARE.md](docs/HARDWARE.md)
    - [CONTRIBUTING.md](CONTRIBUTING.md)

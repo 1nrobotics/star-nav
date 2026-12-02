@@ -192,7 +192,7 @@ tests keep the three places in agreement:
 3. `tests/test_<name>.py`; `test_robots.py` covers the descriptor, the
    description file and the launch file without changes. Add the launch
    file to `test_planner_interface.py` (`ROBOTS`, `DESCRIPTIONS`).
-4. One line each in the README table and [LICENSES.md](LICENSES.md).
+4. One line each in the robots' table of [GETTING_STARTED.md](GETTING_STARTED.md) and in [LICENSES.md](LICENSES.md).
 
 Nothing in `sim.py`, `scene.py`, `__main__.py`, `record.py`, `viewer.py` or
 `scripts/setup_mujoco_env.sh` changes: `--robot <name>`, `--fetch <name>`
