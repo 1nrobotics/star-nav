@@ -130,14 +130,11 @@ goal 1.5 s ahead in that direction twice a second, so the quadrotor flies
 round obstacles, at the planner's speed whatever the slider says. At the end of manual control the planner gets a goal as far ahead as
 the quadrotor needs to stop.
 
-The planner does not take every goal it gets while the quadrotor hovers: one
-at certain round distances is dropped, and as its first goal it can stop the
-planner altogether ([QUADROTOR.md](QUADROTOR.md#a-goal-that-is-not-taken)).
-The console's own goals would often be at such distances (from the start,
-1.5 s at 1.5 m/s is 2.25 m), so it puts every goal of the quadrotor 1 mm a
-metre further. When the quadrotor has not left its place after a goal, the
-console sends it again a little further: after 0.25 s in manual control,
-after 2 s on a route.
+When the quadrotor has not left its place after a goal, the console sends it
+again a little further: after 0.25 s in manual control, after 2 s on a route.
+(EGO dropped goals at certain round distances from a hovering quadrotor,
+which the console's own goals often were, until it was fixed:
+[QUADROTOR.md](QUADROTOR.md#planner-faults).)
 
 ## Tests
 

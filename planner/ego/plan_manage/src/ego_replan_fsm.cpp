@@ -10,6 +10,8 @@ namespace ego_planner
     exec_state_ = FSM_EXEC_STATE::INIT;
     have_target_ = false;
     have_odom_ = false;
+    local_target_pt_.setZero();
+    local_target_vel_.setZero();
     have_recv_pre_agent_ = false;
 
     /*  fsm param  */
@@ -937,7 +939,11 @@ namespace ego_planner
         break;
       }
     }
-    if (t > planner_manager_->global_data_.global_duration_) // Last global point
+    // Last global point. The walk above ends with t on the end itself when
+    // the trajectory's duration is a whole number of steps (a goal at a round
+    // distance from a still quadrotor): that end counts too, or the local
+    // target would keep an older value.
+    if (t >= planner_manager_->global_data_.global_duration_)
     {
       local_target_pt_ = end_pt_;
       planner_manager_->global_data_.last_progress_time_ = planner_manager_->global_data_.global_duration_;

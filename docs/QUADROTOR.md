@@ -122,45 +122,29 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   the fix, 80 of 80 runs passed the corner; in 79 earlier runs under a
   debugger the case came up twice and the mission went on.
 
+- **A goal that was not taken** (`ego_replan_fsm.cpp`, `getLocalTarget`):
+  the local target is found by walking along the global trajectory in steps
+  of `planning_horizon / 20 / max_vel` (0.25 s); its end counted only when
+  the walk passed it (`t > global_duration_`). A two-point trajectory lasts
+  `4 × distance / max_vel`, so for a goal at a round distance from a
+  hovering quadrotor (0.75, 1.125, 1.5, 2.25, 3.0 m ...) the walk ended
+  exactly on the end and the local target was not set. After an earlier
+  goal it kept that goal's value: `[EGO] Close to goal` again and again, and
+  no flight. As the first goal it was never set at all (`local_target_pt_`
+  had no initial value): depending on what was in memory, the first
+  planning (`reboundReplan`) halved its sampling step without end, one core
+  busy and gigabytes of memory taken, every later goal ignored. The mission
+  tests did not show it; the operator's console did, its manual goals from
+  the start being such distances (2.25 m at full speed): 2 of 6 runs of
+  `console_sim_smoke.test`, always in the same two forests (2026-12-02). The
+  end now counts when the walk reaches it (`>=`), and the local target
+  starts at zero. Goals of exactly 0.75, 1.125, 2.25 and 3.0 m from the
+  start, each 0.00 m flown before, were flown; the two forests passed twice
+  each and 10 of 10 runs passed in new ones.
+
 **Open**
 
-### A goal that is not taken
-
-`EGOReplanFSM::getLocalTarget()` (`ego_replan_fsm.cpp`) walks along the
-global trajectory in steps of `planning_horizon / 20 / max_vel` (0.25 s with
-the defaults) and takes its last point when the walk passes the
-trajectory's end (`t > global_duration_`). A two-point global trajectory
-lasts `4 × distance / max_vel`. When that is an exact multiple of the step,
-the walk ends exactly on the end, the test is false, and the local target
-is not set:
-
-- after an earlier goal it keeps that goal's value: the planner prints
-  `[EGO] Close to goal` again and again and does not fly until it gets
-  another goal;
-- for the planner's first goal it is never set (`local_target_pt_` has no
-  initial value), and what is in its memory decides. Seen: the planner
-  plans towards a far point, and the first planning of its life
-  (`reboundReplan` with `flag_first_call`) halves its sampling step without
-  end, collecting points: one processor core busy, the memory growing by
-  gigabytes, no more callbacks (every later goal is ignored) and no answer
-  to SIGINT. It depends on the memory's content: it showed or not by the
-  forest's seed, and not under a debugger.
-
-It needs a quadrotor at a standstill and exact numbers: a goal 2.25 m away
-along an axis (6.0 s), or 0.75, 1.125, 1.5 or 3.0 m straight from the start
-(0, 0, 1). In the lightweight simulator, a goal exactly 2.25 m away was
-dropped (0.00 m flown); 2.2499999999999996 m and 2.2 m were flown. The
-mission tests have not shown it. The operator's console did: its manual
-goals are 1.5 s ahead at the speed asked, from the start 2.25 m at full
-speed and 1.125 m at half. `console_sim_smoke.test` failed in 2 of 6 runs
-(2026-12-02, the planner hung on the first goal), both times in the same two
-forests out of six, and failed there again in every run. The console now
-puts every goal 1 mm a metre further, and sends a goal the quadrotor has not
-left its place for again, 2 cm further ([CONSOLE.md](CONSOLE.md)): the two
-forests passed twice each, then 10 of 10 runs in new forests.
-
-The fix in EGO would be `t >= global_duration_` in that test, and an initial
-value for the local target; it is not applied yet.
+None known.
 
 ## Limitations
 

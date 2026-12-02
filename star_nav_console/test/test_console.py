@@ -151,8 +151,7 @@ class RouteTest(unittest.TestCase):
         rig.console.arrive = 0.5
         rig.console.send_waypoints([(2.0, 0.0, 2.0)])
         rig.run(0.1)
-        # 1 mm a metre further (2.24 m): not at the round distance
-        self.assertEqual(rig.out.take("goal"), [("goal", 2.002, 0.0, 2.001)])
+        self.assertEqual(rig.out.take("goal"), [("goal", 2.0, 0.0, 2.0)])
         rig.pose[:3] = [2.0, 0.0, 1.0]
         rig.run(0.1)
         self.assertEqual(rig.status(), console_core.RUNNING)
@@ -164,9 +163,9 @@ class RouteTest(unittest.TestCase):
         rig = Rig("aerial")
         rig.console.send_waypoints([(0.0, 3.0, 1.0)])
         rig.run(1.9)
-        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.003, 1.0)])
+        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.0, 1.0)])
         rig.run(0.3)
-        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.023, 1.0)])  # 2 cm further
+        self.assertEqual(rig.out.take(), [("goal", 0.0, 3.02, 1.0)])  # 2 cm further
         rig.velocity = (0.0, 1.0)
         rig.run(2.5)
         self.assertEqual(rig.out.take(), [])
@@ -397,13 +396,12 @@ class AerialManualTest(unittest.TestCase):
         goals = rig.out.take()
         # One every 0.5 s, 1.5 s ahead at the velocity asked; nothing else
         self.assertEqual([g[0] for g in goals], ["goal"] * 3)
-        self.assertEqual(goals[0][2:], (0.0, 1.0))
-        self.assertAlmostEqual(goals[0][1], 1.55 * 1.001, delta=0.001)  # 1 mm a metre further
+        self.assertEqual(goals[0], ("goal", 1.55, 0.0, 1.0))
         self.assertIn(round(goals[1][1] - goals[0][1], 2), (0.5, 0.55))
         rig.pose[2] = 1.3  # the planner's own way up and down is not followed
         self.drive(rig, 0.5, 0.0, -1.0)
         goal = rig.out.take("goal")[-1]
-        self.assertAlmostEqual(goal[2], -1.5, delta=0.002)
+        self.assertAlmostEqual(goal[2], -1.5)
         self.assertEqual(goal[3], 1.0)
 
     def test_a_goal_is_never_too_near_for_the_planner(self):
@@ -415,16 +413,14 @@ class AerialManualTest(unittest.TestCase):
         rig = Rig("aerial")
         self.drive(rig, 0.7, 1.0, 0.0)
         # ... and sooner: after 0.25 s, not 0.5 s
-        goals = rig.out.take()
-        self.assertEqual([g[0::2] for g in goals], [("goal", 0.0)] * 3)
-        for goal, x in zip(goals, (1.5015, 1.5215, 1.5415)):
-            self.assertAlmostEqual(goal[1], x, delta=0.001)
+        self.assertEqual(rig.out.take(), [("goal", 1.5, 0.0, 1.0), ("goal", 1.52, 0.0, 1.0),
+                                          ("goal", 1.54, 0.0, 1.0)])
         rig.velocity = (1.0, 0.0)  # it flies
         self.drive(rig, 0.5, 1.0, 0.0)
         self.assertAlmostEqual(rig.out.take()[-1][1] - rig.pose[0], 1.5, places=1)
         rig.velocity = (0.0, 0.0)  # it cannot go on: no further than 10 cm
         self.drive(rig, 3.0, 1.0, 0.0)
-        self.assertAlmostEqual(rig.out.take()[-1][1] - rig.pose[0], 1.6, places=2)
+        self.assertAlmostEqual(rig.out.take()[-1][1] - rig.pose[0], 1.6)
 
     def test_it_does_not_turn_on_command(self):
         rig = Rig("aerial")
