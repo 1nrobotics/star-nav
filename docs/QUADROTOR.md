@@ -12,7 +12,7 @@ not run EGO.
 
 | Area | Status |
 |---|---|
-| Lightweight simulator (`exploration_sim.launch`) | Working: the quadrotor follows the planner's command exactly; depth camera; collisions are not detected |
+| Lightweight simulator (`exploration_sim.launch`) | Working: the quadrotor follows the planner's command exactly; it senses the forest's points within 5 m ahead, cut from the map (a point cloud, no camera image); collisions are not detected. `utils/uav_simulator/` |
 | MuJoCo (`exploration_mujoco.launch`) | Working: rigid-body dynamics, motor lag, SE(3) flight controller; contacts are counted |
 | Planner | EGO-Planner (`planner/ego/`, GPLv3): position setpoints |
 | Obstacle sensor | Forward depth camera, or 360° lidar (`sensor:=lidar`); see [SENSORS.md](SENSORS.md) |

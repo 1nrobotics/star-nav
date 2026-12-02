@@ -30,11 +30,6 @@
   <node pkg="local_sensing_node" type="pcl_render_node" name="drone_$(arg drone_id)_pcl_render_node" output="screen">
         <param name="sensing_horizon"  value="5.0" />
         <param name="sensing_rate"     value="30.0"/>
-        <param name="estimation_rate"  value="30.0"/>
-
-        <param name="map/x_size"     value="$(arg map_size_x_)"/>
-        <param name="map/y_size"     value="$(arg map_size_y_)"/>
-        <param name="map/z_size"     value="$(arg map_size_z_)"/>
 
         <remap from="~global_map" to="/map_generator/global_cloud"/>
         <remap from="~odometry"   to="/drone_$(arg drone_id)_$(arg odometry_topic)"/>

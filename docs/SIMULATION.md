@@ -22,11 +22,10 @@ Two simulators are available behind the same ROS topics:
 | | Kinematic (`exploration_sim.launch`) | MuJoCo (`exploration_mujoco.launch`) |
 | --- | --- | --- |
 | Vehicle | follows the planner command exactly | rigid-body dynamics, motor lag, SE(3) flight controller |
-| Depth camera | CPU point-cloud rendering | OpenGL rendering (EGL or OSMesa) |
 | Collisions | not detected | counted on `/mujoco/contacts` |
 | Visualisation | RViz | browser (http://localhost:8080) and RViz |
 | Clock | wall time | simulation time (`/clock` from the bridge) |
-| Obstacle sensor | depth camera | depth camera or 360° lidar (`sensor:=lidar`) |
+| Obstacle sensor | the forest's points within 5 m, ahead and about level, cut from the map: a point cloud, no camera image | depth camera (OpenGL rendering, EGL or OSMesa) or 360° lidar (`sensor:=lidar`) |
 | Colour camera | none | the depth camera's view, for an operator (`camera_rate:=10`) |
 | Requirements | ROS Noetic | ROS Noetic + Python >= 3.11 |
 

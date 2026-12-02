@@ -19,48 +19,17 @@ using namespace Eigen;
 
 ros::Publisher pub_cloud;
 
-sensor_msgs::PointCloud2 local_map_pcl;
-sensor_msgs::PointCloud2 local_depth_pcl;
-
 ros::Subscriber odom_sub;
-ros::Subscriber global_map_sub, local_map_sub;
+ros::Subscriber global_map_sub;
 
 ros::Timer local_sensing_timer;
 
 bool has_global_map(false);
-bool has_local_map(false);
 bool has_odom(false);
 
 nav_msgs::Odometry _odom;
 
-double sensing_horizon, sensing_rate, estimation_rate;
-double _x_size, _y_size, _z_size;
-double _gl_xl, _gl_yl, _gl_zl;
-double _resolution, _inv_resolution;
-int _GLX_SIZE, _GLY_SIZE, _GLZ_SIZE;
-
-ros::Time last_odom_stamp = ros::TIME_MAX;
-
-inline Eigen::Vector3d gridIndex2coord(const Eigen::Vector3i& index) {
-  Eigen::Vector3d pt;
-  pt(0) = ((double)index(0) + 0.5) * _resolution + _gl_xl;
-  pt(1) = ((double)index(1) + 0.5) * _resolution + _gl_yl;
-  pt(2) = ((double)index(2) + 0.5) * _resolution + _gl_zl;
-
-  return pt;
-};
-
-inline Eigen::Vector3i coord2gridIndex(const Eigen::Vector3d& pt) {
-  Eigen::Vector3i idx;
-  idx(0) = std::min(std::max(int((pt(0) - _gl_xl) * _inv_resolution), 0),
-                    _GLX_SIZE - 1);
-  idx(1) = std::min(std::max(int((pt(1) - _gl_yl) * _inv_resolution), 0),
-                    _GLY_SIZE - 1);
-  idx(2) = std::min(std::max(int((pt(2) - _gl_zl) * _inv_resolution), 0),
-                    _GLZ_SIZE - 1);
-
-  return idx;
-};
+double sensing_horizon, sensing_rate;
 
 void rcvOdometryCallbck(const nav_msgs::Odometry& odom) {
   /*if(!has_global_map)
@@ -151,29 +120,19 @@ void renderSensedPoints(const ros::TimerEvent& event) {
   pub_cloud.publish(_local_map_pcd);
 }
 
-void rcvLocalPointCloudCallBack(
-    const sensor_msgs::PointCloud2& pointcloud_map) {
-  // do nothing, fix later
-}
-
 int main(int argc, char** argv) {
   ros::init(argc, argv, "pcl_render");
   ros::NodeHandle nh("~");
 
   nh.getParam("sensing_horizon", sensing_horizon);
   nh.getParam("sensing_rate", sensing_rate);
-  nh.getParam("estimation_rate", estimation_rate);
-
-  nh.getParam("map/x_size", _x_size);
-  nh.getParam("map/y_size", _y_size);
-  nh.getParam("map/z_size", _z_size);
 
   // subscribe point cloud
   global_map_sub = nh.subscribe("global_map", 1, rcvGlobalPointCloudCallBack);
-  local_map_sub = nh.subscribe("local_map", 1, rcvLocalPointCloudCallBack);
   odom_sub = nh.subscribe("odometry", 50, rcvOdometryCallbck);
 
-  // publisher depth image and color image
+  // The points of the global map within sensing_horizon, ahead and at
+  // about the vehicle's height, in the world frame: no depth image
   pub_cloud =
       nh.advertise<sensor_msgs::PointCloud2>("pcl_render_node/cloud", 10);
 
@@ -181,16 +140,6 @@ int main(int argc, char** argv) {
 
   local_sensing_timer =
       nh.createTimer(ros::Duration(sensing_duration), renderSensedPoints);
-
-  _inv_resolution = 1.0 / _resolution;
-
-  _gl_xl = -_x_size / 2.0;
-  _gl_yl = -_y_size / 2.0;
-  _gl_zl = 0.0;
-
-  _GLX_SIZE = (int)(_x_size * _inv_resolution);
-  _GLY_SIZE = (int)(_y_size * _inv_resolution);
-  _GLZ_SIZE = (int)(_z_size * _inv_resolution);
 
   ros::Rate rate(100);
   bool status = ros::ok();
