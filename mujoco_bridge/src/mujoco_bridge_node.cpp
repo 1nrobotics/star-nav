@@ -7,6 +7,8 @@
 //   simulator --state--> nav_msgs/Odometry          odom
 //             --depth--> sensor_msgs/Image (16UC1)  depth
 //                        geometry_msgs/PoseStamped  camera_pose
+//             --image--> sensor_msgs/Image (rgb8)   image (the depth camera's
+//                        view in colour, when the simulator renders it)
 //             --lidar--> sensor_msgs/PointCloud2    lidar_cloud (world frame)
 //                        geometry_msgs/PoseStamped  lidar_pose
 //             --world--> sensor_msgs/PointCloud2    global_cloud (latched)
@@ -71,6 +73,7 @@ class Bridge {
     odom_pub_ = nh.advertise<nav_msgs::Odometry>("odom", 50);
     depth_pub_ = nh.advertise<sensor_msgs::Image>("depth", 5);
     pose_pub_ = nh.advertise<geometry_msgs::PoseStamped>("camera_pose", 5);
+    image_pub_ = nh.advertise<sensor_msgs::Image>("image", 2);
     cloud_pub_ = nh.advertise<sensor_msgs::PointCloud2>("global_cloud", 1, true);
     contacts_pub_ = nh.advertise<std_msgs::UInt32>("contacts", 1, true);
     obstacles_pub_ = nh.advertise<visualization_msgs::MarkerArray>("obstacles", 1, true);
@@ -102,7 +105,7 @@ class Bridge {
 
     ctx_ = zmq_ctx_new();
     sub_ = zmq_socket(ctx_, ZMQ_SUB);
-    for (const char* topic : {kTopicState, kTopicDepth, kTopicLidar, kTopicWorld}) {
+    for (const char* topic : {kTopicState, kTopicDepth, kTopicLidar, kTopicWorld, kTopicImage}) {
       zmq_setsockopt(sub_, ZMQ_SUBSCRIBE, topic, std::strlen(topic));
     }
     int hwm = 20;
@@ -160,6 +163,8 @@ class Bridge {
         onLidar(payload);
       } else if (name == kTopicWorld) {
         onWorld(payload);
+      } else if (name == kTopicImage) {
+        onImage(payload);
       }
     }
   }
@@ -302,6 +307,26 @@ class Bridge {
 
     pose_pub_.publish(pose);
     depth_pub_.publish(img);
+  }
+
+  void onImage(const std::vector<char>& payload) {
+    ImageHeader h;
+    if (!checkHeader(payload, "image", &h)) return;
+    const size_t bytes = size_t(h.width) * h.height * 3;
+    if (payload.size() != sizeof(h) + bytes) {
+      ROS_WARN_THROTTLE(5.0, "[mujoco_bridge] image size mismatch");
+      return;
+    }
+    sensor_msgs::ImagePtr img(new sensor_msgs::Image);
+    img->header.stamp = stamp(h.t);
+    img->header.frame_id = camera_frame_;
+    img->width = h.width;
+    img->height = h.height;
+    img->encoding = sensor_msgs::image_encodings::RGB8;
+    img->is_bigendian = 0;
+    img->step = h.width * 3;
+    img->data.assign(payload.begin() + sizeof(h), payload.end());
+    image_pub_.publish(img);
   }
 
   // Publishes the scan in the world frame, transformed with the sensor pose at
@@ -590,7 +615,7 @@ class Bridge {
   double cloud_resolution_ = 0.1;
 
   ros::Publisher odom_pub_, depth_pub_, pose_pub_, cloud_pub_, contacts_pub_, clock_pub_;
-  ros::Publisher lidar_pub_, lidar_pose_pub_, obstacles_pub_;
+  ros::Publisher lidar_pub_, lidar_pose_pub_, obstacles_pub_, image_pub_;
   int ring_segments_ = 24;
   double ring_tube_ = 0.04;
   ros::Subscriber cmd_sub_, vel_sub_;

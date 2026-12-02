@@ -53,6 +53,7 @@ def test_protocol_sizes_match_cpp_bridge():
   assert protocol.LIDAR.size == 72
   assert protocol.VEL.size == 40
   assert protocol.DRAW.size == 8
+  assert protocol.IMAGE.size == 16
 
 
 def test_protocol_round_trip():
@@ -88,6 +89,13 @@ def test_protocol_round_trip():
   t, twist = protocol.unpack_vel(protocol.pack_vel(2., 0.5, -0.1, 0.3))
   assert t == 2.
   np.testing.assert_array_equal(twist, [0.5, -0.1, 0.3])
+
+  rgb = np.arange(2 * 3 * 3, dtype=np.uint8).reshape(2, 3, 3)
+  back = protocol.unpack_image(protocol.pack_image(protocol.Image(4.0, rgb)))
+  assert back.t == 4.0
+  np.testing.assert_array_equal(back.rgb, rgb)
+  with pytest.raises(protocol.ProtocolError):
+    protocol.unpack_image(protocol.pack_image(protocol.Image(4.0, rgb))[:-1])
 
 
 def test_hover_is_stable():
@@ -163,6 +171,18 @@ def test_depth_image_format(depth_scene):
   assert d.image_mm.shape == (480, 640) and d.image_mm.dtype == np.uint16
   assert (d.image_mm[0] == 0).mean() > 0.5  # mostly sky: no return
   assert (d.image_mm > 0).mean() > 0.3
+
+
+def test_colour_image_sees_what_the_depth_camera_sees(depth_scene):
+  """The colour image is the depth camera's view: sky at the top, ground at
+  the bottom, the pillar ahead, in the size asked for."""
+  s, d = depth_scene
+  img = s.render_image()
+  assert img.t == pytest.approx(d.t)
+  assert img.rgb.shape == (240, 320, 3) and img.rgb.dtype == np.uint8
+  sky, ground = img.rgb[5].mean(0), img.rgb[-5].mean(0)
+  assert sky[2] > sky[0] + 20  # blue
+  assert np.abs(sky - ground).sum() > 60
 
 
 def test_depth_back_projects_onto_ground(depth_scene):

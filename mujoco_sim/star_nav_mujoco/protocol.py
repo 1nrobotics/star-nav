@@ -14,6 +14,9 @@ Simulator -> bridge (simulator binds a PUB socket, default tcp://*:5555):
   b"lidar"  LIDAR   time, sensor pose in world (x forward, z up), point
                     count, then float32 x, y, z per return in the sensor frame
   b"world"  WORLD   obstacle count, then one OBSTACLE record per obstacle
+  b"image"  IMAGE   time, then uint8 red, green, blue per pixel (row-major,
+                    top row first): the colour image of the depth camera's
+                    view (--camera-rate; off by default)
 
 Bridge -> simulator (simulator binds a SUB socket, default tcp://*:5556):
 
@@ -34,12 +37,13 @@ import numpy as np
 
 from star_nav_mujoco import world
 
-VERSION = 3
+VERSION = 4
 
 TOPIC_STATE = b'state'
 TOPIC_DEPTH = b'depth'
 TOPIC_LIDAR = b'lidar'
 TOPIC_WORLD = b'world'
+TOPIC_IMAGE = b'image'
 TOPIC_CMD = b'cmd'
 TOPIC_VEL = b'vel'
 TOPIC_DRAW = b'draw'
@@ -54,6 +58,8 @@ DEPTH = struct.Struct('<HHHHd3d4d4f')
 LIDAR = struct.Struct('<HHId3d4d')
 # u16 version, u16 pad, u32 count
 WORLD = struct.Struct('<HHI')
+# u16 version, u16 width, u16 height, u16 pad, f64 t
+IMAGE = struct.Struct('<HHHHd')
 # u8 kind, 3 pad, 6 f32 x y z a b yaw
 OBSTACLE = struct.Struct('<B3x6f')
 # u16 version, u16 pad, u32 pad, f64 t, 3 f64 pos, 3 f64 vel, 3 f64 acc,
@@ -118,6 +124,28 @@ def unpack_depth(buf: bytes) -> Depth:
   img = np.frombuffer(buf, dtype='<u2', count=w * h, offset=DEPTH.size)
   return Depth(v[4], np.array(v[5:8]), np.array(v[8:12]), tuple(v[12:16]),
                img.reshape(h, w))
+
+
+@dataclasses.dataclass
+class Image:
+  t: float
+  rgb: np.ndarray  # (height, width, 3) uint8
+
+
+def pack_image(img: Image) -> bytes:
+  h, w, _ = img.rgb.shape
+  head = IMAGE.pack(VERSION, w, h, 0, img.t)
+  return head + np.ascontiguousarray(img.rgb, dtype=np.uint8).tobytes()
+
+
+def unpack_image(buf: bytes) -> Image:
+  v = IMAGE.unpack_from(buf)
+  _check(v[0])
+  w, h = v[1], v[2]
+  if len(buf) != IMAGE.size + 3 * w * h:
+    raise ProtocolError('image size mismatch')
+  rgb = np.frombuffer(buf, dtype=np.uint8, count=3 * w * h, offset=IMAGE.size)
+  return Image(v[4], rgb.reshape(h, w, 3))
 
 
 def pack_lidar(scan, beams: int) -> bytes:

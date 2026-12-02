@@ -6,12 +6,13 @@
 
 namespace mujoco_bridge {
 
-constexpr uint16_t kProtocolVersion = 3;
+constexpr uint16_t kProtocolVersion = 4;
 
 constexpr char kTopicState[] = "state";
 constexpr char kTopicDepth[] = "depth";
 constexpr char kTopicLidar[] = "lidar";
 constexpr char kTopicWorld[] = "world";
+constexpr char kTopicImage[] = "image";
 constexpr char kTopicCmd[] = "cmd";
 constexpr char kTopicVel[] = "vel";
 constexpr char kTopicDraw[] = "draw";
@@ -50,6 +51,16 @@ struct LidarHeader {
   double t;
   double pos[3];   // sensor origin in world
   double quat[4];  // w, x, y, z
+};
+
+// Followed by width * height * 3 uint8 red, green, blue (row-major, top row
+// first): the colour image of the depth camera's view.
+struct ImageHeader {
+  uint16_t version;
+  uint16_t width;
+  uint16_t height;
+  uint16_t pad0;
+  double t;
 };
 
 // Followed by `count` ObstacleMsg records.
@@ -113,6 +124,7 @@ static_assert(sizeof(StateMsg) == 124, "StateMsg layout");
 static_assert(sizeof(DepthHeader) == 88, "DepthHeader layout");
 static_assert(sizeof(LidarHeader) == 72, "LidarHeader layout");
 static_assert(sizeof(WorldHeader) == 8, "WorldHeader layout");
+static_assert(sizeof(ImageHeader) == 16, "ImageHeader layout");
 static_assert(sizeof(ObstacleMsg) == 28, "ObstacleMsg layout");
 static_assert(sizeof(CmdMsg) == 104, "CmdMsg layout");
 static_assert(sizeof(VelMsg) == 40, "VelMsg layout");
