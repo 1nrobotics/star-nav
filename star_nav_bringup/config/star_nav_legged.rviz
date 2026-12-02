@@ -7,18 +7,12 @@ Panels:
         - /Global Options1
         - /Status1
         - /drone01/Planning1
-        - /drone01/Planning1/drone_path1/Offset1
         - /drone01/Mapping1
         - /drone01/Mapping1/map inflate1
-        - /drone01/Simulation1
-        - /drone01/Simulation1/robot1
         - /Odometry1/Shape1
         - /PointCloud21
-        - /Pose1
       Splitter Ratio: 0.43611112236976624
     Tree Height: 1327
-  - Class: rviz_gcs_plugin/GCSPanel
-    Name: GCS Control
   - Class: rviz/Selection
     Name: Selection
   - Class: rviz/Tool Properties
@@ -123,30 +117,6 @@ Visualization Manager:
               Topic: /path
               Unreliable: false
               Value: true
-            - Alpha: 1
-              Buffer Length: 1
-              Class: rviz/Path
-              Color: 29; 108; 212
-              Enabled: true
-              Head Diameter: 0.30000001192092896
-              Head Length: 0.20000000298023224
-              Length: 0.30000001192092896
-              Line Style: Billboards
-              Line Width: 0.10000000149011612
-              Name: drone_path
-              Offset:
-                X: 0
-                Y: 0
-                Z: 0
-              Pose Color: 255; 85; 255
-              Pose Style: None
-              Queue Size: 10
-              Radius: 0.029999999329447746
-              Shaft Diameter: 0.10000000149011612
-              Shaft Length: 0.10000000149011612
-              Topic: /drone_0_odom_visualization/path
-              Unreliable: false
-              Value: true
           Enabled: true
           Name: Planning
         - Class: rviz/Group
@@ -183,18 +153,6 @@ Visualization Manager:
               Value: true
           Enabled: true
           Name: Mapping
-        - Class: rviz/Group
-          Displays:
-            - Class: rviz/Marker
-              Enabled: true
-              Marker Topic: /drone_0_odom_visualization/robot
-              Name: robot
-              Namespaces:
-                {}
-              Queue Size: 100
-              Value: true
-          Enabled: false
-          Name: Simulation
       Enabled: true
       Name: drone0
     - Alpha: 1
@@ -239,9 +197,9 @@ Visualization Manager:
           Value: true
         Value: true
       Enabled: true
-      Keep: 1
+      Keep: 400
       Name: Odometry
-      Position Tolerance: 0.10000000149011612
+      Position Tolerance: 0.25
       Queue Size: 10
       Shape:
         Alpha: 1
@@ -252,7 +210,7 @@ Visualization Manager:
         Head Radius: 0.10000000149011612
         Shaft Length: 1
         Shaft Radius: 0.05000000074505806
-        Value: Axes
+        Value: Arrow
       Topic: /drone_0_visual_slam/odom
       Unreliable: false
       Value: true
@@ -311,22 +269,6 @@ Visualization Manager:
       Unreliable: false
       Use Fixed Frame: true
       Use rainbow: true
-      Value: true
-    - Alpha: 1
-      Axes Length: 1
-      Axes Radius: 0.10000000149011612
-      Class: rviz/Pose
-      Color: 255; 25; 0
-      Enabled: true
-      Head Length: 0.30000001192092896
-      Head Radius: 0.10000000149011612
-      Name: Pose
-      Queue Size: 10
-      Shaft Length: 1
-      Shaft Radius: 0.05000000074505806
-      Shape: Axes
-      Topic: /drone_0_odom_visualization/pose
-      Unreliable: false
       Value: true
   Enabled: true
   Global Options:
@@ -428,8 +370,6 @@ Visualization Manager:
         Yaw: 0
 Window Geometry:
   Displays:
-    collapsed: false
-  GCS Control:
     collapsed: false
   Height: 900
   Hide Left Dock: false

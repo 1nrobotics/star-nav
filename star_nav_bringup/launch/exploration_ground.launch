@@ -232,17 +232,10 @@
     <!-- ============================== -->
     <!-- RViz helpers                   -->
     <!-- ============================== -->
-    <node pkg="odom_visualization" name="drone_$(arg drone_id)_odom_visualization" type="odom_visualization" output="screen">
-        <remap from="~odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
-        <param name="color/a" value="1.0"/>
-        <param name="color/r" value="0.0"/>
-        <param name="color/g" value="0.0"/>
-        <param name="color/b" value="0.0"/>
-        <param name="covariance_scale" value="100.0"/>
-        <param name="robot_scale" value="1.0"/>
-        <param name="tf45" value="false"/>
-    </node>
-
+    <!-- The robot and its track are drawn from the odometry itself
+         (config/star_nav_legged.rviz): a walking robot needs nothing of
+         utils/uav_simulator or utils/rviz_gcs_plugin, which the quadrotor's
+         launch files use -->
     <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_map"
           args="0 0 0 0 0 0 world map"/>
 

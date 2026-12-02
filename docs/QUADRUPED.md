@@ -18,6 +18,7 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 | Localisation | Simulator ground truth |
 | Steps above 8 cm | Not supported (blind policy) |
 | Hardware | None |
+| RViz (`use_rviz:=true`) | The robot and its track drawn from the odometry; no start panel (start the mission with the [console](CONSOLE.md) or `/exploration/trigger`). Nothing of the quadrotor's `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` is used: the `launch` step checks it, and the legged missions passed with both hidden from ROS (2026-12-02) |
 | Operator's console | Working in the house: mission, route, manual walking with the obstacle check, Stop, the front camera's image (`camera_rate:=10`) ([CONSOLE.md](CONSOLE.md)); `console_lite3_smoke.test` |
 | Tests | Local: `scripts/run_local_tests.sh legged` (needs the downloaded assets); what must hold: [TESTING.md](TESTING.md) |
 

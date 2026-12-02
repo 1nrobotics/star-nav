@@ -25,21 +25,23 @@ notes belong to one type or to both:
 | Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router`, `cmu_turn_guard` |
 | Command | position setpoints | velocity |
 | Mission | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`, MuJoCo) | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`) |
-| Simulator | lightweight (`uav_simulator/`), or MuJoCo | MuJoCo |
+| Simulator | lightweight (`utils/uav_simulator/`), or MuJoCo | MuJoCo |
 | Obstacle sensor | depth camera or lidar | lidar |
 | Launch files | `exploration_sim.launch`, `exploration_mujoco.launch` | `exploration_lite3.launch`, `exploration_t1.launch` (both include `exploration_ground.launch`) |
 | Status page | [QUADROTOR.md](QUADROTOR.md) | [QUADRUPED.md](QUADRUPED.md), [HUMANOID.md](HUMANOID.md) |
 | Test group | `aerial` | `legged` |
 
 A legged robot's launch file starts no EGO node, and the quadrotor's no CMU
-node; the `launch` step checks this. So a fault in EGO can only fail the
+node; nor does it use the quadrotor's lightweight simulator, marker node or
+RViz panel (`utils/uav_simulator/`, `utils/rviz_gcs_plugin/`). The `launch`
+step checks this. So a fault in EGO can only fail the
 `aerial` group, and a fault in the CMU planner or in a walking policy only
 the `legged` group.
 
 Both types share the exploration manager, the frontier explorer
 (`frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`), the planner interface
 (`launch/planner.xml`, `planning_stack.xml`), the MuJoCo simulator and its
-bridge (`mujoco_sim/`, `mujoco_bridge/`), `odom_visualization` and the mission
+bridge (`mujoco_sim/`, `mujoco_bridge/`) and the mission
 tests themselves (`star_nav_bringup/test/mission_test.py`: what the
 waypoint test `sim_smoke_test.py` and the frontier test
 `frontier_smoke_test.py` have in common).
@@ -50,7 +52,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 |---|---|---|---|
 | `common` | `lint` | `bash -n` on every shell script | seconds |
 | | `build` | `catkin_make` | seconds when little changed |
-| | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, and that it is given the robot's sizes (`config/robots/<robot>.yaml`) | seconds |
+| | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, that it is given the robot's sizes (`config/robots/<robot>.yaml`), and that a walking robot's launch files and RViz config use nothing of `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` | seconds |
 | | `pytest` | `mujoco_sim/tests`: the simulator, every robot; that each robot's description file is current | 20 s |
 | | `console-unit` | `star_nav_console/test/test_console.py`: the operator's console without ROS, its gRPC service and the page's protobuf codec ([CONSOLE.md](CONSOLE.md)) | seconds |
 | `aerial` | `unit` | EGO's map unit tests (`plan_env`) | seconds |
@@ -87,9 +89,9 @@ The summary lists the steps under their group. Logs are in
 
    | Change in | Run |
    |---|---|
-   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`) | `common aerial` |
-   | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch` | `common legged` |
-   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/`, `star_nav_console/` | everything |
+   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `utils/uav_simulator/`, `utils/rviz_gcs_plugin/`, `config/star_nav.rviz` | `common aerial` |
+   | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch`, `config/star_nav_legged.rviz` | `common legged` |
+   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `utils/` (but its quadrotor-only folders above), `star_nav_console/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
 
