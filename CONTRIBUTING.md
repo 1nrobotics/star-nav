@@ -27,8 +27,8 @@ roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
 ```
 
 The MuJoCo simulator and the walking robots need one more step each
-(`./scripts/setup_mujoco_env.sh`, `./scripts/fetch_cmu_paths.sh`): see the
-[README](README.md#quick-start).
+(`./scripts/setup_mujoco_env.sh`, `./scripts/fetch_cmu_paths.sh`): see
+[Getting Started](docs/GETTING_STARTED.md).
 
 ## Before Opening a PR
 
