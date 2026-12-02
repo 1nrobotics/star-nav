@@ -23,6 +23,8 @@ from collections import deque
 
 import numpy as np
 
+from nav_utils import Grid, dilate
+
 UNKNOWN, FREE, OBSTACLE = -1, 0, 100
 
 _NEIGHBOURS8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
@@ -44,21 +46,6 @@ def _count_neighbours4(mask):
     return (pad[0:n, 1:m + 1] + pad[2:n + 2, 1:m + 1] + pad[1:n + 1, 0:m] + pad[1:n + 1, 2:m + 2])
 
 
-def dilate(mask, cells):
-    """``mask`` grown by a disc of ``cells`` cells."""
-    if cells <= 0:
-        return mask.copy()
-    r = int(np.ceil(cells))
-    offsets = [(dx, dy) for dx in range(-r, r + 1) for dy in range(-r, r + 1)
-               if dx * dx + dy * dy <= cells * cells]
-    out = np.zeros_like(mask)
-    pad = np.pad(mask, r, constant_values=False)
-    n, m = mask.shape
-    for dx, dy in offsets:
-        out |= pad[r + dx:r + dx + n, r + dy:r + dy + m]
-    return out
-
-
 class Cluster:
     """Frontier cells that touch. ``goal`` is the cell to walk to (the one
     nearest their centre), ``cost`` the length of the way there (m)."""
@@ -72,7 +59,7 @@ class Cluster:
         return len(self.cells)
 
 
-class FrontierMap:
+class FrontierMap(Grid):
 
     def __init__(self, size=(30.0, 30.0), centre=(0.0, 0.0), resolution=0.1,
                  robot_height=0.55, max_step=0.09, clearance=0.4,
@@ -101,15 +88,6 @@ class FrontierMap:
         self._rng = np.random.default_rng(0)
 
     # -- coordinates -----------------------------------------------------
-
-    def cell(self, xy):
-        """Cell of a point, clipped to the grid."""
-        ij = np.floor((np.asarray(xy, float)[:2] - self.origin) / self.res).astype(int)
-        return (int(np.clip(ij[0], 0, self.shape[0] - 1)), int(np.clip(ij[1], 0, self.shape[1] - 1)))
-
-    def point(self, cell):
-        """Centre of a cell."""
-        return self.origin + (np.asarray(cell, float) + 0.5) * self.res
 
     def _cells(self, xy):
         ij = np.floor((xy - self.origin) / self.res).astype(np.int64)
@@ -150,26 +128,23 @@ class FrontierMap:
         ij, ok = self._cells(xy.reshape(-1, 2))
         self.seen[ij[ok, 0], ij[ok, 1]] = True
 
+    def _mark_disc(self, grid, xy, radius):
+        """Sets the cells of ``grid`` within ``radius`` of ``xy``."""
+        ci, cj = self.cell(xy)
+        r = int(np.ceil(radius / self.res))
+        i0, i1 = max(ci - r, 0), min(ci + r + 1, self.shape[0])
+        j0, j1 = max(cj - r, 0), min(cj + r + 1, self.shape[1])
+        ii, jj = np.mgrid[i0:i1, j0:j1]
+        grid[i0:i1, j0:j1] |= (ii - ci) ** 2 + (jj - cj) ** 2 <= (radius / self.res) ** 2
+
     def mark_seen(self, xy, radius):
         """The floor within ``radius`` of ``xy`` (under the robot, where the
         lidar does not look)."""
-        ci, cj = self.cell(xy)
-        r = int(np.ceil(radius / self.res))
-        i0, i1 = max(ci - r, 0), min(ci + r + 1, self.shape[0])
-        j0, j1 = max(cj - r, 0), min(cj + r + 1, self.shape[1])
-        ii, jj = np.mgrid[i0:i1, j0:j1]
-        near = (ii - ci) ** 2 + (jj - cj) ** 2 <= (radius / self.res) ** 2
-        self.seen[i0:i1, j0:j1] |= near
+        self._mark_disc(self.seen, xy, radius)
 
     def give_up(self, xy, radius):
         """No frontiers within ``radius`` of ``xy`` from now on."""
-        ci, cj = self.cell(xy)
-        r = int(np.ceil(radius / self.res))
-        i0, i1 = max(ci - r, 0), min(ci + r + 1, self.shape[0])
-        j0, j1 = max(cj - r, 0), min(cj + r + 1, self.shape[1])
-        ii, jj = np.mgrid[i0:i1, j0:j1]
-        near = (ii - ci) ** 2 + (jj - cj) ** 2 <= (radius / self.res) ** 2
-        self.given_up[i0:i1, j0:j1] |= near
+        self._mark_disc(self.given_up, xy, radius)
 
     # -- the map ---------------------------------------------------------
 

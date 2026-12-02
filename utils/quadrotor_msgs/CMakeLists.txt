@@ -7,7 +7,6 @@ find_package(catkin REQUIRED COMPONENTS
   nav_msgs
   geometry_msgs
   message_generation
-#  cmake_utils
 )
 
 include_directories(

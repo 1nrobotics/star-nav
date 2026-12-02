@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
+# Starts the mission of a running simulation: publishes the trigger once, as
+# the Start Exploration button of the RViz panel does.
+#
+#   ./scripts/trigger_exploration.sh
 
-set -euo pipefail
+set -eo pipefail
 
-CONTAINER_NAME="${CONTAINER_NAME:-star_nav}"
-
-if ! docker ps --format '{{.Names}}' | grep -qx "${CONTAINER_NAME}"; then
-  echo "Container '${CONTAINER_NAME}' is not running."
-  exit 1
+if ! command -v rostopic >/dev/null; then
+  # ROS is not set up in this shell: use the catkin workspace this
+  # repository is the src/ of.
+  ws="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  if [[ -f "${ws}/devel/setup.bash" ]]; then
+    source "${ws}/devel/setup.bash"
+  else
+    echo "Build the workspace first (catkin_make in ${ws}) or source ROS." >&2
+    exit 1
+  fi
 fi
 
-docker exec "${CONTAINER_NAME}" bash -lc \
-  "source /catkin_ws/devel/setup.bash && rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped '{}'"
+rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"

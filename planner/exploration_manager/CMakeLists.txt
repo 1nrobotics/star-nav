@@ -7,21 +7,13 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall -g")
 
 find_package(catkin REQUIRED COMPONENTS
   roscpp
-  rospy
   std_msgs
   geometry_msgs
   nav_msgs
-  sensor_msgs
   visualization_msgs
-  pcl_ros
-  pcl_conversions
-  traj_utils
-  bspline_opt
-  quadrotor_msgs
 )
 
 find_package(Eigen3 REQUIRED)
-find_package(PCL REQUIRED)
 
 catkin_package(
   INCLUDE_DIRS include
@@ -31,22 +23,14 @@ catkin_package(
     std_msgs 
     geometry_msgs
     nav_msgs
-    sensor_msgs
     visualization_msgs
-    pcl_ros
-    traj_utils
-    bspline_opt
-    quadrotor_msgs
-  DEPENDS EIGEN3 PCL
+  DEPENDS EIGEN3
 )
 
 include_directories(
   include
   ${catkin_INCLUDE_DIRS}
   ${EIGEN3_INCLUDE_DIRS}
-  ${PCL_INCLUDE_DIRS}
-  ${PROJECT_SOURCE_DIR}/../ego/plan_manage/include
-  ${PROJECT_SOURCE_DIR}/../ego/path_searching/include
 )
 
 ## Waypoint Exploration Library
@@ -56,7 +40,6 @@ add_library(exploration_manager
 
 target_link_libraries(exploration_manager
   ${catkin_LIBRARIES}
-  ${PCL_LIBRARIES}
 )
 
 ## Exploration Node
@@ -73,8 +56,4 @@ install(TARGETS exploration_node exploration_manager
   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-)
-
-install(DIRECTORY launch/
-  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/launch
 )

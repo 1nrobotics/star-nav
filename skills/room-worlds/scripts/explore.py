@@ -122,25 +122,39 @@ def run(seed, turn, args, logs, env):
             raise
         if code == -1:
             stop(proc)
-    out = {"seed": seed, "run": turn, "passed": code == 0,
-           "house": {"rooms": len(plan["rooms"]), "furniture": len(plan["items"]),
-                     "steps": plan["terrain"]["risers"] if plan["terrain"] else 0}}
-    text = read(log)
-    # The test's line of numbers is in its own log, not in rostest's output.
+    out = {"seed": seed, "run": turn, "passed": code == 0, "house": size(plan)}
+    out.update(result(ros_logs))
+    if code != 0:
+        out["why"] = why(read(log), code)
+        out["log"] = log
+    return out
+
+
+def size(plan):
+    """What a house has, for a run's record."""
+    return {"rooms": len(plan["rooms"]), "furniture": len(plan["items"]),
+            "steps": plan["terrain"]["risers"] if plan["terrain"] else 0}
+
+
+def result(ros_logs):
+    """The test's line of numbers; it is in the test's own log, not in
+    rostest's output."""
     for path in sorted(glob.glob(os.path.join(ros_logs, "**", "*.log"), recursive=True)):
         match = RESULT.search(read(path))
         if match:
-            for key, value in match.groupdict().items():
-                out[key] = float(value) if "." in value else int(value) if value.isdigit() else value
-            break
-    if code != 0:
-        # The explorer's own lines say more than the list comparison above them.
-        fall, failure = FALL.search(text), REPORTED.search(text) or FAILURE.search(text)
-        last = [line for line in text.splitlines() if line.strip()][-1:]
-        out["why"] = (fall.group(0) if fall else failure.group(1).strip() if failure
-                      else "rostest did not end" if code == -1 else "".join(last))[:300]
-        out["log"] = log
-    return out
+            return {key: float(value) if "." in value else int(value) if value.isdigit() else value
+                    for key, value in match.groupdict().items()}
+    return {}
+
+
+def why(text, code):
+    """Why a run failed, from rostest's output and its exit code (-1: it did
+    not end). The explorer's own lines say more than the list comparison
+    above them."""
+    fall, failure = FALL.search(text), REPORTED.search(text) or FAILURE.search(text)
+    last = [line for line in text.splitlines() if line.strip()][-1:]
+    return (fall.group(0) if fall else failure.group(1).strip() if failure
+            else "rostest did not end" if code == -1 else "".join(last))[:300]
 
 
 def stop(proc):

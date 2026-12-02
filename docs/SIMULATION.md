@@ -27,56 +27,54 @@ Two simulators are available behind the same ROS topics:
 | Visualisation | RViz | browser (http://localhost:8080) and RViz |
 | Clock | wall time | simulation time (`/clock` from the bridge) |
 | Obstacle sensor | depth camera | depth camera or 360° lidar (`sensor:=lidar`) |
-| Requirements | ROS Noetic | ROS Noetic + Python >= 3.11 (or Docker) |
+| Requirements | ROS Noetic | ROS Noetic + Python >= 3.11 |
 
 The kinematic simulator is the quickest check of planner logic; MuJoCo shows
 how well the plan can actually be flown.
 
-## Headless Test (any Docker host)
+## Build
 
-Runs on Linux, macOS (including Apple Silicon) and Windows with WSL2:
+Ubuntu 20.04 with ROS Noetic. The repository is the `src` folder of a catkin
+workspace:
 
 ```bash
-cd /path/to/star-nav
-./scripts/run_smoke_test.sh
+git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
+cd ~/catkin_ws
+source /opt/ros/noetic/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
+catkin_make -DCMAKE_BUILD_TYPE=Release
+source devel/setup.bash
+cd src                                 # the commands below start here
 ```
 
-Equivalent to `docker compose run --rm --build test`. The test triggers the
-default 9 m x 9 m mission and checks that:
+If `python3` on your `PATH` is not the system Python (for example a conda
+environment), the nodes cannot import `rospy`; deactivate that environment
+first.
+
+## Headless Test
+
+```bash
+rostest star_nav_bringup sim_smoke.test
+```
+
+The test triggers the default 9 m x 9 m mission in the kinematic simulator
+and checks that:
 
 - the exploration FSM reaches `FINISH`
 - all 12 waypoints are reached without a waypoint timeout
 - the flown path covers at least 80% of the exploration area
 
-It exits non-zero on failure, so it can be used before every push.
+It exits non-zero on failure.
 
-On a native ROS Noetic workspace, `./scripts/run_local_tests.sh` runs this
-test and all the others, grouped by robot type (`common`, `aerial` for the
-quadrotor, `legged` for the walking robots); see [TESTING.md](TESTING.md)
-for the procedure and what each test must show. Tests are run locally:
-nothing runs on GitHub when you push.
+`./scripts/run_local_tests.sh` runs this test and all the others, grouped by
+robot type (`common`, `aerial` for the quadrotor, `legged` for the walking
+robots); see [TESTING.md](TESTING.md) for the procedure and what each test
+must show. Tests are run locally: nothing runs on GitHub when you push.
 
 ## MuJoCo Simulator
 
-Headless test in Docker (any OS):
-
-```bash
-./scripts/run_mujoco_smoke_test.sh
-```
-
-It runs the same mission as the kinematic test and additionally fails if the
-quadrotor touches an obstacle.
-
-Interactive, in Docker (Linux host, after `./docker/local-deploy.sh`):
-
-```bash
-SIM=mujoco ./scripts/run_sim_exploration.sh
-```
-
-This starts the simulator container and the planning stack; open
-http://localhost:8080 for the 3D view and trigger exploration as below.
-
-Native (Ubuntu 20.04 with ROS Noetic, plus any Python >= 3.11):
+It needs any Python >= 3.11 next to ROS Noetic; `setup_mujoco_env.sh`
+creates its environment in `mujoco_sim/.venv`:
 
 ```bash
 ./scripts/setup_mujoco_env.sh
@@ -84,15 +82,18 @@ roslaunch star_nav_bringup exploration_mujoco.launch use_rviz:=true
 rostest star_nav_bringup mujoco_smoke.test          # headless test
 ```
 
+Open http://localhost:8080 for the 3D view and trigger exploration as
+[below](#3-trigger-waypoint-exploration). The headless test runs the same
+mission as the kinematic test and additionally fails if the quadrotor touches
+an obstacle.
+
 Obstacle sensor: the planner uses the forward depth camera by default; add
-`sensor:=lidar` for a 360° lidar (with Docker: `SENSOR=lidar` before the
-script). How the two inputs differ and how their accuracy is checked:
-[SENSORS.md](SENSORS.md).
+`sensor:=lidar` for a 360° lidar. How the two inputs differ and how their
+accuracy is checked: [SENSORS.md](SENSORS.md).
 
 ```bash
 roslaunch star_nav_bringup exploration_mujoco.launch use_rviz:=true sensor:=lidar
 rostest star_nav_bringup mujoco_smoke.test sensor:=lidar
-SENSOR=lidar ./scripts/run_mujoco_smoke_test.sh
 ```
 
 The lidar is an ideal spinning one with evenly spaced beams by default
@@ -185,37 +186,29 @@ Status and limitations: [HUMANOID.md](HUMANOID.md).
 
 Details, options and the bridge protocol: [mujoco_sim/README.md](../mujoco_sim/README.md).
 
-## Interactive Workflow: Docker (Linux host)
+## Interactive Workflow
 
-### 1. Build and start the development container
+For the quadrotor in the kinematic simulator; the MuJoCo launch files take
+the same steps.
 
-```bash
-./docker/local-deploy.sh
-```
+### 1. Build the workspace
 
-Use `REBUILD_IMAGE=true ./docker/local-deploy.sh` to rebuild from scratch.
-Source directories are mounted into the container, so edits on the host are
-visible inside it; rebuild with `catkin_make` inside the container after
-changing C++ code.
+See [Build](#build). Rebuild with `catkin_make` after changing C++ code; the
+Python nodes and the launch files run from the source tree.
 
 ### 2. Launch the simulation
 
 Keep this command running in its own terminal:
 
 ```bash
-./scripts/run_sim_exploration.sh
+roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
 ```
 
-To disable RViz:
+Without `use_rviz:=true` it runs without RViz (the default). To override
+exploration area parameters:
 
 ```bash
-USE_RVIZ=false ./scripts/run_sim_exploration.sh
-```
-
-To override exploration area parameters:
-
-```bash
-./scripts/run_sim_exploration.sh exploration_width:=12 exploration_height:=12 line_spacing:=4
+roslaunch star_nav_bringup exploration_sim.launch exploration_width:=12 exploration_height:=12 line_spacing:=4
 ```
 
 The kinematic simulator draws a new forest on every run and logs its seed
@@ -230,7 +223,12 @@ Open a second terminal in the repository root and run:
 ./scripts/trigger_exploration.sh
 ```
 
-or press **Start Exploration** in the RViz GCS panel.
+or press **Start Exploration** in the RViz GCS panel. The script publishes
+one message:
+
+```bash
+rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
+```
 
 ### What RViz shows
 
@@ -240,32 +238,6 @@ or press **Start Exploration** in the RViz GCS panel.
 - red line: the optimized trajectory currently being executed
 - axes marker: the vehicle pose
 - GCS panel: start button, exploration area and current position
-
-## Native ROS Noetic Workflow
-
-Useful on Ubuntu 20.04 without Docker. The repository is the `src` folder of
-a catkin workspace:
-
-```bash
-git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
-cd ~/catkin_ws
-source /opt/ros/noetic/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-catkin_make -DCMAKE_BUILD_TYPE=Release
-source devel/setup.bash
-roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
-rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
-```
-
-Run the end-to-end test natively with:
-
-```bash
-rostest star_nav_bringup sim_smoke.test
-```
-
-If `python3` on your `PATH` is not the system Python (for example a conda
-environment), the test node cannot import `rospy`; deactivate that environment
-first.
 
 ## Useful Topics
 
@@ -279,10 +251,10 @@ rostopic echo /move_base_simple/goal
 
 ### RViz does not appear
 
-- Confirm X11 access is available on the host (`xhost +local:docker`).
-- Try `USE_RVIZ=false` first to validate the rest of the stack.
-- On macOS or Windows, use the headless test; X11 forwarding is not set up
-  for those hosts.
+- Confirm the shell has a display (`echo $DISPLAY`); over SSH, RViz needs X
+  forwarding.
+- Leave out `use_rviz:=true` first to validate the rest of the stack. The
+  MuJoCo simulator's browser view (http://localhost:8080) needs no display.
 
 ### Exploration does not start
 

@@ -26,6 +26,8 @@ Obstacles are the points of CMU's terrain map higher than
 """
 
 import math
+import os
+import sys
 
 import numpy as np
 import rospy
@@ -33,20 +35,14 @@ from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import PointCloud2
 
+# nav_utils.py: two folders up in the source tree, next to this file once
+# installed.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+from nav_utils import cloud_fields  # noqa: E402
+
 # A turn on the spot, as the path follower commands it: no speed forward
 # (m/s) and a turn rate (rad/s).
 SLOW, TURNING = 0.05, 0.2
-
-
-def cloud_xyi(msg):
-    """x, y, intensity of a PointCloud2 with float32 fields, (n, 3)."""
-    off = {f.name: f.offset for f in msg.fields}
-    names = ["x", "y", "intensity"]
-    dt = np.dtype({"names": names, "formats": ["<f4"] * 3,
-                   "offsets": [off[k] for k in names], "itemsize": msg.point_step})
-    a = np.frombuffer(msg.data, dt, count=msg.width * msg.height)
-    pts = np.stack([a[k] for k in names], 1)
-    return pts[np.isfinite(pts).all(1)]
 
 
 class Guard:
@@ -123,7 +119,7 @@ class GuardNode:
     def on_terrain(self, msg):
         if self.pose is None:
             return
-        pts = cloud_xyi(msg)
+        pts = cloud_fields(msg, ("x", "y", "intensity"))
         pts = pts[pts[:, 2] > self.obstacle_height, :2]
         # A step is a few cm: what is within reach of it and no more.
         near = ((pts - np.array(self.pose[:2])) ** 2).sum(1) < 1.5 ** 2

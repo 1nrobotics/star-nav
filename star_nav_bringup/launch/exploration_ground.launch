@@ -31,7 +31,7 @@
                             It stays inside the exploration area plus
                             frontier_margin
 
-         start_sim:=false   simulator already running (e.g. in Docker)
+         start_sim:=false   simulator already running (started by hand)
          viewer:=false      no web viewer (headless runs, CI)
 
          Two settings for experiments come from the environment, so that
@@ -92,7 +92,6 @@
     <arg name="exploration_width" default="9.0"/>
     <arg name="exploration_height" default="9.0"/>
     <arg name="line_spacing" default="3.0"/>
-    <arg name="enable_corner_smoothing" default="false"/>
     <!-- waypoints (the lawnmower rows above) or frontier -->
     <arg name="explore" default="waypoints"/>
     <arg name="frontier_margin" default="1.5"/>
@@ -198,7 +197,6 @@
         <arg name="exploration_width" value="$(arg exploration_width)"/>
         <arg name="exploration_height" value="$(arg exploration_height)"/>
         <arg name="line_spacing" value="$(arg line_spacing)"/>
-        <arg name="enable_corner_smoothing" value="$(arg enable_corner_smoothing)"/>
         <arg name="explore" value="$(arg explore)"/>
         <arg name="cx" value="320.0"/>
         <arg name="cy" value="240.0"/>
@@ -238,13 +236,10 @@
         <param name="covariance_scale" value="100.0"/>
         <param name="robot_scale" value="1.0"/>
         <param name="tf45" value="false"/>
-        <param name="drone_id" value="drone_id"/>
     </node>
 
     <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_map"
           args="0 0 0 0 0 0 world map"/>
-    <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_odom"
-          args="0 0 0 0 0 0 world odom"/>
 
     <!-- ============================== -->
     <!-- Experiments                    -->

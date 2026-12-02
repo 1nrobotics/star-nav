@@ -10,7 +10,7 @@ body:
         - Kinematic simulation (exploration_sim.launch)
         - MuJoCo simulator / bridge
         - Planner / exploration manager
-        - Docker / scripts
+        - Scripts / tests
         - Documentation
         - Other
     validations:
@@ -27,7 +27,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. ./scripts/run_mujoco_smoke_test.sh
+        1. rostest star_nav_bringup mujoco_smoke.test
         2. ...
     validations:
       required: true
@@ -35,7 +35,7 @@ body:
     id: env
     attributes:
       label: Environment
-      description: OS, Docker or native, ROS distro, Python version, GPU / MUJOCO_GL backend, branch and commit.
+      description: OS, ROS distro, Python version, GPU / MUJOCO_GL backend, branch and commit.
     validations:
       required: true
   - type: textarea

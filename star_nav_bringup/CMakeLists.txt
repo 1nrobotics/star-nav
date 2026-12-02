@@ -15,8 +15,8 @@ catkin_install_python(PROGRAMS scripts/planners/cmu/cmu_waypoint_router.py
   scripts/trace_recorder.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
-# Imported by frontier_explorer.py
-install(FILES scripts/frontier_map.py
+# Imported by the nodes above
+install(FILES scripts/frontier_map.py scripts/nav_utils.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

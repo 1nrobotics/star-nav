@@ -1,7 +1,7 @@
 <launch>
     <!-- Headless end-to-end check with the MuJoCo simulator:
          rostest star_nav_bringup mujoco_smoke.test
-         Use start_sim:=false when the simulator runs elsewhere (Docker), and
+         Use start_sim:=false when the simulator is started by hand, and
          sim_args (simulator options, e.g. a realtime factor of 0.5) to check
          behaviour on a slow machine. sensor:=lidar flies the same mission
          with the 360-degree lidar. -->

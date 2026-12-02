@@ -79,18 +79,17 @@ without touching the other:
 
 | | `ego` | `cmu` | Shared |
 |---|---|---|---|
-| Source packages | `planner/ego/` (`plan_manage`, `plan_env`, `bspline_opt`, `path_searching`, `traj_utils`, `rosmsg_tcp_bridge`) | `planner/cmu/` (`local_planner`, `terrain_analysis`) | `planner/exploration_manager` (waypoint missions) |
+| Source packages | `planner/ego/` (`plan_manage`, `plan_env`, `bspline_opt`, `path_searching`, `traj_utils`) | `planner/cmu/` (`local_planner`, `terrain_analysis`) | `planner/exploration_manager` (waypoint missions) |
 | Launch | `star_nav_bringup/launch/planners/ego.xml` | `star_nav_bringup/launch/planners/cmu.xml` | `launch/planner.xml`, `launch/planning_stack.xml` |
-| Helper nodes | none | `cmu_waypoint_router.py`, `cmu_turn_guard.py` in `star_nav_bringup/scripts/planners/cmu/` | `scripts/frontier_explorer.py`, `frontier_map.py` |
+| Helper nodes | none | `cmu_waypoint_router.py`, `cmu_turn_guard.py` in `star_nav_bringup/scripts/planners/cmu/` | `scripts/frontier_explorer.py`, `frontier_map.py`; `nav_utils.py` (point clouds and grids, imported by all of them) |
 | License | GPLv3 | BSD (the helper nodes are this project's) | |
 
 Package names did not change with the folders (`ego_planner`, `plan_env`,
 `local_planner`, ...), so `rosrun`, `roslaunch` and `find_package` work as
-before. Two things still cross the line: `exploration_manager` builds on
-`plan_env` of the EGO folder (its waypoint generator includes the grid
-map's header), and each simulator launch file and RViz configuration
-names its planner's display topics (EGO's trajectory markers for the
-quadrotor, the CMU planner's paths and terrain map for the walking robots).
+before. One thing still crosses the line: each simulator launch file and
+RViz configuration names its planner's display topics (EGO's trajectory
+markers for the quadrotor, the CMU planner's paths and terrain map for the
+walking robots). `exploration_manager` depends on neither planner.
 
 ## The contract
 
@@ -250,6 +249,3 @@ chosen with `planner:=<name>`. The simulator side of a new robot is in
   `nav_msgs/Path` in the vehicle frame. The simulator's bridge takes both.
 - **The table is in a launch file.** `roslaunch` cannot read it from a
   configuration file, so a new robot type is an edit of `planner.xml`.
-- **`exploration_manager` needs the EGO folder to build** (`plan_env`), so
-  the CMU planner cannot yet be built without the GPLv3 packages
-  ([LICENSES.md](LICENSES.md)).

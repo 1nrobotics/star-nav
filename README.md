@@ -13,7 +13,7 @@ planner interface drive every robot:
 | World | random forest of pillars and rings | furnished house with a ramp and stairs (default), or the forest | the house (taller walls), or the forest |
 | Obstacle sensor | forward depth camera or 360° lidar | lidar on its back | lidar on its head |
 | Local planner | EGO-Planner | CMU local planner (ground version) | CMU local planner (ground version) |
-| Robot-specific parts | SE(3) flight controller; `px4ctrl` for PX4 | velocity command to the walking policy; CMU terrain analysis for ramps and steps | the same as the Lite3 |
+| Robot-specific parts | SE(3) flight controller in the simulator; `px4ctrl` for PX4 on the hardware branch | velocity command to the walking policy; CMU terrain analysis for ramps and steps | the same as the Lite3 |
 | Launch | `exploration_mujoco.launch` | `exploration_lite3.launch` | `exploration_t1.launch` |
 | End-to-end test | `sim_smoke.test`, `mujoco_smoke.test` | `lite3_smoke.test` (the robot is downloaded) | `t1_smoke.test` (the robot is downloaded) |
 | Page | [quadrotor page](https://1nrobotics.github.io/star-nav/quadrotor.html) | [quadruped page](https://1nrobotics.github.io/star-nav/quadruped.html) | [humanoid page](https://1nrobotics.github.io/star-nav/humanoid.html) |
@@ -54,28 +54,53 @@ architecture are on the
 
 ## Quick Start
 
-### Fastest check: headless test in Docker (Linux, macOS, Windows/WSL2)
+Ubuntu 20.04 with ROS Noetic. The repository is the `src` folder of a catkin
+workspace:
 
 ```bash
-cd /path/to/star-nav
-./scripts/run_smoke_test.sh
+git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
+cd ~/catkin_ws
+source /opt/ros/noetic/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
+catkin_make -DCMAKE_BUILD_TYPE=Release
+source devel/setup.bash
+cd src                                 # the commands below start here
 ```
 
-This builds the image, runs a full exploration mission without any GUI, and
-exits non-zero if the mission fails. `./scripts/run_mujoco_smoke_test.sh` runs
-the same mission on the MuJoCo simulator and also fails on any collision.
+### Quadrotor, kinematic simulation
 
-### MuJoCo simulation in the browser
+Terminal 1:
+
+```bash
+roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
+```
+
+Terminal 2:
+
+```bash
+./scripts/trigger_exploration.sh
+```
+
+Instead of the trigger script you can also press **Start Exploration** in the
+RViz GCS panel. To customize the search area:
+
+```bash
+roslaunch star_nav_bringup exploration_sim.launch exploration_width:=12 exploration_height:=12 line_spacing:=4
+```
+
+`rostest star_nav_bringup sim_smoke.test` flies the same mission without any
+GUI and fails if a waypoint is missed.
+
+### Quadrotor, MuJoCo simulation in the browser
 
 ```bash
 ./scripts/setup_mujoco_env.sh                                       # once
 roslaunch star_nav_bringup exploration_mujoco.launch use_rviz:=true
 ```
 
-Open http://localhost:8080 and trigger exploration as below. Add
+Open http://localhost:8080 and trigger exploration as above. Add
 `sensor:=lidar` to avoid obstacles with a 360° lidar instead of the depth
-camera ([Obstacle Sensors](docs/SENSORS.md)). In Docker, use
-`SIM=mujoco ./scripts/run_sim_exploration.sh`. See
+camera ([Obstacle Sensors](docs/SENSORS.md)). See
 [mujoco_sim/README.md](mujoco_sim/README.md).
 
 ### Quadruped (Lite3) in MuJoCo
@@ -86,7 +111,7 @@ camera ([Obstacle Sensors](docs/SENSORS.md)). In Docker, use
 roslaunch star_nav_bringup exploration_lite3.launch use_rviz:=true   # house, lidar
 ```
 
-Trigger exploration as below; `world:=forest` walks the pillar forest. See
+Trigger exploration as above; `world:=forest` walks the pillar forest. See
 [docs/QUADRUPED.md](docs/QUADRUPED.md).
 
 ### Humanoid (Booster T1) in MuJoCo
@@ -100,47 +125,14 @@ roslaunch star_nav_bringup exploration_t1.launch use_rviz:=true      # house, li
 The same mission and planner on a 1.2 m humanoid. See
 [docs/HUMANOID.md](docs/HUMANOID.md).
 
-### Interactive simulation with RViz (Linux host)
+### Tests
 
 ```bash
-./docker/local-deploy.sh
+./scripts/run_local_tests.sh
 ```
 
-Terminal 1:
-
-```bash
-./scripts/run_sim_exploration.sh
-```
-
-Terminal 2:
-
-```bash
-./scripts/trigger_exploration.sh
-```
-
-To customize the search area:
-
-```bash
-./scripts/run_sim_exploration.sh exploration_width:=12 exploration_height:=12 line_spacing:=4
-```
-
-Instead of the trigger script you can also press **Start Exploration** in the
-RViz GCS panel.
-
-### Native ROS Noetic workflow (Ubuntu 20.04)
-
-The repository is the `src` folder of a catkin workspace:
-
-```bash
-git clone https://github.com/1nrobotics/star-nav.git ~/catkin_ws/src
-cd ~/catkin_ws
-source /opt/ros/noetic/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-catkin_make -DCMAKE_BUILD_TYPE=Release
-source devel/setup.bash
-roslaunch star_nav_bringup exploration_sim.launch use_rviz:=true
-rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
-```
+Every mission above as a test without a GUI, grouped by robot type
+([docs/TESTING.md](docs/TESTING.md)).
 
 ## Documentation
 
@@ -168,11 +160,9 @@ rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
 - `mujoco_bridge/`: ROS bridge between `mujoco_sim` and the planning stack
 - `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD), and the exploration manager. They sit behind one interface: [docs/PLANNER_INTERFACE.md](docs/PLANNER_INTERFACE.md)
 - `uav_simulator/`: simulation, mapping, and local sensing components
-- `px4ctrl/`: PX4 controller integration
 - `rviz_gcs_plugin/`: RViz panel to trigger and monitor exploration
-- `utils/`: shared ROS messages, plugins, and utilities
-- `docker/`, `docker-compose.yml`: container build and development workflow
-- `scripts/`: helper scripts for the Docker workflow
+- `utils/`: shared ROS messages and utilities
+- `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests
 - `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](skills/README.md))
 - `site/`: project page, published to GitHub Pages by `.github/workflows/pages.yml`
 

@@ -29,6 +29,8 @@ RViz can show them.
 
 import heapq
 import math
+import os
+import sys
 
 import numpy as np
 import rospy
@@ -37,18 +39,10 @@ from geometry_msgs.msg import PointStamped, PoseStamped, TransformStamped
 from nav_msgs.msg import Odometry, Path
 from sensor_msgs.msg import PointCloud2
 
-
-def dilate(grid, radius):
-    """``grid`` (bool) with every true cell grown to a disc of ``radius`` cells."""
-    out = grid.copy()
-    r = int(math.ceil(radius))
-    n, m = grid.shape
-    for dx in range(-r, r + 1):
-        for dy in range(-r, r + 1):
-            if (dx or dy) and dx * dx + dy * dy <= radius * radius:
-                out[max(dx, 0):n + min(dx, 0), max(dy, 0):m + min(dy, 0)] |= \
-                    grid[max(-dx, 0):n + min(-dx, 0), max(-dy, 0):m + min(-dy, 0)]
-    return out
+# nav_utils.py: two folders up in the source tree, next to this file once
+# installed.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+from nav_utils import Grid, cloud_fields, dilate  # noqa: E402
 
 
 def find_route(blocked, cost, start, goal, max_nodes=200000):
@@ -105,18 +99,7 @@ def line_free(blocked, a, b):
     return True
 
 
-def cloud_xyzi(msg):
-    """x, y, z, intensity of a PointCloud2 with float32 fields, (n, 4)."""
-    off = {f.name: f.offset for f in msg.fields}
-    names = ["x", "y", "z", "intensity"]
-    dt = np.dtype({"names": names, "formats": ["<f4"] * 4,
-                   "offsets": [off[k] for k in names], "itemsize": msg.point_step})
-    a = np.frombuffer(msg.data, dt, count=msg.width * msg.height)
-    pts = np.stack([a[k] for k in names], 1)
-    return pts[np.isfinite(pts).all(1)]
-
-
-class Router:
+class Router(Grid):
     """The obstacle grid and the search on it (no ROS)."""
 
     def __init__(self, size_x=50.0, size_y=50.0, resolution=0.1, robot_radius=0.25,
@@ -129,13 +112,6 @@ class Router:
         self.clearance = clearance
         self.look_ahead = look_ahead
         self.refresh_radius = refresh_radius
-
-    def cell(self, xy):
-        ij = np.floor((np.asarray(xy, float) - self.origin) / self.res).astype(int)
-        return (int(np.clip(ij[0], 0, self.shape[0] - 1)), int(np.clip(ij[1], 0, self.shape[1] - 1)))
-
-    def point(self, cell):
-        return self.origin + (np.asarray(cell) + 0.5) * self.res
 
     def update(self, obstacles_xy, robot_xy):
         """Obstacle points now in the terrain map around ``robot_xy``."""
@@ -221,7 +197,7 @@ class RouterNode:
     def on_terrain(self, msg):
         if self.pos is None:
             return
-        pts = cloud_xyzi(msg)
+        pts = cloud_fields(msg, ("x", "y", "z", "intensity"))
         self.router.update(pts[pts[:, 3] > self.obstacle_height, :2], self.pos)
 
     def replan(self, _=None):

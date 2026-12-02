@@ -26,7 +26,7 @@ OBSTACLES = re.compile(r"\[mujoco_sim\] obstacles: (\[.*\])")
 GEOM = re.compile(r":(?:geom)?(\w+)$")
 
 # A robot's box on the ground (length, width; m): config/robots/*.yaml.
-BOX = {"lite3": (0.61, 0.39), "t1": (0.30, 0.45)}
+BOX = {"lite3": (0.61, 0.39), "t1": (0.25, 0.54)}
 
 
 def read(path):

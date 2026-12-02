@@ -1,7 +1,6 @@
 <launch>
     <!-- ============================================ -->
     <!-- Exploration System Simulation               -->
-    <!-- Based on single_run_in_sim.launch           -->
     <!-- ============================================ -->
     <!-- Trigger exploration: rostopic pub /exploration/trigger geometry_msgs/PoseStamped "{}" -->
     <!-- 2D Nav Goal in RViz goes to EGO planner directly -->
@@ -27,7 +26,6 @@
     <arg name="exploration_width" default="9.0"/>
     <arg name="exploration_height" default="9.0"/>
     <arg name="line_spacing" default="3.0"/>
-    <arg name="enable_corner_smoothing" default="false"/>
 
     <!-- ============================== -->
     <!-- 1. Map Generator               -->
@@ -50,7 +48,6 @@
         <param name="ObstacleShape/z_l" value="0.7"/>
         <param name="ObstacleShape/z_h" value="0.8"/>
         <param name="ObstacleShape/theta" value="0.5"/>
-        <param name="pub_rate" value="1.0"/>
         <param name="min_distance" value="0.8"/>
     </node>
 
@@ -71,7 +68,6 @@
         <arg name="exploration_width" value="$(arg exploration_width)"/>
         <arg name="exploration_height" value="$(arg exploration_height)"/>
         <arg name="line_spacing" value="$(arg line_spacing)"/>
-        <arg name="enable_corner_smoothing" value="$(arg enable_corner_smoothing)"/>
         <arg name="cx" value="321.04638671875"/>
         <arg name="cy" value="243.44969177246094"/>
         <arg name="fx" value="387.229248046875"/>
@@ -97,8 +93,5 @@
     <!-- ============================== -->
     <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_map"
           args="0 0 0 0 0 0 world map" />
-
-    <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_odom"
-          args="0 0 0 0 0 0 world odom" />
 
 </launch>

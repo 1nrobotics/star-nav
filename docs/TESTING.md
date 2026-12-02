@@ -37,11 +37,12 @@ node; the `launch` step checks this. So a fault in EGO can only fail the
 the `legged` group.
 
 Both types share the exploration manager, the frontier explorer
-(`frontier_explorer.py`, `frontier_map.py`), the planner interface
+(`frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`), the planner interface
 (`launch/planner.xml`, `planning_stack.xml`), the MuJoCo simulator and its
 bridge (`mujoco_sim/`, `mujoco_bridge/`), `odom_visualization` and the mission
-tests themselves (`star_nav_bringup/test/sim_smoke_test.py`,
-`frontier_smoke_test.py`).
+tests themselves (`star_nav_bringup/test/mission_test.py`: what the
+waypoint test `sim_smoke_test.py` and the frontier test
+`frontier_smoke_test.py` have in common).
 
 ## Steps
 
@@ -83,9 +84,9 @@ The summary lists the steps under their group. Logs are in
 
    | Change in | Run |
    |---|---|
-   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`), `px4ctrl/` | `common aerial` |
+   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`) | `common aerial` |
    | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch` | `common legged` |
-   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
+   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
 
@@ -96,11 +97,6 @@ The summary lists the steps under their group. Logs are in
    Do not run it again until it passes without knowing why it failed.
 5. **In the pull request**: paste the summary. For a step that was run
    again, give both results and the reason.
-
-Without a native ROS installation, Docker covers the quadrotor only:
-`./scripts/run_smoke_test.sh` (`sim`) and `./scripts/run_mujoco_smoke_test.sh`
-(`mujoco-depth`; `SENSOR=lidar` for `mujoco-lidar`). `mujoco-frontier` and
-the legged group need the native workspace.
 
 ## What a step must show
 

@@ -9,7 +9,6 @@ import mujoco
 import numpy as np
 
 from star_nav_mujoco import robots
-from star_nav_mujoco import scene
 
 
 # Lidar returns drawn into the video, at most this many per frame.

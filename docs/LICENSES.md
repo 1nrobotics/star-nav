@@ -4,8 +4,8 @@ This repository is a mixed-license distribution.
 
 ## Repository-Level Summary
 
-- The planning and control stack includes GPLv3 upstream components from
-  EGO-Planner / Fast-Planner and `px4ctrl`.
+- The planning stack includes GPLv3 upstream components from
+  EGO-Planner / Fast-Planner.
 - Some utility and message packages remain BSD, LGPLv3, or MIT.
 - As distributed in this repository, the overall branch should be treated
   conservatively as GPLv3-compatible software with per-package exceptions
@@ -22,15 +22,12 @@ packages with their own license file are marked.
 | Package | License | Origin |
 | --- | --- | --- |
 | `planner/ego/bspline_opt`, `path_searching`, `plan_env`, `plan_manage`, `traj_utils` | GPLv3 | EGO-Planner / Fast-Planner |
-| `planner/ego/rosmsg_tcp_bridge` | GPLv3 | EGO-Planner |
 | `planner/exploration_manager` | MIT (`LICENSE`) | original |
 | `planner/cmu/local_planner`, `terrain_analysis` | BSD | CMU autonomous_exploration_development_environment |
-| `px4ctrl` | GPLv3 (`LICENSE`) | upstream px4ctrl |
-| `uav_simulator/local_sensing`, `map_generator`, `mockamap`, `fake_drone` | GPLv3 | EGO-Planner simulator |
-| `uav_simulator/odom_visualization`, `so3_control`, `so3_quadrotor_simulator` | BSD | upstream simulator |
-| `utils/DecompROS/*` | BSD-3-Clause (`utils/DecompROS/LICENSE`) | DecompROS |
-| `utils/catkin_simple`, `utils/quadrotor_msgs` | BSD | upstream |
-| `utils/cmake_utils`, `pose_utils`, `rviz_plugins`, `uav_utils` | LGPLv3 | upstream |
+| `uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
+| `uav_simulator/odom_visualization` | BSD | upstream simulator |
+| `utils/quadrotor_msgs` | BSD | upstream |
+| `utils/pose_utils` | LGPLv3 | upstream |
 | `star_nav_bringup`, `rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
 
@@ -67,8 +64,7 @@ Notes:
   tracking controller of Lee, Leok and McClamroch (2010); no code was copied.
 - Several imported packages inherited `TODO` license placeholders in
   `package.xml`. They are aligned with their upstream: GPLv3 for the
-  EGO-Planner packages (`rosmsg_tcp_bridge`, `fake_drone`, and the planning
-  path), BSD-3-Clause for DecompROS, whose license file ships with it.
+  EGO-Planner packages (`fake_drone` and the planning path).
 
 ## Practical Guidance
 

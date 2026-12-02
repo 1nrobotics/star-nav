@@ -8,28 +8,23 @@ void WaypointExploration::init(ros::NodeHandle& nh) {
   // Load parameters
   nh.param("exploration/center_x", exploration_center_(0), 0.0);
   nh.param("exploration/center_y", exploration_center_(1), 0.0);
-  nh.param("exploration/center_z", exploration_center_(2), 1.5);
   nh.param("exploration/width", exploration_width_, 9.0);
   nh.param("exploration/height", exploration_height_, 9.0);
   nh.param("exploration/altitude", exploration_altitude_, 1.0);
   nh.param("exploration/line_spacing", line_spacing_, 3.0);
-  nh.param("exploration/enable_corner_smoothing", enable_corner_smoothing_, false);
   nh.param("fsm/waypoint_timeout", waypoint_timeout_, 30.0);
   nh.param("fsm/waypoint_tolerance", waypoint_tolerance_, 0.5);
   nh.param("fsm/stall_radius", stall_radius_, 1.5);
   nh.param("fsm/stall_time", stall_time_, 3.0);
-  nh.param("fsm/max_exploration_time", max_exploration_time_, 600.0);
   nh.param("fsm/replan_time", replan_time_, 0.05);
 
   ROS_INFO("[WaypointExploration] Loaded parameters:");
-  ROS_INFO("  exploration/center: [%.2f, %.2f, %.2f]", exploration_center_(0), exploration_center_(1), exploration_center_(2));
+  ROS_INFO("  exploration/center: [%.2f, %.2f]", exploration_center_(0), exploration_center_(1));
   ROS_INFO("  exploration/size: %.2f x %.2f m", exploration_width_, exploration_height_);
   ROS_INFO("  exploration/altitude: %.2f m", exploration_altitude_);
   ROS_INFO("  exploration/line_spacing: %.2f m", line_spacing_);
-  ROS_INFO("  exploration/enable_corner_smoothing: %s", enable_corner_smoothing_ ? "true" : "false");
   ROS_INFO("  fsm/waypoint_timeout: %.2f s", waypoint_timeout_);
   ROS_INFO("  fsm/waypoint_tolerance: %.2f m", waypoint_tolerance_);
-  ROS_INFO("  fsm/max_exploration_time: %.2f s", max_exploration_time_);
   ROS_INFO("  fsm/replan_time: %.2f s", replan_time_);
 
   // Initialize state
@@ -65,9 +60,9 @@ void WaypointExploration::init(ros::NodeHandle& nh) {
   fsm_timer_ = nh.createTimer(ros::Duration(replan_time_), &WaypointExploration::fsmCallback, this);
 
   ROS_INFO("[WaypointExploration] Initialized");
-  ROS_INFO("  - Exploration area: %.1fx%.1f m at [%.1f, %.1f, %.1f]",
+  ROS_INFO("  - Exploration area: %.1fx%.1f m at [%.1f, %.1f]",
            exploration_width_, exploration_height_,
-           exploration_center_(0), exploration_center_(1), exploration_center_(2));
+           exploration_center_(0), exploration_center_(1));
   ROS_INFO("  - Line spacing: %.2f m, Timeout: %.1f s", line_spacing_, waypoint_timeout_);
 }
 
@@ -109,19 +104,11 @@ void WaypointExploration::waitTriggerState() {
   // Wait for exploration trigger
   if (exploration_triggered_) {
     ROS_INFO("[WaypointExploration] Exploration triggered!");
-    exploration_start_time_ = ros::Time::now();
     transitState(GENERATE_WAYPOINTS, "waitTriggerState");
   }
 }
 
 void WaypointExploration::generateWaypointsState() {
-  // Check timeout
-  if ((ros::Time::now() - exploration_start_time_).toSec() > max_exploration_time_) {
-    ROS_WARN("[WaypointExploration] Max exploration time reached!");
-    transitState(FINISH, "generateWaypointsState");
-    return;
-  }
-
   // Generate lawnmower waypoints
   generateLawnmowerWaypoints();
 
@@ -146,36 +133,23 @@ void WaypointExploration::planToWaypointState() {
     return;
   }
 
-  // Get next waypoint (position)
-  auto& waypoint = waypoints_[current_waypoint_idx_];
-  target_pt_ = waypoint.first;
-  
-  // Set heading to 0 (facing positive X direction)
-  target_yaw_ = 0.0;
+  target_pt_ = waypoints_[current_waypoint_idx_];
 
-  // Publish goal with position and orientation
+  // Publish the goal; its heading is along positive x
   geometry_msgs::PoseStamped goal;
   goal.header.frame_id = "world";
   goal.header.stamp = ros::Time::now();
   goal.pose.position.x = target_pt_(0);
   goal.pose.position.y = target_pt_(1);
   goal.pose.position.z = target_pt_(2);
-  
-  // Set orientation from yaw angle
-  tf::Quaternion q;
-  q.setRPY(0, 0, target_yaw_);
-  goal.pose.orientation.x = q.x();
-  goal.pose.orientation.y = q.y();
-  goal.pose.orientation.z = q.z();
-  goal.pose.orientation.w = q.w();
+  goal.pose.orientation.w = 1.0;
 
   goal_pub_.publish(goal);
   waypoint_start_time_ = ros::Time::now();
   stopped_since_ = ros::Time(0);
 
-  ROS_INFO("[WaypointExploration] Planning to waypoint %d: [%.2f, %.2f, %.2f] yaw=%.1f deg",
-           current_waypoint_idx_, target_pt_(0), target_pt_(1), target_pt_(2), 
-           target_yaw_ * 180.0 / M_PI);
+  ROS_INFO("[WaypointExploration] Planning to waypoint %d: [%.2f, %.2f, %.2f]",
+           current_waypoint_idx_, target_pt_(0), target_pt_(1), target_pt_(2));
 
   transitState(EXEC_WAYPOINT, "planToWaypointState");
 }
@@ -251,9 +225,9 @@ void WaypointExploration::finishState() {
 void WaypointExploration::generateLawnmowerWaypoints() {
   waypoints_.clear();
 
-  ROS_INFO("[WaypointExploration] Generating lawnmower waypoints with 45° corner smoothing:");
+  ROS_INFO("[WaypointExploration] Generating lawnmower waypoints:");
   ROS_INFO("  Coordinate system: X=forward/backward, Y=left/right");
-  ROS_INFO("  Center: [%.2f, %.2f, %.2f]", exploration_center_(0), exploration_center_(1), exploration_center_(2));
+  ROS_INFO("  Center: [%.2f, %.2f]", exploration_center_(0), exploration_center_(1));
   ROS_INFO("  Size: %.2f x %.2f m", exploration_width_, exploration_height_);
 
   // Calculate rectangle bounds
@@ -267,24 +241,21 @@ void WaypointExploration::generateLawnmowerWaypoints() {
 
   ROS_INFO("  Bounds: forward[%.2f, %.2f], left[%.2f, %.2f]", min_x, max_x, min_y, max_y);
 
-  // Generate original lawnmower pattern first
-  vector<Eigen::Vector3d> raw_waypoints;
-  
   // Add lead-in waypoints for smooth approach from origin (0,0)
   // (0,0) → (max_x - 1.5, max_y) → (max_x - 0.5, max_y) → (max_x, max_y - 0.5)
   const double offset1 = line_spacing_ * 0.5;   // 1.5m for 3m spacing
   const double offset2 = line_spacing_ / 6.0;   // 0.5m for 3m spacing
   
   Eigen::Vector3d leadin1(max_x - offset1, max_y, exploration_altitude_);
-  raw_waypoints.push_back(leadin1);
+  waypoints_.push_back(leadin1);
   ROS_INFO("  Lead-in 1: [%.2f, %.2f, %.2f]", leadin1(0), leadin1(1), leadin1(2));
   
   Eigen::Vector3d leadin2(max_x - offset2, max_y, exploration_altitude_);
-  raw_waypoints.push_back(leadin2);
+  waypoints_.push_back(leadin2);
   ROS_INFO("  Lead-in 2: [%.2f, %.2f, %.2f]", leadin2(0), leadin2(1), leadin2(2));
   
   Eigen::Vector3d leadin3(max_x, max_y - offset2, exploration_altitude_);
-  raw_waypoints.push_back(leadin3);
+  waypoints_.push_back(leadin3);
   ROS_INFO("  Lead-in 3: [%.2f, %.2f, %.2f]", leadin3(0), leadin3(1), leadin3(2));
   
   bool scan_left_to_right = true;
@@ -300,20 +271,20 @@ void WaypointExploration::generateLawnmowerWaypoints() {
       Eigen::Vector3d start_wp(current_x, max_y, exploration_altitude_);
       Eigen::Vector3d end_wp(current_x, min_y, exploration_altitude_);
       
-      raw_waypoints.push_back(start_wp);
+      waypoints_.push_back(start_wp);
       ROS_INFO("    Start: [%.2f, %.2f, %.2f]", start_wp(0), start_wp(1), start_wp(2));
       
-      raw_waypoints.push_back(end_wp);
+      waypoints_.push_back(end_wp);
       ROS_INFO("    End: [%.2f, %.2f, %.2f]", end_wp(0), end_wp(1), end_wp(2));
     } else {
       // Scan from right to left
       Eigen::Vector3d start_wp(current_x, min_y, exploration_altitude_);
       Eigen::Vector3d end_wp(current_x, max_y, exploration_altitude_);
       
-      raw_waypoints.push_back(start_wp);
+      waypoints_.push_back(start_wp);
       ROS_INFO("    Start: [%.2f, %.2f, %.2f]", start_wp(0), start_wp(1), start_wp(2));
       
-      raw_waypoints.push_back(end_wp);
+      waypoints_.push_back(end_wp);
       ROS_INFO("    End: [%.2f, %.2f, %.2f]", end_wp(0), end_wp(1), end_wp(2));
     }
 
@@ -328,80 +299,10 @@ void WaypointExploration::generateLawnmowerWaypoints() {
   }
 
   // Add return home waypoint
-  raw_waypoints.push_back(Eigen::Vector3d(exploration_center_(0), exploration_center_(1), exploration_altitude_));
+  waypoints_.push_back(Eigen::Vector3d(exploration_center_(0), exploration_center_(1), exploration_altitude_));
   ROS_INFO("  Added return home: [%.2f, %.2f, %.2f]", exploration_center_(0), exploration_center_(1), exploration_altitude_);
 
-  // Optionally smooth 90° corners by inserting 4 intermediate waypoints
-  if (enable_corner_smoothing_) {
-    ROS_INFO("[WaypointExploration] Smoothing large corners with 4 intermediate waypoints...");
-    
-    const double STEP = line_spacing_ * 0.25;  // Quarter of line spacing per step
-    
-    for (size_t i = 0; i < raw_waypoints.size(); ++i) {
-      // Check if current waypoint is a 90° corner that should be smoothed
-      bool is_corner = false;
-      
-      if (i >= 1 && i < raw_waypoints.size() - 1) {
-        Eigen::Vector3d prev = raw_waypoints[i-1];
-        Eigen::Vector3d curr = raw_waypoints[i];
-        Eigen::Vector3d next = raw_waypoints[i+1];
-        
-        Eigen::Vector3d dir1_3d = curr - prev;
-        Eigen::Vector3d dir2_3d = next - curr;
-        
-        if (dir1_3d.norm() > 0.01 && dir2_3d.norm() > 0.01) {
-          dir1_3d.normalize();
-          dir2_3d.normalize();
-          
-          double dot = dir1_3d.dot(dir2_3d);
-          double angle = std::acos(std::max(-1.0, std::min(1.0, dot)));
-          
-          // If ~90° turn (between 60° and 120°)
-          if (angle > M_PI / 3.0 && angle < 2.0 * M_PI / 3.0) {
-            is_corner = true;
-            ROS_INFO("    Large corner at waypoint %lu [%.2f, %.2f], replacing with 4 intermediate points", 
-                     i, curr(0), curr(1));
-            
-            // Insert 4 intermediate waypoints to create smooth arc
-            Eigen::Vector3d int1 = curr - dir1_3d * STEP;  // Step back on incoming direction
-            waypoints_.push_back(std::make_pair(int1, 0.0));
-            ROS_INFO("      Int1: [%.2f, %.2f, %.2f]", int1(0), int1(1), int1(2));
-            
-            Eigen::Vector3d int2 = curr + (dir2_3d - dir1_3d).normalized() * STEP;  // Diagonal
-            waypoints_.push_back(std::make_pair(int2, 0.0));
-            ROS_INFO("      Int2: [%.2f, %.2f, %.2f]", int2(0), int2(1), int2(2));
-            
-            Eigen::Vector3d int3 = curr + dir2_3d * STEP;  // Step forward on outgoing direction
-            waypoints_.push_back(std::make_pair(int3, 0.0));
-            ROS_INFO("      Int3: [%.2f, %.2f, %.2f]", int3(0), int3(1), int3(2));
-            
-            Eigen::Vector3d int4 = curr + dir2_3d * (2.0 * STEP);  // Further on outgoing direction
-            waypoints_.push_back(std::make_pair(int4, 0.0));
-            ROS_INFO("      Int4: [%.2f, %.2f, %.2f]", int4(0), int4(1), int4(2));
-          }
-        }
-      }
-      
-      // Add current waypoint only if it's not a corner (corners are replaced by intermediate points)
-      if (!is_corner) {
-        waypoints_.push_back(std::make_pair(raw_waypoints[i], 0.0));
-      }
-    }
-    
-    ROS_INFO("[WaypointExploration] Generated %lu waypoints with smooth 4-point corners", waypoints_.size());
-  } else {
-    // Corner smoothing disabled - use raw waypoints directly
-    ROS_INFO("[WaypointExploration] Corner smoothing disabled, using raw waypoints");
-    for (size_t i = 0; i < raw_waypoints.size(); ++i) {
-      waypoints_.push_back(std::make_pair(raw_waypoints[i], 0.0));
-    }
-    ROS_INFO("[WaypointExploration] Generated %lu waypoints (no smoothing)", waypoints_.size());
-  }
-}
-
-bool WaypointExploration::isValidWaypoint(const Eigen::Vector3d& pos) {
-  // Simplified: always consider waypoints valid since we don't use grid map validation
-  return true;
+  ROS_INFO("[WaypointExploration] Generated %lu waypoints", waypoints_.size());
 }
 
 void WaypointExploration::transitState(EXPL_STATE new_state, std::string pos_call) {
@@ -427,9 +328,9 @@ void WaypointExploration::publishWaypoints() {
     sphere.id = i;
     sphere.type = visualization_msgs::Marker::SPHERE;
     sphere.action = visualization_msgs::Marker::ADD;
-    sphere.pose.position.x = waypoints_[i].first(0);
-    sphere.pose.position.y = waypoints_[i].first(1);
-    sphere.pose.position.z = waypoints_[i].first(2);
+    sphere.pose.position.x = waypoints_[i](0);
+    sphere.pose.position.y = waypoints_[i](1);
+    sphere.pose.position.z = waypoints_[i](2);
     sphere.pose.orientation.w = 1.0;
     sphere.scale.x = sphere.scale.y = sphere.scale.z = 0.2;
     sphere.color.r = 0.2;
@@ -450,11 +351,6 @@ void WaypointExploration::odometryCallback(const nav_msgs::OdometryConstPtr& msg
   odom_vel_(1) = msg->twist.twist.linear.y;
   odom_vel_(2) = msg->twist.twist.linear.z;
 
-  odom_orient_.w() = msg->pose.pose.orientation.w;
-  odom_orient_.x() = msg->pose.pose.orientation.x;
-  odom_orient_.y() = msg->pose.pose.orientation.y;
-  odom_orient_.z() = msg->pose.pose.orientation.z;
-
   have_odom_ = true;
 }
 
@@ -468,15 +364,6 @@ void WaypointExploration::triggerCallback(const geometry_msgs::PoseStampedConstP
 void WaypointExploration::finishCallback(const std_msgs::EmptyConstPtr& msg) {
   ROS_INFO("[WaypointExploration] Manual finish command received");
   transitState(FINISH, "finishCallback");
-}
-
-void WaypointExploration::startExploration() {
-  exploration_triggered_ = true;
-  exploration_start_time_ = ros::Time::now();
-}
-
-void WaypointExploration::stopExploration() {
-  transitState(FINISH, "stopExploration");
 }
 
 } // namespace exploration_manager
