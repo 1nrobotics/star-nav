@@ -5,7 +5,7 @@ robots come first, then the quadrotor:
 
 | Page | What |
 | --- | --- |
-| `index.html` | Home: the overview video (English or Chinese narration), the framework, the robots with their tasks and results, the design for coding agents, self-improvement. Its buttons lead to the quadruped's live scene and to the README's quick start |
+| `index.html` | Home: the overview video (English narration), the framework, the robots with their tasks and results, the design for coding agents, self-improvement. Its buttons lead to the quadruped's live scene and to the README's quick start |
 | `quadruped.html` | The Lite3 quadruped: videos, live scene, the turn guard (two drawings), results and key facts |
 | `humanoid.html` | The Booster T1 humanoid: videos, live scene, results and key facts |
 | `quadrotor.html` | The quadrotor: videos, live scene, results and key facts |
@@ -110,19 +110,20 @@ title, so that both show the same place.
 
 ## Demo videos
 
-The videos (on the home page `star-nav-overview-en.mp4`,
-`star-nav-overview-zh.mp4`; on the quadruped page
+The videos (on the home page `star-nav-overview-en.mp4`; on the quadruped page
 `lite3-house-rviz.mp4`, `lite3-house.mp4`,
 `lite3-forest-lidar.mp4`, `lite3-house-frontier.mp4`; on the humanoid page
 `t1-house.mp4`; on the quadrotor page `exploration-demo.mp4`,
 `lidar-exploration-demo.mp4`) are not tracked in git, to keep the
 repository small (`.gitignore`). They are attached to the `site-assets` GitHub
-release, and the Pages workflow downloads them at deploy time. To preview
-locally, download them into `assets/`; without them the page shows the poster
-images (`assets/*.jpg`).
+release, with other media the pages do not use (pull requests' videos).
+`tools/fetch_videos.sh` downloads the videos a page names
+(`assets/<name>.mp4`) and nothing else; the Pages workflow runs it at deploy
+time. To preview locally, run it too; without the videos the page shows the
+poster images (`assets/*.jpg`).
 
 ```bash
-gh release download site-assets --pattern '*.mp4' --dir site/assets
+site/tools/fetch_videos.sh            # into site/assets
 ```
 
 To publish a new video, replace the release asset:
@@ -133,12 +134,10 @@ gh release create site-assets --prerelease --title "Project page assets" \
 gh release upload site-assets site/assets/exploration-demo.mp4 site/assets/lidar-exploration-demo.mp4 --clobber
 ```
 
-The overview video on the home page (`star-nav-overview-en.mp4`,
-`star-nav-overview-zh.mp4`; about 4 minutes, 1280 × 720, under 30 MB each)
-has slides, footage of the simulator and a narration with subtitles. A
-button above it chooses the language; a browser set to Chinese starts with
-the Chinese one. Its posters, `assets/star-nav-overview-en.jpg` and
-`-zh.jpg`, are in git. The voice is synthesised: Kokoro (Apache-2.0) through
+The overview video on the home page (`star-nav-overview-en.mp4`; about 4
+minutes, 1280 × 720, under 30 MB) has slides, footage of the simulator and a
+narration with subtitles, in English. Its poster,
+`assets/star-nav-overview-en.jpg`, is in git. The voice is synthesised: Kokoro (Apache-2.0) through
 sherpa-onnx; the page's caption says so. The video is drawn with Pillow and
 encoded with ffmpeg; its builder, narration text and footage are not in
 this repository yet. Its numbers are those of the robots' pages and of
@@ -146,7 +145,7 @@ this repository yet. Its numbers are those of the robots' pages and of
 they change, change the home page with them and render the video again.
 
 ```bash
-gh release upload site-assets site/assets/star-nav-overview-en.mp4 site/assets/star-nav-overview-zh.mp4 --clobber
+gh release upload site-assets site/assets/star-nav-overview-en.mp4 --clobber
 ```
 
 The walking robots' videos show the CMU planner (recorded November 2026).

@@ -51,10 +51,6 @@
 
   <div class="wrap" id="overview">
     <figure class="video">
-      <div class="lang-tabs" role="group" aria-label="Language of the narration">
-        <button type="button" data-lang="en" aria-pressed="true">English</button>
-        <button type="button" data-lang="zh" aria-pressed="false" lang="zh">中文</button>
-      </div>
       <div class="video-frame">
         <video controls playsinline preload="metadata" poster="assets/star-nav-overview-en.jpg" src="assets/star-nav-overview-en.mp4">
           Your browser cannot play this video. <a href="assets/star-nav-overview-en.mp4">Download it</a>.
@@ -386,19 +382,6 @@ skills/planner-lab/scripts/compare.py /tmp/star_nav_tests/lab/scale   <span clas
 </footer>
 
 <script>
-  // The overview video: English or Chinese narration.
-  (function () {
-    var video = document.querySelector('#overview video');
-    var tabs = document.querySelectorAll('#overview [data-lang]');
-    function show(lang) {
-      tabs.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
-      video.poster = 'assets/star-nav-overview-' + lang + '.jpg';
-      video.src = 'assets/star-nav-overview-' + lang + '.mp4';
-    }
-    tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.lang); }); });
-    if (/^zh\b/i.test(navigator.language || '')) show('zh');
-  })();
-
   // Copy buttons on code blocks.
   document.querySelectorAll('pre').forEach(function (pre) {
     var btn = document.createElement('button');
