@@ -5,7 +5,7 @@ robots come first, then the quadrotor:
 
 | Page | What |
 | --- | --- |
-| `index.html` | Home: the overview video (English narration), the framework, the robots with their tasks and results, the design for coding agents, self-improvement. Its buttons lead to the quadruped's live scene and to the README's quick start |
+| `index.html` | Home: the product video (English narration), the framework, the robots with their tasks and results, the design for coding agents, self-improvement. Its buttons lead to the quadruped's live scene and to the README's quick start |
 | `quadruped.html` | The Lite3 quadruped: videos, live scene, the turn guard (two drawings), results and key facts |
 | `humanoid.html` | The Booster T1 humanoid: videos, live scene, results and key facts |
 | `quadrotor.html` | The quadrotor: videos, live scene, results and key facts |
@@ -110,7 +110,7 @@ title, so that both show the same place.
 
 ## Demo videos
 
-The videos (on the home page `star-nav-overview-en.mp4`; on the quadruped page
+The videos (on the home page `star-nav-promo-en.mp4`; on the quadruped page
 `lite3-house-rviz.mp4`, `lite3-house.mp4`,
 `lite3-forest-lidar.mp4`, `lite3-house-frontier.mp4`; on the humanoid page
 `t1-house.mp4`; on the quadrotor page `exploration-demo.mp4`,
@@ -134,18 +134,20 @@ gh release create site-assets --prerelease --title "Project page assets" \
 gh release upload site-assets site/assets/exploration-demo.mp4 site/assets/lidar-exploration-demo.mp4 --clobber
 ```
 
-The overview video on the home page (`star-nav-overview-en.mp4`; about 4
-minutes, 1280 × 720, under 30 MB) has slides, footage of the simulator and a
-narration with subtitles, in English. Its poster,
-`assets/star-nav-overview-en.jpg`, is in git. The voice is synthesised: Kokoro (Apache-2.0) through
-sherpa-onnx; the page's caption says so. The video is drawn with Pillow and
-encoded with ffmpeg; its builder, narration text and footage are not in
-this repository yet. Its numbers are those of the robots' pages and of
-[skills/planner-lab/JOURNAL.md](../skills/planner-lab/JOURNAL.md): when
-they change, change the home page with them and render the video again.
+The product video on the home page (`star-nav-promo-en.mp4`; 71 s, 1280 ×
+720, about 25 MB) shows what Star Nav does: the three robots, waypoint
+missions, autonomous exploration, commanding a robot from a browser and
+driving it by hand, and one result (65 of 65 house missions without a
+contact, docs/QUADRUPED.md). It has a narration and music, no subtitles.
+Its poster, `assets/star-nav-promo-en.jpg`, is in git. The voice is
+synthesised (Kokoro, Apache-2.0, through sherpa-onnx) and so is the music;
+the page's caption says so. The footage is the MuJoCo simulation; the video
+is drawn with Pillow and encoded with ffmpeg, and its builder, narration
+text and footage are not in this repository. When the result it shows
+changes, render the video again.
 
 ```bash
-gh release upload site-assets site/assets/star-nav-overview-en.mp4 --clobber
+gh release upload site-assets site/assets/star-nav-promo-en.mp4 --clobber
 ```
 
 The walking robots' videos show the CMU planner (recorded November 2026).
