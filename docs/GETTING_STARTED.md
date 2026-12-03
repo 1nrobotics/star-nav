@@ -115,6 +115,21 @@ roslaunch star_nav_bringup exploration_mujoco.launch explore:=frontier  # the qu
 Trigger it as above. The robot maps the area and returns to where it
 started ([QUADRUPED.md](QUADRUPED.md), [QUADROTOR.md](QUADROTOR.md)).
 
+## Command it from a browser
+
+The operator's console, next to any running simulation: a web page (and the
+same calls over gRPC) to start the mission, send waypoints from the map,
+watch the robot and its camera, and drive it by hand.
+
+```bash
+sudo apt install python3-grpcio python3-grpc-tools                      # once (rosdep installs them too)
+roslaunch star_nav_bringup exploration_lite3.launch camera_rate:=10      # one terminal; camera_rate: the camera's images
+roslaunch star_nav_console console.launch                                # another
+```
+
+Then open http://localhost:8090. [CONSOLE.md](CONSOLE.md) has the calls,
+what it does with each type of robot and its limits.
+
 ## Tests
 
 ```bash
@@ -140,6 +155,9 @@ rostest star_nav_bringup lite3_smoke.test                            # end-to-en
 roslaunch star_nav_bringup exploration_lite3.launch explore:=frontier # no waypoints: the Lite3 maps the house itself
 roslaunch star_nav_bringup exploration_t1.launch use_rviz:=true      # T1 humanoid (setup_mujoco_env.sh --t1)
 rostest star_nav_bringup t1_smoke.test                               # end-to-end test, T1 in the house
+# the operator's console, next to any of the above: http://localhost:8090
+# (add camera_rate:=10 to a MuJoCo launch for its camera's image)
+roslaunch star_nav_console console.launch
 # every test, grouped by robot type
 ./scripts/run_local_tests.sh
 ```
@@ -149,10 +167,9 @@ rostest star_nav_bringup t1_smoke.test                               # end-to-en
 - `star_nav_bringup/`: launch files, RViz config and the simulation smoke tests
 - `mujoco_sim/`: standalone MuJoCo simulator for the quadrotor, the Lite3 quadruped and the T1 humanoid (Python, no ROS)
 - `mujoco_bridge/`: ROS bridge between `mujoco_sim` and the planning stack
+- `star_nav_console/`: the operator's console, a web page and a gRPC service: start the mission, send waypoints, watch the robot and its camera, drive it ([CONSOLE.md](CONSOLE.md))
 - `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD), and the exploration manager. They sit behind one interface: [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)
-- `uav_simulator/`: simulation, mapping, and local sensing components
-- `rviz_gcs_plugin/`: RViz panel to trigger and monitor exploration
-- `utils/`: shared ROS messages and utilities
+- `utils/`: shared ROS messages and utilities; and, for the quadrotor only, its lightweight simulator (`utils/uav_simulator/`: the random forest, the forest's points near the vehicle as its sensor, a vehicle that follows the planner exactly, and the RViz marker node) and the RViz panel that starts its exploration (`utils/rviz_gcs_plugin/`). The walking robots use neither
 - `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests
 - `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](../skills/README.md))
 - `site/`: project page, published to GitHub Pages by `.github/workflows/pages.yml`
@@ -160,6 +177,7 @@ rostest star_nav_bringup t1_smoke.test                               # end-to-en
 ## Documentation
 
 - [Simulation Guide](SIMULATION.md)
+- [Operator's console: web page and gRPC](CONSOLE.md)
 - [Testing: procedure and what a step must show](TESTING.md)
 - [Obstacle Sensors: depth camera or lidar](SENSORS.md)
 - [Quadrotor: development status](QUADROTOR.md)

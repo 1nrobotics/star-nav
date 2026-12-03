@@ -17,6 +17,9 @@
 - **Simulation first.** Every robot runs in MuJoCo physics simulation, and
   every mission is an automated test. The Lite3 completed 65 of 65 house
   missions without touching an obstacle.
+- **Command it from a browser.** Start a mission, pick waypoints on the
+  map, watch the robot and its camera live, or drive it by hand; a walking
+  robot turns but will not walk into an obstacle.
 - **Try it in your browser.** Each robot's page has a live simulation,
   nothing to install.
 - **Built for coding agents.** The repository is laid out for AI coding
