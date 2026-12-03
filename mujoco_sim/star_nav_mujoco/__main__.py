@@ -79,6 +79,11 @@ def main(argv: list[str] | None = None) -> int:
   ap.add_argument('--sensor', choices=('depth', 'lidar', 'both'),
                   default='depth', help='onboard sensor(s) to simulate')
   ap.add_argument('--depth-rate', type=float, default=30.0)
+  ap.add_argument('--camera-rate', type=float, default=0.0, metavar='HZ',
+                  help='colour images of the depth camera\'s view a second, '
+                  'for an operator (0: none)')
+  ap.add_argument('--camera-size', type=int, nargs=2, default=(320, 240),
+                  metavar=('WIDTH', 'HEIGHT'), help='of the colour image')
   lid = ap.add_argument_group('lidar (with --sensor lidar or both)')
   lid.add_argument('--lidar-model',
                    choices=lidar_models.names(), default=lidar_models.DEFAULT,
@@ -145,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
                               ring_num=args.rings),
       start=tuple(args.start), robot=args.robot, house=args.world == 'house',
       rooms=rooms.config(args, args.seed) if args.world == 'rooms' else None,
-      draw=not args.no_viewer or bool(args.record), near=args.near)
+      draw=not args.no_viewer or bool(args.record), near=args.near,
+      camera_size=tuple(args.camera_size))
   if args.sensor != 'depth':
     cfg.lidar = lidar.LidarConfig(
         model=args.lidar_model, pitch=args.lidar_pitch,
@@ -154,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         range_max=args.lidar_range, noise=args.lidar_noise)
   rc = sim.RunConfig(bind=args.bind, state_port=args.state_port,
                      cmd_port=args.cmd_port, depth_rate=args.depth_rate,
+                     camera_rate=args.camera_rate,
                      realtime_factor=args.realtime_factor,
                      viewer=not args.no_viewer, viewer_port=args.viewer_port,
                      duration=args.duration, record=args.record)

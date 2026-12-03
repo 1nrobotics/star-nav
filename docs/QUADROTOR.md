@@ -12,7 +12,7 @@ not run EGO.
 
 | Area | Status |
 |---|---|
-| Lightweight simulator (`exploration_sim.launch`) | Working: the quadrotor follows the planner's command exactly; depth camera; collisions are not detected |
+| Lightweight simulator (`exploration_sim.launch`) | Working: the quadrotor follows the planner's command exactly; it senses the forest's points within 5 m ahead, cut from the map (a point cloud, no camera image); collisions are not detected. `utils/uav_simulator/` |
 | MuJoCo (`exploration_mujoco.launch`) | Working: rigid-body dynamics, motor lag, SE(3) flight controller; contacts are counted |
 | Planner | EGO-Planner (`planner/ego/`, GPLv3): position setpoints |
 | Obstacle sensor | Forward depth camera, or 360° lidar (`sensor:=lidar`); see [SENSORS.md](SENSORS.md) |
@@ -20,6 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
+| Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)). In MuJoCo the camera's image (`camera_rate:=10`) was checked by hand; the rest not tested there |
 | Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
 ## Architecture
@@ -90,7 +91,8 @@ from the trigger to `FINISH`):
 The `aerial` group of `scripts/run_local_tests.sh`: EGO's map unit tests,
 the mission in the lightweight simulator, the mission in MuJoCo with the
 depth camera and with the lidar, and frontier exploration in MuJoCo
-(`mujoco_frontier_smoke.test`). What each must show, and how a failure that
+(`mujoco_frontier_smoke.test`), and the operator's console in the lightweight
+simulator (`console_sim_smoke.test`). What each must show, and how a failure that
 does not happen every time is judged: [TESTING.md](TESTING.md).
 
 ## Planner faults
@@ -119,6 +121,26 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   in that case (and when the previous trajectory has already ended). With
   the fix, 80 of 80 runs passed the corner; in 79 earlier runs under a
   debugger the case came up twice and the mission went on.
+
+- **A goal that was not taken** (`ego_replan_fsm.cpp`, `getLocalTarget`):
+  the local target is found by walking along the global trajectory in steps
+  of `planning_horizon / 20 / max_vel` (0.25 s); its end counted only when
+  the walk passed it (`t > global_duration_`). A two-point trajectory lasts
+  `4 × distance / max_vel`, so for a goal at a round distance from a
+  hovering quadrotor (0.75, 1.125, 1.5, 2.25, 3.0 m ...) the walk ended
+  exactly on the end and the local target was not set. After an earlier
+  goal it kept that goal's value: `[EGO] Close to goal` again and again, and
+  no flight. As the first goal it was never set at all (`local_target_pt_`
+  had no initial value): depending on what was in memory, the first
+  planning (`reboundReplan`) halved its sampling step without end, one core
+  busy and gigabytes of memory taken, every later goal ignored. The mission
+  tests did not show it; the operator's console did, its manual goals from
+  the start being such distances (2.25 m at full speed): 2 of 6 runs of
+  `console_sim_smoke.test`, always in the same two forests (2026-12-02). The
+  end now counts when the walk reaches it (`>=`), and the local target
+  starts at zero. Goals of exactly 0.75, 1.125, 2.25 and 3.0 m from the
+  start, each 0.00 m flown before, were flown; the two forests passed twice
+  each and 10 of 10 runs passed in new ones.
 
 **Open**
 

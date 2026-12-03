@@ -33,6 +33,10 @@
     <arg name="start_sim" default="true"/>
     <arg name="sim_host" default="127.0.0.1"/>
     <arg name="sim_args" default=""/>
+    <!-- Colour images of the robot's front camera a second, for the
+         operator's console (star_nav_console); 0: none. The planner does
+         not use them -->
+    <arg name="camera_rate" default="0"/>
     <arg name="seed" default="1"/>
     <!-- Lidar model (uniform or mid360); house or forest -->
     <arg name="lidar" default="uniform"/>

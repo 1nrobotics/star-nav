@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Star Nav console</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="console.css">
+  <script type="module" src="console.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>Star Nav <span data-t="title">console</span></h1>
+    <span id="robot" class="robot"></span>
+    <span id="link" class="pill down"></span>
+    <button id="language" type="button" class="quiet"></button>
+  </header>
+
+  <main>
+    <section class="map">
+      <canvas id="map"></canvas>
+      <div class="map-tools">
+        <button id="zoom-in" type="button" class="quiet" aria-label="zoom in">+</button>
+        <button id="zoom-out" type="button" class="quiet" aria-label="zoom out">−</button>
+        <button id="fit" type="button" class="quiet" data-t="fit"></button>
+        <label><input id="follow" type="checkbox"> <span data-t="follow"></span></label>
+        <span id="cursor" class="cursor"></span>
+      </div>
+      <p class="legend">
+        <span class="key robot-key"></span><span data-t="legendRobot"></span>
+        <span class="key goal-key"></span><span data-t="legendGoal"></span>
+        <span class="key draft-key"></span><span data-t="legendDraft"></span>
+        <span class="key route-key"></span><span data-t="legendRoute"></span>
+        <span class="key mission-key"></span><span data-t="legendMission"></span>
+      </p>
+    </section>
+
+    <aside>
+      <section>
+        <h2 data-t="camera"></h2>
+        <canvas id="camera" width="320" height="240" hidden></canvas>
+        <p id="camera-none" class="hint" data-t="noCamera"></p>
+      </section>
+
+      <section>
+        <h2 data-t="state"></h2>
+        <dl>
+          <dt data-t="control"></dt><dd id="control"></dd>
+          <dt data-t="position"></dt><dd id="position"></dd>
+          <dt data-t="heading"></dt><dd id="heading"></dd>
+          <dt data-t="speed"></dt><dd id="speed"></dd>
+          <dt data-t="mission"></dt><dd id="mission"></dd>
+          <dt data-t="route"></dt><dd id="route"></dd>
+          <dt data-t="contacts"></dt><dd id="contacts"></dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2 data-t="missionTitle"></h2>
+        <div class="row">
+          <button id="start" type="button" class="primary" data-t="start"></button>
+          <button id="stop" type="button" class="danger" data-t="stop"></button>
+        </div>
+        <p class="hint" data-t="missionHint"></p>
+      </section>
+
+      <section>
+        <h2 data-t="waypoints"></h2>
+        <p class="hint" data-t="waypointsHint"></p>
+        <label id="height-row" class="field" hidden>
+          <span data-t="height"></span>
+          <input id="height" type="number" min="0.2" max="10" step="0.1">
+        </label>
+        <ol id="drafts"></ol>
+        <div class="row">
+          <button id="send" type="button" class="primary" data-t="send"></button>
+          <button id="undo" type="button" data-t="undo"></button>
+          <button id="clear" type="button" data-t="clear"></button>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-t="manual"></h2>
+        <div id="pad" class="pad">
+          <button type="button" data-key="q"></button>
+          <button type="button" data-key="w"></button>
+          <button type="button" data-key="e"></button>
+          <button type="button" data-key="a"></button>
+          <button type="button" id="pad-stop" class="danger">■</button>
+          <button type="button" data-key="d"></button>
+          <span></span>
+          <button type="button" data-key="s"></button>
+        </div>
+        <label id="fraction-row" class="field">
+          <span data-t="manualSpeed"></span>
+          <input id="fraction" type="range" min="0.2" max="1" step="0.1" value="0.5">
+          <span id="fraction-value" class="number"></span>
+        </label>
+        <p id="manual-hint" class="hint"></p>
+      </section>
+
+      <section>
+        <h2 data-t="messages"></h2>
+        <ul id="log"></ul>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

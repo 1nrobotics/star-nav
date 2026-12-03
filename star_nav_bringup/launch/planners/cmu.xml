@@ -8,6 +8,7 @@
            /terrain_map, waypoint    -> localPlanner    -> /path
            /path                     -> pathFollower    -> /cmd_vel_planned
            /cmd_vel_planned          -> cmu_turn_guard.py -> /cmd_vel
+           /cmd_vel_manual           -> cmu_turn_guard.py -> /cmd_vel
 
          The local planner looks 3 m ahead; scripts/planners/cmu/cmu_waypoint_router.py
          gives it waypoints along a route around the walls.
@@ -173,10 +174,18 @@
     <!-- Between the path follower and the robot: room before a turn on the
          spot (the path follower turns the robot where it stands, and the
          local planner checks the path, not the turn). turn_room 0: every
-         command passes unchanged -->
+         command passes unchanged. A person's command on /cmd_vel_manual
+         (star_nav_console) goes to the robot in place of the planner's,
+         as far as the robot's box stays manual_clearance m clear of the
+         terrain map's obstacles (0: not checked) -->
     <node pkg="star_nav_bringup" type="cmu_turn_guard.py" name="cmu_turn_guard" output="screen" required="true">
         <remap from="cmd_planned" to="/cmd_vel_planned"/>
         <remap from="cmd_vel" to="/cmd_vel"/>
+        <remap from="cmd_manual" to="/cmd_vel_manual"/>
+        <remap from="manual_blocked" to="/cmd_vel_manual/blocked"/>
+        <param name="length" value="$(arg robot_length)"/>
+        <param name="width" value="$(arg robot_width)"/>
+        <param name="manual_clearance" value="0.1"/>
         <remap from="odom" to="$(arg odom)"/>
         <remap from="terrain_map" to="/terrain_map"/>
         <param name="obstacle_height" value="$(arg cmu_obstacle_height)"/>

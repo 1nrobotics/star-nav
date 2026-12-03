@@ -25,14 +25,15 @@ Written November 2026.
 │ scenes        world.py (forest) │ house.py │ scene.py (MJCF)     │
 │               rooms.py (generated houses, with their check)      │
 │               textures.py                                        │
-│ sensors       lidar.py │ depth camera in sim.py                  │
+│ sensors       lidar.py │ depth and colour camera in sim.py       │
 │ wire format   protocol.py (in sync with mujoco_bridge protocol.h)│
 └──────────────────────────────┬───────────────────────────────────┘
-     ZeroMQ PUB: state, depth, lidar, world        SUB: cmd, vel
+     ZeroMQ PUB: state, depth, lidar, image, world  SUB: cmd, vel
 ┌──────────────────────────────┴───────────────────────────────────┐
 │ mujoco_bridge/ (C++, ROS 1)                                      │
 │   state → Odometry         depth → Image (16UC1) + camera_pose   │
 │   lidar → PointCloud2 (world frame) + lidar_pose                 │
+│   image → Image (rgb8)                                           │
 │   world → global_cloud, obstacles            pos_cmd → cmd       │
 │                                              cmd_vel → vel       │
 └──────────────────────────────┬───────────────────────────────────┘
@@ -203,6 +204,7 @@ and `setup_mujoco_env.sh --<name>` come from the registry.
 | Sensor | Where | How | Rate | Message |
 |---|---|---|---|---|
 | Depth camera | `Simulator.render_depth()` | `mujoco.Renderer` off-screen (EGL, else OSMesa), 640×480, uint16 mm | 30 Hz | `depth`: image, intrinsics, optical-frame pose |
+| Colour camera | `Simulator.render_image()` | The depth camera's view, a second `mujoco.Renderer`, 320×240 (`--camera-size`), RGB; for an operator ([CONSOLE.md](CONSOLE.md)), not the planner | `--camera-rate` (launch argument `camera_rate`), 0 by default | `image`: pixels, time |
 | Lidar | `lidar.Lidar` | `mj_multiRay` in chunks on a thread pool; directions fixed at construction (`beams × columns` grid) | 10 Hz | `lidar`: points in the sensor frame, sensor pose; the bridge transforms them to the world |
 | State | `Simulator.state()` | Ground-truth `qpos`/`qvel`, contact count | 200 Hz | `state` |
 | World | `world.py` obstacle list | Ground truth, for RViz and tests | 1 Hz | `world` |
@@ -234,6 +236,7 @@ while True:
       every state_every steps → send state
       depth due               → render, send       (blocks physics)
       lidar due               → cast, send         (blocks physics; threads)
+      image due               → render, send       (blocks physics)
       recorder captures if due
   drain cmd and vel messages → set_command, set_velocity
   every 1 s → send world;  every 1/30 s → sync the web viewer

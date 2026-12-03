@@ -107,10 +107,13 @@ tests) relies on this and nothing else.
 | in | `/drone_<id>_<depth_topic>`, `/drone_<id>_<camera_pose_topic>` | `sensor_msgs/Image`, `geometry_msgs/PoseStamped` | Depth image and the camera's pose (`sensor:=depth`). |
 | out | `/drone_<id>_planning/pos_cmd` | `quadrotor_msgs/PositionCommand` | Command kind `position`: setpoints (position, velocity, acceleration, yaw). |
 | out | `/cmd_vel` | `geometry_msgs/TwistStamped` | Command kind `velocity`: body frame, forward, sideways and turn rate. |
+| in | `/cmd_vel_manual` | `geometry_msgs/TwistStamped` | Command kind `velocity` only: a person's command, body frame. While it keeps coming (0.5 s) it goes to `/cmd_vel` in place of the planner's, as far as the robot stays clear of obstacles. |
+| out | `/cmd_vel_manual/blocked` | `std_msgs/Bool` | Command kind `velocity` only: whether an obstacle stopped the last manual command (the robot turns but does not walk). |
 
 A backend gives one kind of command, and the simulator's bridge listens for
 both: the quadrotor follows position setpoints, a walking robot's policy a
-velocity ([SIM_ARCHITECTURE.md](SIM_ARCHITECTURE.md)).
+velocity ([SIM_ARCHITECTURE.md](SIM_ARCHITECTURE.md)). The operator's console
+([CONSOLE.md](CONSOLE.md)) uses these topics and parameters only.
 
 The `drone_<id>_` prefix is EGO-Planner's naming, kept for every robot so
 that RViz configurations and tests work for all of them.
@@ -125,6 +128,7 @@ to know:
 | `/planner/backend` | `ego`, `cmu` | `planner.xml` |
 | `/planner/robot_type` | `aerial`, `legged` | `planner.xml` |
 | `/planner/command` | `position`, `velocity` | the backend |
+| `/planner/max_vel` | m/s | `planner.xml` (its `max_vel`) |
 
 ### Arguments of `planner.xml`
 

@@ -18,6 +18,8 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 | Localisation | Simulator ground truth |
 | Steps above 8 cm | Not supported (blind policy) |
 | Hardware | None |
+| RViz (`use_rviz:=true`) | The robot and its track drawn from the odometry; no start panel (start the mission with the [console](CONSOLE.md) or `/exploration/trigger`). Nothing of the quadrotor's `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` is used: the `launch` step checks it, and the legged missions passed with both hidden from ROS (2026-12-02) |
+| Operator's console | Working in the house: mission, route, manual walking with the obstacle check, Stop, the front camera's image (`camera_rate:=10`) ([CONSOLE.md](CONSOLE.md)); `console_lite3_smoke.test` |
 | Tests | Local: `scripts/run_local_tests.sh legged` (needs the downloaded assets); what must hold: [TESTING.md](TESTING.md) |
 
 ## Architecture
@@ -319,7 +321,12 @@ changed.
   entry does not tell that run from the other nine: all ten climbed at the
   planner's 0.6 m/s, 0.06 to 0.26 m off the axis and up to 9° to 20°
   across it (that run 0.18 m and 20°). A run of 2026-11-28 ended the same
-  way (1 of 228, on a branch that was not merged). The mission takes the
+  way (1 of 228, on a branch that was not merged). On 2026-12-02, on the
+  branch that added the operator's console (no manual command in that
+  test), it fell on the steps themselves, next to the corridor's east wall,
+  about 61 s into the mission on its way to a southern frontier: the hind
+  legs touched the wall, the torso the upper step, and the simulator
+  reported the fall; the 10 runs after it passed. The mission takes the
   corridor the other way, up the ramp and down the steps: 65 of 65 runs
   without a fault. `explore.py --no-terrain` measures a change in houses
   without the corridor.

@@ -1,5 +1,8 @@
 """Robot simulator: MuJoCo physics, controller, depth camera and lidar.
 
+The depth camera's view can also be rendered in colour (``render_image``),
+for an operator to watch; the planner does not use it.
+
 The robot is one of ``robots/`` (the quadrotor by default); all take the
 same commands (``commands.py``) and carry the same sensors.
 """
@@ -48,6 +51,8 @@ class SimConfig:
   # Log how close the robot passes by each obstacle, when under this (m;
   # clearance.py). 0: only contacts are logged.
   near: float = 0.0
+  # The colour image of the depth camera's view (render_image): width, height
+  camera_size: tuple[int, int] = (320, 240)
 
 
 class Simulator:
@@ -118,6 +123,7 @@ class Simulator:
     self._depth_option.geomgroup[scene.MARKER_GROUP] = 0
     self._depth_option.geomgroup[scene.ROBOT_GROUP] = 0
 
+    self._color = None  # created by the first render_image
     self._renderer = None
     if render_depth:
       # Primitive meshes are built when the context is created. Coarser ones
@@ -344,6 +350,16 @@ class Simulator:
     intr = (f, f, scene.CAM_WIDTH / 2.0, scene.CAM_HEIGHT / 2.0)
     return protocol.Depth(self.data.time, pos, quat, intr, mm)
 
+  def render_image(self) -> protocol.Image:
+    """Renders the depth camera's view in colour, as a person would see it
+    (without the planner's markers and the robot's own body)."""
+    if self._color is None:
+      w, h = self.cfg.camera_size
+      self._color = mujoco.Renderer(self.model, h, w)
+    self._color.update_scene(self.data, camera=self._cam,
+                             scene_option=self._depth_option)
+    return protocol.Image(self.data.time, self._color.render())
+
   def scan_lidar(self) -> lidar_lib.Scan:
     """Casts one lidar scan (points in the sensor frame)."""
     if self.lidar is None:
@@ -367,6 +383,9 @@ class Simulator:
     if self._renderer is not None:
       self._renderer.close()
       self._renderer = None
+    if self._color is not None:
+      self._color.close()
+      self._color = None
 
 
 @dataclasses.dataclass
@@ -376,6 +395,7 @@ class RunConfig:
   cmd_port: int = 5556
   state_rate: float = 200.0
   depth_rate: float = 30.0
+  camera_rate: float = 0.0  # colour images a second (0: none)
   realtime_factor: float = 1.0
   viewer: bool = True
   viewer_port: int = 8080
@@ -399,7 +419,7 @@ def run(sim: Simulator, rc: RunConfig) -> None:
   if sim.cfg.draw:
     sub.setsockopt(zmq.SUBSCRIBE, protocol.TOPIC_DRAW)
   sub.bind(f'tcp://{rc.bind}:{rc.cmd_port}')
-  log.info('ZeroMQ: state/depth/world on tcp://%s:%d, commands on tcp://%s:%d',
+  log.info('ZeroMQ: state/depth/lidar/image/world on tcp://%s:%d, commands on tcp://%s:%d',
            rc.bind, rc.state_port, rc.bind, rc.cmd_port)
 
   world_msg = protocol.pack_world(sim.obstacles)
@@ -409,11 +429,13 @@ def run(sim: Simulator, rc: RunConfig) -> None:
   next_depth = 0.0 if sim.has_depth else float('inf')
   lidar_period = 1.0 / sim.cfg.lidar.rate if sim.lidar else 0.0
   next_lidar = 0.0 if sim.lidar else float('inf')
+  image_period = 1.0 / rc.camera_rate if rc.camera_rate > 0 else 0.0
+  next_image = 0.0 if rc.camera_rate > 0 else float('inf')
   lidar_world = None  # last scan in world coordinates, for the recording
   next_world = 0.0
   steps = 0
   stats = {'steps': 0, 'depth': 0, 'render': 0.0, 'lidar': 0, 'cast': 0.0,
-           'cmds': 0, 'bad_cmds': 0}
+           'image': 0, 'paint': 0.0, 'cmds': 0, 'bad_cmds': 0}
   stats_at = time.monotonic()
 
   with contextlib.ExitStack() as stack:
@@ -469,6 +491,14 @@ def run(sim: Simulator, rc: RunConfig) -> None:
           next_lidar = max(next_lidar + lidar_period, sim.time)
           if recorder is not None:
             lidar_world = scan.pos + scan.points @ scan.rot.T
+        if sim.time >= next_image:
+          t0 = time.perf_counter()
+          image = sim.render_image()
+          stats['paint'] += time.perf_counter() - t0
+          stats['image'] += 1
+          pub.send_multipart([protocol.TOPIC_IMAGE, protocol.pack_image(image)],
+                             copy=False)
+          next_image = max(next_image + image_period, sim.time)
         if recorder is not None:
           recorder.maybe_capture(sim.data, lidar_world)
 
@@ -514,6 +544,9 @@ def run(sim: Simulator, rc: RunConfig) -> None:
         if sim.lidar:
           sensors += ' lidar=%.1fHz (%.1fms)' % (
               stats['lidar'] / span, 1000 * stats['cast'] / max(stats['lidar'], 1))
+        if rc.camera_rate > 0:
+          sensors += ' camera=%.1fHz (%.1fms)' % (
+              stats['image'] / span, 1000 * stats['paint'] / max(stats['image'], 1))
         if stats['bad_cmds']:
           log.warning('%d commands not followed as sent in the last %.0fs '
                       '(non-finite fields, or a velocity for a robot that follows none)',
@@ -522,7 +555,7 @@ def run(sim: Simulator, rc: RunConfig) -> None:
                  stats['steps'] * dt / span, stats['steps'] / span, sensors,
                  stats['cmds'] / span, sim.contact_steps)
         stats = dict.fromkeys(stats, 0)
-        stats['render'] = stats['cast'] = 0.0
+        stats['render'] = stats['cast'] = stats['paint'] = 0.0
         stats_at = wall
 
       if rc.duration and sim.time >= rc.duration:

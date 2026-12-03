@@ -1,0 +1,29 @@
+<launch>
+    <!-- The console on the quadrotor (aerial, EGO-Planner) in the lightweight
+         simulator, headless:
+           rostest star_nav_console console_sim_smoke.test
+         Through gRPC alone it flies the quadrotor by hand, sends it a route,
+         starts the mission and stops it (test/console_smoke_test.py).
+         The forest is new on every run, clear within 1.5 m of the start:
+         the route stays there. -->
+    <arg name="map_seed" default="0"/>
+    <!-- Not the console's own ports: one may be running -->
+    <arg name="grpc_port" default="50061"/>
+    <arg name="web_port" default="8091"/>
+
+    <include file="$(find star_nav_bringup)/launch/exploration_sim.launch">
+        <arg name="use_rviz" value="false"/>
+        <arg name="map_seed" value="$(arg map_seed)"/>
+    </include>
+    <include file="$(find star_nav_console)/launch/console.launch">
+        <arg name="grpc_port" value="$(arg grpc_port)"/>
+        <arg name="web_port" value="$(arg web_port)"/>
+    </include>
+
+    <test test-name="console_sim_smoke" pkg="star_nav_console" type="console_smoke_test.py" time-limit="300.0">
+        <param name="grpc_address" value="127.0.0.1:$(arg grpc_port)"/>
+        <param name="web_address" value="127.0.0.1:$(arg web_port)"/>
+        <!-- Back to the start, then up and aside -->
+        <rosparam param="route">[[0.0, 0.0, 1.0], [0.8, 0.8, 1.5]]</rosparam>
+    </test>
+</launch>

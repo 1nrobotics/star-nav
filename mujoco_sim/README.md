@@ -62,6 +62,7 @@ cd mujoco_sim && .venv/bin/python -m star_nav_mujoco --help
 | `--bind` | 127.0.0.1 | ZeroMQ address (`0.0.0.0` for a bridge on another host) |
 | `--sensor` | depth | `depth`, `lidar` or `both` ([docs/SENSORS.md](../docs/SENSORS.md)) |
 | `--depth-rate` | 30 | Depth camera rate (Hz) |
+| `--camera-rate`, `--camera-size` | 0 (none), 320 240 | Colour images of the depth camera's view a second, and their size: for an operator ([docs/CONSOLE.md](../docs/CONSOLE.md)), not the planner. The launch files' `camera_rate` |
 | `--lidar-model` | uniform | The lidar to imitate (`lidar_models.py`): `uniform` (ideal spinning lidar) or `mid360` (Livox Mid-360; fetch its beam table once with `--fetch mid360`) |
 | `--lidar-range` | the model's (uniform: 10, mid360: 40) | Maximum range (m) |
 | `--lidar-pitch` | the robot's for the model (T1 with `mid360`: 30, otherwise 0) | Tilt the lidar nose-down (deg) |
@@ -259,6 +260,7 @@ Two-frame ZeroMQ messages (`topic`, little-endian payload); layouts are in
 | `state` | sim → bridge | 200 Hz | time, pose, velocity, angular rate, contacts |
 | `depth` | sim → bridge | 30 Hz | time, optical-frame pose, intrinsics, uint16 mm image |
 | `lidar` | sim → bridge | 10 Hz | time, sensor pose, float32 x y z per return (sensor frame) |
+| `image` | sim → bridge | `--camera-rate` (0: none) | time, uint8 RGB image of the depth camera's view |
 | `world` | sim → bridge | 1 Hz | obstacle primitives (RViz cloud, exact markers for tests) |
 | `cmd` | bridge → sim | as published | position, velocity, acceleration, yaw, yaw rate |
 | `vel` | bridge → sim | as published | body-frame velocity: forward, sideways, turn rate (ground robots; replaces `cmd` once received) |

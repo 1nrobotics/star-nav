@@ -25,21 +25,23 @@ notes belong to one type or to both:
 | Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router`, `cmu_turn_guard` |
 | Command | position setpoints | velocity |
 | Mission | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`, MuJoCo) | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`) |
-| Simulator | lightweight (`uav_simulator/`), or MuJoCo | MuJoCo |
+| Simulator | lightweight (`utils/uav_simulator/`), or MuJoCo | MuJoCo |
 | Obstacle sensor | depth camera or lidar | lidar |
 | Launch files | `exploration_sim.launch`, `exploration_mujoco.launch` | `exploration_lite3.launch`, `exploration_t1.launch` (both include `exploration_ground.launch`) |
 | Status page | [QUADROTOR.md](QUADROTOR.md) | [QUADRUPED.md](QUADRUPED.md), [HUMANOID.md](HUMANOID.md) |
 | Test group | `aerial` | `legged` |
 
 A legged robot's launch file starts no EGO node, and the quadrotor's no CMU
-node; the `launch` step checks this. So a fault in EGO can only fail the
+node; nor does it use the quadrotor's lightweight simulator, marker node or
+RViz panel (`utils/uav_simulator/`, `utils/rviz_gcs_plugin/`). The `launch`
+step checks this. So a fault in EGO can only fail the
 `aerial` group, and a fault in the CMU planner or in a walking policy only
 the `legged` group.
 
 Both types share the exploration manager, the frontier explorer
 (`frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`), the planner interface
 (`launch/planner.xml`, `planning_stack.xml`), the MuJoCo simulator and its
-bridge (`mujoco_sim/`, `mujoco_bridge/`), `odom_visualization` and the mission
+bridge (`mujoco_sim/`, `mujoco_bridge/`) and the mission
 tests themselves (`star_nav_bringup/test/mission_test.py`: what the
 waypoint test `sim_smoke_test.py` and the frontier test
 `frontier_smoke_test.py` have in common).
@@ -50,16 +52,19 @@ waypoint test `sim_smoke_test.py` and the frontier test
 |---|---|---|---|
 | `common` | `lint` | `bash -n` on every shell script | seconds |
 | | `build` | `catkin_make` | seconds when little changed |
-| | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, and that it is given the robot's sizes (`config/robots/<robot>.yaml`) | seconds |
+| | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, that it is given the robot's sizes (`config/robots/<robot>.yaml`), and that a walking robot's launch files and RViz config use nothing of `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` | seconds |
 | | `pytest` | `mujoco_sim/tests`: the simulator, every robot; that each robot's description file is current | 20 s |
+| | `console-unit` | `star_nav_console/test/test_console.py`: the operator's console without ROS, its gRPC service and the page's protobuf codec ([CONSOLE.md](CONSOLE.md)) | seconds |
 | `aerial` | `unit` | EGO's map unit tests (`plan_env`) | seconds |
 | | `sim` | `sim_smoke.test`: the mission in the lightweight simulator | 1 min |
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
 | | `mujoco-frontier` | `mujoco_frontier_smoke.test`: the quadrotor maps the area round its start without waypoints | 40 s |
+| | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
 | `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
+| | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27);
 everything takes about a quarter of an hour there.
@@ -84,9 +89,9 @@ The summary lists the steps under their group. Logs are in
 
    | Change in | Run |
    |---|---|
-   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `uav_simulator/` (not `odom_visualization`) | `common aerial` |
-   | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch` | `common legged` |
-   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `odom_visualization`, `utils/` | everything |
+   | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `utils/uav_simulator/`, `utils/rviz_gcs_plugin/`, `config/star_nav.rviz` | `common aerial` |
+   | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch`, `config/star_nav_legged.rviz` | `common legged` |
+   | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `utils/` (but its quadrotor-only folders above), `star_nav_console/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
 
@@ -104,9 +109,9 @@ The summary lists the steps under their group. Logs are in
 |---|---|
 | `PASS` | Every check below held. With `--repeat N`: in all N runs. |
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
-| `SKIP` | A legged mission whose robot or path set is not downloaded. Not a pass. |
+| `SKIP` | A legged mission whose robot or path set is not downloaded, or a console mission without gRPC for Python. Not a pass. |
 
-`lint`, `build`, `unit`, `launch`, `pytest`, `cmu-unit` and `frontier-unit` pass when
+`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
 
 ### The waypoint mission
@@ -172,6 +177,29 @@ The start is where the robot is just before the trigger. (Until 2026-11-27
 the test took it when it first saw `EXEC_FRONTIER`, up to a second later: a
 walking robot has hardly moved by then, the quadrotor has flown 0.8 m.)
 
+### The operator's console
+
+`console-sim` (aerial: the quadrotor in the lightweight simulator's forest)
+and `console-lite3` (legged: the Lite3 in the house) run the same test
+(`star_nav_console/test/console_smoke_test.py`). It asks, through gRPC alone,
+what an operator asks, in order ([CONSOLE.md](CONSOLE.md)):
+
+| Check | `console-sim` | `console-lite3` |
+|---|---|---|
+| The console answers, with odometry and a waiting mission, within | 90 s | 90 s |
+| The page and its schema are served | yes | yes |
+| Manual control | flown east at top speed for 3 s: more than 1.5 m, mostly along x, height kept within 0.5 m | turned left at 0.5 rad/s by 1.45 rad within 8 s, then walked 3 s at 0.3 m/s: more than 0.4 m |
+| After the commands end | at rest within 8 s, then less than 0.15 m in 3 s | the same |
+| Route, `DONE` within 120 s, ending within 0.6 m of its last waypoint | (0, 0, 1), (0.8, 0.8, 1.5) | (0, 1.8), (0, 2.6), along the corridor |
+| The camera, after the route | not checked (no colour camera) | 10 new images as JPEG within 30 s, each once, the last not of one colour (pixel spread over 10); `State.camera` true |
+| The mission | starts, the robot goes 0.3 m within 30 s; 12 waypoints | the same |
+| After Stop | the mission ends within 5 s; at rest as above | the same |
+| Contacts with obstacles | not measured | 0 |
+| The map | not empty | not empty |
+
+The whole test must end within 300 s (`console-sim`) and 420 s
+(`console-lite3`).
+
 ### Changing a check
 
 The numbers are parameters of the `.test` files and defaults of the two test
@@ -188,7 +216,7 @@ sign they leave, so that a failed step can be told apart from a new fault.
 | Type | Steps | Fault | Sign in the log | How often | State |
 |---|---|---|---|---|---|
 | `legged` | `t1` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission) | Open; [HUMANOID.md](HUMANOID.md#limitations) |
-| `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28) | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
+| `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; or, down on the steps themselves, `world:walk/step0(...) / lite3/TORSO...` and `lite3 fell at t=...`; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28). 1 of 11 (2026-12-02), on the steps | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
 
 **Judging a failed step**
 

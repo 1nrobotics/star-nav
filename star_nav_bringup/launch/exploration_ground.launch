@@ -103,6 +103,10 @@
     <arg name="seed" default="1"/>
     <arg name="sim_host" default="127.0.0.1"/>
     <arg name="sim_args" default=""/>
+    <!-- Colour images of the robot's front camera a second, for the
+         operator's console (star_nav_console); 0: none. The planner does
+         not use them -->
+    <arg name="camera_rate" default="0"/>
     <arg name="use_sim_time" default="true"/>
     <!-- Lidar model the simulator imitates: uniform (ideal spinning lidar)
          or mid360 (Livox Mid-360; fetch its beam table first, see
@@ -126,7 +130,7 @@
     <arg name="viewer_flag" value="--no-viewer" unless="$(arg viewer)"/>
     <node if="$(arg start_sim)" pkg="star_nav_bringup" type="mujoco_sim.sh"
           name="mujoco_sim" output="screen" required="true"
-          args="--robot $(arg robot) --world $(arg world) --seed $(arg seed) --map-size $(arg map_size_x) $(arg map_size_y) --sensor lidar --lidar-model $(arg lidar) $(arg viewer_flag) $(arg sim_args)"/>
+          args="--robot $(arg robot) --world $(arg world) --seed $(arg seed) --map-size $(arg map_size_x) $(arg map_size_y) --sensor lidar --lidar-model $(arg lidar) --camera-rate $(arg camera_rate) $(arg viewer_flag) $(arg sim_args)"/>
 
     <!-- ============================== -->
     <!-- 2. ROS bridge                  -->
@@ -137,6 +141,7 @@
         <remap from="odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
         <remap from="depth" to="/drone_$(arg drone_id)_pcl_render_node/depth"/>
         <remap from="camera_pose" to="/drone_$(arg drone_id)_pcl_render_node/camera_pose"/>
+        <remap from="image" to="/drone_$(arg drone_id)_camera/image"/>
         <remap from="lidar_cloud" to="/drone_$(arg drone_id)_lidar/cloud"/>
         <remap from="lidar_pose" to="/drone_$(arg drone_id)_lidar/pose"/>
         <remap from="global_cloud" to="/map_generator/global_cloud"/>
@@ -227,17 +232,10 @@
     <!-- ============================== -->
     <!-- RViz helpers                   -->
     <!-- ============================== -->
-    <node pkg="odom_visualization" name="drone_$(arg drone_id)_odom_visualization" type="odom_visualization" output="screen">
-        <remap from="~odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
-        <param name="color/a" value="1.0"/>
-        <param name="color/r" value="0.0"/>
-        <param name="color/g" value="0.0"/>
-        <param name="color/b" value="0.0"/>
-        <param name="covariance_scale" value="100.0"/>
-        <param name="robot_scale" value="1.0"/>
-        <param name="tf45" value="false"/>
-    </node>
-
+    <!-- The robot and its track are drawn from the odometry itself
+         (config/star_nav_legged.rviz): a walking robot needs nothing of
+         utils/uav_simulator or utils/rviz_gcs_plugin, which the quadrotor's
+         launch files use -->
     <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_map"
           args="0 0 0 0 0 0 world map"/>
 

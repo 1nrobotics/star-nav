@@ -26,6 +26,13 @@ built, what was measured and what is still missing. The quadruped's page,
   by default; `world:=forest`). It is part of the `legged` group of
   `scripts/run_local_tests.sh`; what must hold, and how a fall in a test run
   is judged: [TESTING.md](TESTING.md).
+- **Operator's console** ([CONSOLE.md](CONSOLE.md)): it drives the T1 as
+  it drives the Lite3 (the same planner and turn guard), but has not been
+  tested with the T1. `camera_rate:=10` renders the camera in its face for
+  the console; one image was checked, the stream was not.
+- **Quadrotor-only parts**: none. The T1 uses nothing of `utils/uav_simulator/`
+  and `utils/rviz_gcs_plugin/` (as the Lite3: [QUADRUPED.md](QUADRUPED.md#summary));
+  in RViz it is drawn from its odometry.
 
 ## Architecture
 

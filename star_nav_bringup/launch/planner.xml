@@ -96,6 +96,7 @@
 
     <param name="/planner/backend" value="$(arg backend)"/>
     <param name="/planner/robot_type" value="$(arg robot_type)"/>
+    <param name="/planner/max_vel" type="double" value="$(arg max_vel)"/>
 
     <include file="$(find star_nav_bringup)/launch/planners/$(arg backend).xml" pass_all_args="true"/>
 </launch>

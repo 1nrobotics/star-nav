@@ -89,5 +89,64 @@ class TurnGuardTest(unittest.TestCase):
         self.assertEqual(sent, (0.0, 0.0, 0.7))
 
 
+class ManualTest(unittest.TestCase):
+    """A person's commands hold the robot until they stop coming, and walk it
+    no nearer than the clearance to an obstacle."""
+
+    def manual(self, **kw):
+        # A Lite3: its box and 0.1 m reach 0.405 m ahead and 0.295 m to a side
+        return cmu_turn_guard.Manual(timeout=0.5, clearance=0.1, length=0.61, width=0.39, **kw)
+
+    def test_planner_until_a_manual_command(self):
+        self.assertFalse(self.manual().holds(100.0))
+
+    def test_holds_while_commands_come(self):
+        manual = self.manual()
+        manual.given(10.0)
+        self.assertTrue(manual.holds(10.4))
+        manual.given(10.4)
+        self.assertTrue(manual.holds(10.8))
+
+    def test_planner_again_after_the_timeout(self):
+        manual = self.manual()
+        manual.given(10.0)
+        self.assertFalse(manual.holds(10.6))
+
+    def test_stops_before_a_wall_ahead(self):
+        """A wall across the way 0.6 m ahead: 0.2 m from the box. At 0.4 m/s the
+        way of the next 0.5 s reaches it, at 0.1 m/s it does not."""
+        across = wall(0.6)[:, ::-1]  # x = 0.6, y from -1 to 1
+        self.assertFalse(self.manual().free(0.4, 0.0, (0.0, 0.0), 0.0, across))
+        self.assertTrue(self.manual().free(0.1, 0.0, (0.0, 0.0), 0.0, across))
+
+    def test_walks_away_from_a_wall_it_touches(self):
+        across = wall(0.32)[:, ::-1]
+        manual = self.manual()
+        self.assertFalse(manual.free(0.1, 0.0, (0.0, 0.0), 0.0, across))
+        self.assertFalse(manual.free(0.0, 0.2, (0.0, 0.0), 0.0, across))
+        self.assertTrue(manual.free(-0.4, 0.0, (0.0, 0.0), 0.0, across))
+
+    def test_walks_along_a_wall(self):
+        """A wall 0.4 m to the left is clear of the box on the way forward and
+        in the way of a step to the left."""
+        manual = self.manual()
+        self.assertTrue(manual.free(0.8, 0.0, (0.0, 0.0), 0.0, wall(0.4)))
+        self.assertFalse(manual.free(0.0, 0.4, (0.0, 0.0), 0.0, wall(0.4)))
+
+    def test_in_the_robots_frame(self):
+        """The robot at (2, 1) facing +y; the wall is 0.6 m ahead of it."""
+        ahead = wall(1.6, 1.0, 3.0)
+        manual = self.manual()
+        self.assertFalse(manual.free(0.4, 0.0, (2.0, 1.0), math.pi / 2, ahead))
+        self.assertTrue(manual.free(-0.4, 0.0, (2.0, 1.0), math.pi / 2, ahead))
+        self.assertTrue(manual.free(0.4, 0.0, (2.0, 1.0), 0.0, ahead))
+
+    def test_not_checked(self):
+        across = wall(0.6)[:, ::-1]
+        manual = cmu_turn_guard.Manual(clearance=0.0)
+        self.assertTrue(manual.free(0.4, 0.0, (0.0, 0.0), 0.0, across))
+        self.assertTrue(self.manual().free(0.4, 0.0, (0.0, 0.0), 0.0, None))
+
+
 if __name__ == "__main__":
     unittest.main()

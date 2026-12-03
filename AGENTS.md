@@ -59,14 +59,16 @@ procedure and what each step must show to pass.
   builds; `python3 -B star_nav_bringup/test/test_planner_interface.py`
   passes (keep the contract of
   [docs/PLANNER_INTERFACE.md](docs/PLANNER_INTERFACE.md)); `pytest` in
-  `mujoco_sim/` passes.
+  `mujoco_sim/` passes; `python3 -B star_nav_console/test/test_console.py`
+  passes.
 - `aerial` (the quadrotor, EGO-Planner): `rostest star_nav_bringup
   sim_smoke.test` and `rostest star_nav_bringup mujoco_smoke.test`, with the
-  depth camera and with `sensor:=lidar`, and `mujoco_frontier_smoke.test`
-  must pass.
+  depth camera and with `sensor:=lidar`, `mujoco_frontier_smoke.test` and
+  `rostest star_nav_console console_sim_smoke.test` must pass.
 - `legged` (Lite3 and T1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py`, `lite3_smoke.test`,
-  `t1_smoke.test` and `frontier_smoke.test` must pass.
+  `t1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
+  console_lite3_smoke.test` must pass.
 - While working, run `common` and the group of the code you change. Push
   only when the whole script passes.
 - A mission that fails in one run: read its log before running it again.

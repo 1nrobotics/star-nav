@@ -22,11 +22,11 @@ Two simulators are available behind the same ROS topics:
 | | Kinematic (`exploration_sim.launch`) | MuJoCo (`exploration_mujoco.launch`) |
 | --- | --- | --- |
 | Vehicle | follows the planner command exactly | rigid-body dynamics, motor lag, SE(3) flight controller |
-| Depth camera | CPU point-cloud rendering | OpenGL rendering (EGL or OSMesa) |
 | Collisions | not detected | counted on `/mujoco/contacts` |
 | Visualisation | RViz | browser (http://localhost:8080) and RViz |
 | Clock | wall time | simulation time (`/clock` from the bridge) |
-| Obstacle sensor | depth camera | depth camera or 360° lidar (`sensor:=lidar`) |
+| Obstacle sensor | the forest's points within 5 m, ahead and about level, cut from the map: a point cloud, no camera image | depth camera (OpenGL rendering, EGL or OSMesa) or 360° lidar (`sensor:=lidar`) |
+| Colour camera | none | the depth camera's view, for an operator (`camera_rate:=10`) |
 | Requirements | ROS Noetic | ROS Noetic + Python >= 3.11 |
 
 The kinematic simulator is the quickest check of planner logic; MuJoCo shows
@@ -238,6 +238,22 @@ rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped "{}"
 - red line: the optimized trajectory currently being executed
 - axes marker: the vehicle pose
 - GCS panel: start button, exploration area and current position
+
+## Operator's Console
+
+A web page and a gRPC service next to any running simulation: start the
+mission, send waypoints from the map, watch the robot, drive it by hand.
+
+```bash
+sudo apt install python3-grpcio python3-grpc-tools   # once
+roslaunch star_nav_bringup exploration_lite3.launch camera_rate:=10   # one terminal
+roslaunch star_nav_console console.launch            # another
+```
+
+Then open http://localhost:8090. `camera_rate:=10` makes a MuJoCo
+simulation render its robot's front camera in colour ten times a second, for
+the page's camera panel; without it there is no image. [CONSOLE.md](CONSOLE.md) has the calls, the
+behaviour for each type of robot and the limits.
 
 ## Useful Topics
 

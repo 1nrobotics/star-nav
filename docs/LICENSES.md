@@ -24,12 +24,13 @@ packages with their own license file are marked.
 | `planner/ego/bspline_opt`, `path_searching`, `plan_env`, `plan_manage`, `traj_utils` | GPLv3 | EGO-Planner / Fast-Planner |
 | `planner/exploration_manager` | MIT (`LICENSE`) | original |
 | `planner/cmu/local_planner`, `terrain_analysis` | BSD | CMU autonomous_exploration_development_environment |
-| `uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
-| `uav_simulator/odom_visualization` | BSD | upstream simulator |
+| `utils/uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
+| `utils/uav_simulator/odom_visualization` | BSD | upstream simulator |
 | `utils/quadrotor_msgs` | BSD | upstream |
 | `utils/pose_utils` | LGPLv3 | upstream |
-| `star_nav_bringup`, `rviz_gcs_plugin` | MIT (`LICENSE`) | original |
+| `star_nav_bringup`, `utils/rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
+| `star_nav_console` | MIT (`LICENSE`) | original |
 
 Notes:
 
@@ -58,6 +59,10 @@ Notes:
   This is CMU's planner for ground vehicles. CMU's planner for aerial
   vehicles (aerial_navigation_development_environment) is under a CMU
   non-commercial license and is not in this repository.
+- `star_nav_console` uses gRPC for Python (grpcio and grpcio-tools,
+  Apache-2.0), protobuf (BSD-3-Clause) and OpenCV for its JPEG encoding
+  (`python3-opencv`; BSD-3-Clause up to 4.4, Apache-2.0 from 4.5), installed
+  as Ubuntu packages and not vendored. Its web page loads no third-party code.
 - The scene textures (`star_nav_mujoco/textures.py`) are generated with
   NumPy at run time; no image files are used.
 - The MuJoCo quadrotor controller implements the published geometric

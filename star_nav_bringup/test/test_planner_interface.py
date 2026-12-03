@@ -4,14 +4,18 @@
     python3 -B star_nav_bringup/test/test_planner_interface.py
 
 Loads each robot's launch file the way roslaunch does and checks which
-planner it would start, that the planner is wired to the robot's topics, and
+planner it would start, that the planner is wired to the robot's topics,
 that it is given the robot's sizes (config/robots/<robot>.yaml, written from
-the robot's module in the simulator).
+the robot's module in the simulator), and that a walking robot uses nothing
+of the quadrotor's simulator and RViz panel (utils/uav_simulator,
+utils/rviz_gcs_plugin).
 Needs the ROS environment (roslaunch, the workspace's packages).
 """
 
+import glob
 import math
 import os
+import re
 import unittest
 
 import roslaunch.config
@@ -29,6 +33,9 @@ COMMAND = {"ego": "position", "cmu": "velocity"}
 # EGO-Planner's own simulator, which has none)
 DESCRIPTIONS = {"mujoco": "quadrotor", "lite3": "lite3", "t1": "t1"}
 ROBOTS_DIR = os.path.join(LAUNCH, "..", "config", "robots")
+UTILS = os.path.join(LAUNCH, "..", "..", "utils")
+# Used by the quadrotor's launch files only
+QUADROTOR_ONLY = [os.path.join(UTILS, "uav_simulator"), os.path.join(UTILS, "rviz_gcs_plugin")]
 PLANNER_XML = os.path.join(LAUNCH, "planner.xml")
 PLANNER_ARGS = ["drone_id:=0", "odom_topic:=odom", "map_size_x:=50", "map_size_y:=50",
                 "map_size_z:=5", "max_vel:=1", "max_acc:=1", "obstacles_inflation:=0.2",
@@ -197,6 +204,65 @@ class PlannerInterfaceTest(unittest.TestCase):
         # Goals at the height the planner flies at
         self.assertEqual(launch.params["/frontier_explorer/altitude"], 1.0)
         self.assertIn("--start 0 0 1.0", launch.nodes["mujoco_sim"].args)
+
+
+def packages_in(folder):
+    """The names of the catkin packages in a folder."""
+    names = set()
+    for xml in glob.glob(os.path.join(folder, "**", "package.xml"), recursive=True):
+        with open(xml) as f:
+            names.add(re.search(r"<name>\s*([^<\s]+)\s*</name>", f.read()).group(1))
+    return names
+
+
+class WalkingRobotsTest(unittest.TestCase):
+    """A walking robot runs without the quadrotor's lightweight simulator,
+    its marker node and the RViz panel: nothing of utils/uav_simulator and
+    utils/rviz_gcs_plugin."""
+
+    PACKAGES = set().union(*(packages_in(folder) for folder in QUADROTOR_ONLY))
+
+    # In an RViz config: a panel or display of those packages, and the topics
+    # of the marker node. (Topic names like /map_generator/global_cloud are
+    # also the MuJoCo bridge's, and say nothing of who publishes them.)
+    RVIZ = re.compile(r"Class: (%s)/|_odom_visualization/" % "|".join(sorted(PACKAGES)))
+
+    def uses(self, launch):
+        """What a launch would take from those packages: nodes, files of
+        theirs in arguments, and RViz configs that need them."""
+        found = set()
+        for node in launch.nodes.values():
+            if node.package in self.PACKAGES:
+                found.add("node %s of %s" % (node.name, node.package))
+            for word in (node.args or "").split():
+                path = os.path.realpath(word)
+                found |= {"argument %s of %s" % (word, node.name)
+                          for folder in QUADROTOR_ONLY
+                          if path.startswith(os.path.realpath(folder) + os.sep)}
+                if word.endswith(".rviz") and os.path.isfile(word):
+                    with open(word) as f:
+                        found |= {"%s in %s" % (m.group(0), os.path.basename(word))
+                                  for m in self.RVIZ.finditer(f.read())}
+        return found
+
+    def test_the_folders_hold_what_they_should(self):
+        self.assertEqual(self.PACKAGES, {"poscmd_2_odom", "local_sensing_node", "map_generator",
+                                         "odom_visualization", "rviz_gcs_plugin"})
+
+    def test_walking_robots_use_none_of_it(self):
+        for robot in ("lite3", "t1"):
+            for args in ((), ("use_rviz:=true",), ("explore:=frontier", "use_rviz:=true"),
+                         ("world:=forest",), ("lidar:=mid360",)):
+                with self.subTest(robot=robot, args=args):
+                    self.assertEqual(self.uses(Launch(robot, *args)), set())
+
+    def test_the_check_sees_the_quadrotors_use(self):
+        # The quadrotor's launch files do use them: the check is not blind
+        self.assertIn("node drone_0_odom_visualization of odom_visualization",
+                      self.uses(Launch("mujoco")))
+        sim = self.uses(Launch("sim", "use_rviz:=true"))
+        self.assertIn("node random_forest of map_generator", sim)
+        self.assertIn("Class: rviz_gcs_plugin/ in star_nav.rviz", sim)
 
 
 if __name__ == "__main__":
