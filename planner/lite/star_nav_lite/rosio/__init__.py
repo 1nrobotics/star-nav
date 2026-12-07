@@ -1,0 +1,80 @@
+"""The only part of this package that touches ROS.
+
+A node written against a *bus* runs under ROS 1 (rospy), under ROS 2 (rclpy)
+and in a test without either (local.Hub). The bus gives it what a node needs
+and nothing more:
+
+  bus.param(name, default)                 a private parameter
+  bus.now()                                seconds, ROS time
+  bus.subscribe(kind, topic, callback)     callback(value)
+  bus.advertise(kind, topic) -> send       send(value)
+                                           latched=True, on both sides: who
+                                           subscribes later gets the last one
+  bus.timer(period, callback)
+  bus.log(text, level)                     info, warn or error
+  bus.argv()                               the command line without ROS's part
+  bus.ok(), bus.spin(until=None)
+  bus.threads                              whether the node may start threads
+                                           of its own (not in a test)
+
+A topic is named as in rospy: relative ("odom"), absolute ("/cmd_vel") or
+private ("~state"). Messages do not reach the node: each *kind* of topic has
+a plain value, the same under both ROS versions.
+
+  kind       message                       value
+  odom       nav_msgs/Odometry             Odom
+  pose       geometry_msgs/PoseStamped     Pose
+  cloud      sensor_msgs/PointCloud2       Cloud
+  velocity   geometry_msgs/TwistStamped    Velocity
+  twist      geometry_msgs/Twist           Velocity (its time is not sent)
+  path       nav_msgs/Path                 Route
+  grid       nav_msgs/OccupancyGrid        Map
+  bool       std_msgs/Bool                 bool
+  string     std_msgs/String               str
+  clock      rosgraph_msgs/Clock           seconds
+
+convert.py turns one into the other for both ROS versions (the message
+packages have the same names and fields in both; the time stamp's two fields
+do not). ros1.py and ros2.py are the two buses.
+"""
+
+import collections
+import math
+import os
+
+# t: seconds; frame: the header's frame_id; quat: w, x, y, z
+Odom = collections.namedtuple("Odom", "t frame pos quat vel omega")
+Pose = collections.namedtuple("Pose", "t frame pos quat")
+# points: (n, 3) float32
+Cloud = collections.namedtuple("Cloud", "t frame points")
+# Body frame: m/s forward and sideways (to the left), rad/s
+Velocity = collections.namedtuple("Velocity", "t forward sideways turn")
+# points: (n, 2) or (n, 3)
+Route = collections.namedtuple("Route", "t frame points")
+# origin: x, y of the corner; cells: (cells along x, cells along y) int8
+Map = collections.namedtuple("Map", "t frame origin res cells")
+
+
+def yaw_of(quat):
+    """Heading (rad) of a quaternion w, x, y, z."""
+    w, x, y, z = quat
+    return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+
+
+def quat_of(yaw):
+    """The quaternion (w, x, y, z) of a heading."""
+    return (math.cos(yaw / 2.0), 0.0, 0.0, math.sin(yaw / 2.0))
+
+
+def connect(name):
+    """The bus of the ROS version whose environment is sourced
+    (ROS_VERSION), as a node called ``name``."""
+    version = os.environ.get("ROS_VERSION", "")
+    if version == "1":
+        from star_nav_lite.rosio.ros1 import Ros1Bus
+        return Ros1Bus(name)
+    if version == "2":
+        from star_nav_lite.rosio.ros2 import Ros2Bus
+        return Ros2Bus(name)
+    raise RuntimeError("ROS_VERSION is '%s': source the setup file of ROS 1 or ROS 2 first"
+                       % version)

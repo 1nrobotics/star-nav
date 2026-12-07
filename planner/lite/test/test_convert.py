@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Messages to the planner's values and back, with the messages of the ROS
+version whose environment is sourced (ROS 1 or ROS 2; no master, no nodes).
+Without ROS the tests are skipped.
+
+    python3 -B planner/lite/test/test_convert.py
+"""
+
+import os
+import struct
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from star_nav_lite import rosio  # noqa: E402
+
+try:
+    from sensor_msgs.msg import PointCloud2, PointField
+    from star_nav_lite.rosio import convert
+    ROS = os.environ.get("ROS_VERSION", "?")
+except ImportError:
+    ROS = None
+
+
+@unittest.skipIf(ROS is None, "no ROS messages: source ROS 1 or ROS 2 first")
+class ConvertTest(unittest.TestCase):
+
+    def there_and_back(self, kind, value):
+        msg = convert.to_msg(kind, value)
+        self.assertIsInstance(msg, convert.msg_class(kind))
+        return convert.from_msg(kind, msg)
+
+    def test_odometry(self):
+        odom = rosio.Odom(12.25, "world", (1.0, -2.0, 0.3), rosio.quat_of(0.7), (0.5, 0.0, 0.0),
+                          (0.0, 0.0, 0.2))
+        back = self.there_and_back("odom", odom)
+        self.assertEqual(back.t, 12.25)
+        self.assertEqual(back.frame, "world")
+        np.testing.assert_allclose(back.pos, odom.pos)
+        np.testing.assert_allclose(back.quat, odom.quat)
+        np.testing.assert_allclose(back.vel, odom.vel)
+        np.testing.assert_allclose(back.omega, odom.omega)
+        self.assertAlmostEqual(rosio.yaw_of(back.quat), 0.7)
+
+    def test_a_time_keeps_its_nanoseconds(self):
+        back = self.there_and_back("pose", rosio.Pose(1796648903.617589148, "map", (0, 0, 0),
+                                                      (1, 0, 0, 0)))
+        self.assertAlmostEqual(back.t, 1796648903.617589148, places=6)
+        self.assertEqual(back.frame, "map")
+
+    def test_a_goal_from_numpy_numbers(self):
+        # ROS 2 takes only Python's own float in a field
+        goal = rosio.Pose(np.float64(3.0), "world", tuple(np.array([1.5, 2.5, 0.0], np.float32)),
+                          (1.0, 0.0, 0.0, 0.0))
+        back = self.there_and_back("pose", goal)
+        np.testing.assert_allclose(back.pos, (1.5, 2.5, 0.0))
+
+    def test_a_cloud(self):
+        pts = np.random.RandomState(0).uniform(-5, 5, (1000, 3)).astype(np.float32)
+        back = self.there_and_back("cloud", rosio.Cloud(2.5, "world", pts))
+        self.assertEqual(back.frame, "world")
+        self.assertEqual(back.points.dtype, np.float32)
+        np.testing.assert_array_equal(back.points, pts)
+        self.assertEqual(self.there_and_back("cloud", rosio.Cloud(0.0, "w", pts[:0])).points.shape,
+                         (0, 3))
+
+    def test_a_cloud_with_more_fields_and_points_that_are_not_numbers(self):
+        # As a lidar's driver sends it: x, y, z, intensity, 16 bytes a point
+        msg = PointCloud2()
+        msg.header.frame_id = "body"
+        msg.height, msg.width, msg.point_step, msg.row_step = 1, 3, 16, 48
+        msg.fields = [PointField(name=n, offset=4 * i, datatype=PointField.FLOAT32, count=1)
+                      for i, n in enumerate(["x", "y", "z", "intensity"])]
+        data = struct.pack("<12f", 1, 2, 3, 9, float("nan"), 0, 0, 9, 4, 5, 6, 9)
+        msg.data = data if ROS == "1" else list(data)
+        cloud = convert.from_msg("cloud", msg)
+        np.testing.assert_array_equal(cloud.points, [[1, 2, 3], [4, 5, 6]])
+
+    def test_a_velocity_with_and_without_its_time(self):
+        v = rosio.Velocity(4.5, 0.5, -0.1, 0.3)
+        self.assertEqual(self.there_and_back("velocity", v), v)
+        self.assertEqual(self.there_and_back("twist", v), rosio.Velocity(0.0, 0.5, -0.1, 0.3))
+
+    def test_a_route(self):
+        points = np.array([[0.0, 0.0], [1.0, 0.5], [2.0, 0.5]])
+        back = self.there_and_back("path", rosio.Route(1.0, "world", points))
+        np.testing.assert_allclose(back.points[:, :2], points)
+        np.testing.assert_allclose(back.points[:, 2], 0.0)
+
+    def test_a_map(self):
+        cells = np.full((30, 20), -1, np.int8)
+        cells[3, 5], cells[4, 5] = 100, 0
+        back = self.there_and_back("grid", rosio.Map(1.0, "world", (-2.0, 3.0), 0.1, cells))
+        self.assertEqual(back.origin, (-2.0, 3.0))
+        self.assertAlmostEqual(back.res, 0.1, places=6)
+        np.testing.assert_array_equal(back.cells, cells)
+        # As RViz reads it: row-major, a row along x
+        msg = convert.to_msg("grid", rosio.Map(1.0, "world", (-2.0, 3.0), 0.1, cells))
+        self.assertEqual((msg.info.width, msg.info.height), (30, 20))
+        self.assertEqual(msg.data[5 * 30 + 3], 100)
+
+    def test_a_word_and_a_yes_or_no(self):
+        self.assertEqual(self.there_and_back("string", "moving"), "moving")
+        self.assertIs(self.there_and_back("bool", np.bool_(True)), True)
+
+    def test_a_clocks_time(self):
+        # The simulator's time, as lite_sim_bridge.py gives it to /clock
+        self.assertAlmostEqual(self.there_and_back("clock", np.float64(123.456)), 123.456,
+                               places=6)
+
+
+if __name__ == "__main__":
+    unittest.main()
