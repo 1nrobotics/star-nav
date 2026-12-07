@@ -25,9 +25,19 @@
 #            area around its start without waypoints
 #   console-sim  console_sim_smoke.test: the quadrotor flown through the
 #            console, lightweight simulator
-# legged: the Lite3 and the T1, walking with the CMU planner
+# legged: the Lite3 and the T1, walking with the CMU planner (and, by name,
+# with the lite planner)
 #   cmu-unit unit tests of our nodes round the CMU planner (the turn guard)
+#   lite-unit  unit tests of the lite planner (planner/lite/test): without
+#            ROS, then its messages under ROS 1
+#   lite-ros2  the lite planner built and tested under ROS 2, in a container
+#            (planner/lite/test/ros2_mission.sh)
+#   lite3-lite-ros2  the Lite3 in the house with the lite planner under
+#            ROS 2: the simulator here, the nodes in that container
+#            (ros2_mission.sh --mission)
 #   lite3    lite3_smoke.test: Lite3 in the house
+#   lite3-lite  lite3_smoke.test planner:=lite: the same mission with the
+#            lite planner
 #   t1       t1_smoke.test: T1 in the house
 #   frontier frontier map unit tests, then frontier_smoke.test: the Lite3
 #            maps the house without waypoints
@@ -40,8 +50,12 @@
 # Needs: the catkin workspace this repository is the src/ of, and
 # ./scripts/setup_mujoco_env.sh (pytest, mujoco, legged). The legged missions
 # are skipped when the robot is not downloaded (setup_mujoco_env.sh --lite3
-# --t1) or the CMU planner's paths are not (fetch_cmu_paths.sh), the console's
-# missions when gRPC for Python is not installed (docs/CONSOLE.md). Logs:
+# --t1) or the CMU planner's paths are not (fetch_cmu_paths.sh; the lite
+# planner needs none), the console's missions when gRPC for Python is not
+# installed (docs/CONSOLE.md), lite-ros2 and lite3-lite-ros2 when Docker or
+# the ROS 2 image (${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}) is not there.
+# lite3-lite-ros2 needs python3-zmq in the container: it installs it with
+# apt in each run (network), unless the image has it. Logs:
 # ${STAR_NAV_TEST_LOG_DIR:-/tmp/star_nav_tests}.
 
 set -uo pipefail
@@ -55,7 +69,8 @@ mkdir -p "${logs}"
 
 common=(lint build launch pytest console-unit)
 aerial=(unit sim mujoco mujoco-frontier console-sim)
-legged=(cmu-unit lite3 t1 frontier console-lite3)
+legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3)
+ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
 
 repeat=1
 steps=()
@@ -88,7 +103,8 @@ fi
 group_of() {
   case "$1" in
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
-    cmu-unit|lite3|t1|frontier|console-lite3) echo legged ;;
+    cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
+      echo legged ;;
     *) echo common ;;
   esac
 }
@@ -191,16 +207,74 @@ smoke() {
   fi
 }
 
-# downloaded <name> <robot>: whether a legged mission can run; if not, it is
-# recorded as skipped
+# downloaded <name> <robot> [planner]: whether a legged mission can run; if
+# not, it is recorded as skipped. The planner is cmu when not given
 downloaded() {
   if [[ ! -d "${cache}/$2" ]]; then
     record "$1" SKIP "(not downloaded: ./scripts/setup_mujoco_env.sh --$2)"
     return 1
   fi
+  if [[ "${3:-cmu}" != cmu ]]; then return 0; fi
   if [[ ! -f "${STAR_NAV_CMU_PATHS_DIR:-${cache}/cmu_paths}/correspondences.txt" ]]; then
     record "$1" SKIP "(no paths: ./scripts/fetch_cmu_paths.sh)"
     return 1
+  fi
+}
+
+# ros2_ready <name>: whether a step in the ROS 2 container can run; if not,
+# it is recorded as skipped
+ros2_ready() {
+  if ! docker image inspect "${ros2_image}" >/dev/null 2>&1; then
+    record "$1" SKIP "(no ROS 2: docker pull ${ros2_image})"
+    return 1
+  fi
+}
+
+# ros2_mission <name>: the Lite3's mission with the lite planner under ROS 2,
+# ${repeat} times. The simulator runs here and is new for each run; the
+# nodes run in the ROS 2 container, on this computer's network
+ros2_mission() {
+  local name="$1" i j log sim container="star_nav_${1}_$$" passed=0 note
+  for ((i = 1; i <= repeat; i++)); do
+    log="${logs}/${name}.log"
+    if [[ ${repeat} -gt 1 ]]; then
+      log="${logs}/${name}.${i}.log"
+      echo "== ${name}, run ${i} of ${repeat}: ros2_mission.sh --mission in ${ros2_image}"
+    else
+      echo "== ${name}: ros2_mission.sh --mission in ${ros2_image}"
+    fi
+    "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" --robot lite3 --world house \
+      --map-size 50 50 --sensor lidar --no-viewer >"${log%.log}.sim.log" 2>&1 &
+    sim=$!
+    for ((j = 0; j < 150; j++)); do
+      if grep -q "ZeroMQ:" "${log%.log}.sim.log" || ! kill -0 "${sim}" 2>/dev/null; then break; fi
+      sleep 0.2
+    done
+    if ! grep -q "ZeroMQ:" "${log%.log}.sim.log"; then
+      echo "The simulator did not start (is another one running?):"
+      tail -n 5 "${log%.log}.sim.log"
+    elif timeout 1200 docker run --rm --name "${container}" --network host \
+        -v "${repo}:/star-nav:ro" "${ros2_image}" \
+        /star-nav/planner/lite/test/ros2_mission.sh --mission >"${log}" 2>&1; then
+      passed=$((passed + 1))
+    else
+      tail -n 30 "${log}"
+    fi
+    docker rm -f "${container}" >/dev/null 2>&1
+    kill "${sim}" 2>/dev/null
+    wait "${sim}" 2>/dev/null
+  done
+  if [[ ${repeat} -gt 1 ]]; then
+    note="${passed}/${repeat} passed"
+    if [[ ${passed} -eq ${repeat} ]]; then
+      record "${name}" PASS "(${note})"
+    else
+      record "${name}" FAIL "(${note}; ${logs}/${name}.*.log)"
+    fi
+  elif [[ ${passed} -eq 1 ]]; then
+    record "${name}" PASS
+  else
+    record "${name}" FAIL "(${log})"
   fi
 }
 
@@ -293,9 +367,33 @@ for step in "${steps[@]}"; do
         record cmu-unit FAIL "(ROS environment)"
       fi
       ;;
+    lite-unit)
+      # test_convert.py needs ROS's messages; the other two nothing of ROS
+      if ros_setup; then
+        run lite-unit bash -c "set -e; for t in test_core test_node test_convert; do python3 -B '${repo}'/planner/lite/test/\$t.py; done"
+      else
+        record lite-unit FAIL "(ROS environment)"
+      fi
+      ;;
+    lite-ros2)
+      if ros2_ready lite-ros2; then
+        run lite-ros2 docker run --rm -v "${repo}:/star-nav:ro" "${ros2_image}" \
+          /star-nav/planner/lite/test/ros2_mission.sh
+      fi
+      ;;
+    lite3-lite-ros2)
+      if downloaded lite3-lite-ros2 lite3 lite && ros2_ready lite3-lite-ros2; then
+        ros2_mission lite3-lite-ros2
+      fi
+      ;;
     lite3|t1)
       if downloaded "${step}" "${step}"; then
         smoke "${step}" "${step}_smoke.test"
+      fi
+      ;;
+    lite3-lite)
+      if downloaded lite3-lite lite3 lite; then
+        smoke lite3-lite lite3_smoke.test planner:=lite
       fi
       ;;
     frontier)
