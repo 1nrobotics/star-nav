@@ -68,7 +68,15 @@ procedure and what each step must show to pass.
 - `legged` (Lite3 and T1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py`, `lite3_smoke.test`,
   `t1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
-  console_lite3_smoke.test` must pass.
+  console_lite3_smoke.test` must pass; and, for the lite planner
+  (`planner:=lite`), the tests in `planner/lite/test/`,
+  `lite3_smoke.test planner:=lite` and, under ROS 2,
+  `planner/lite/test/ros2_mission.sh --mission` (the steps `lite-ros2` and
+  `lite3-lite-ros2`).
+- Lite planner changes (`planner/lite/`): keep ROS out of `grid.py`,
+  `terrain.py` and `navigator.py`, and every ROS call behind
+  `star_nav_lite/rosio/`, so that the same files run under ROS 1 and ROS 2.
+  A change there is tested under both: `lite3-lite` and `lite3-lite-ros2`.
 - While working, run `common` and the group of the code you change. Push
   only when the whole script passes.
 - A mission that fails in one run: read its log before running it again.

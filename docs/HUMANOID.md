@@ -17,9 +17,10 @@ built, what was measured and what is still missing. The quadruped's page,
   `./scripts/setup_mujoco_env.sh --t1`, not committed.
 - **Planning**: CMU's local planner, as for the Lite3. It sends the policy
   a velocity; the lidar on the head feeds its terrain analysis, to which the
-  house's ramp and steps are ground. It is the only planner of a legged
-  robot ([PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)); `planner:=ego`
-  stops the launch. Until November 2026 the T1 could also follow EGO at
+  house's ramp and steps are ground. It is the default planner of a legged
+  robot ([PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)); `planner:=lite`
+  walks the T1 with the lite planner (one run so far,
+  [below](#measured)), and `planner:=ego` stops the launch. Until November 2026 the T1 could also follow EGO at
   trunk height behind a terrain filter; results on this page that name EGO
   or the depth camera are from then.
 - **Launch / test**: `exploration_t1.launch`, `t1_smoke.test` (house, lidar
@@ -116,6 +117,8 @@ noted; times are simulated):
 |---|---|
 | `t1_smoke.test` (house; the default) | 12/12, 0 contacts, 0 timeouts, reached the platform (peak trunk z 0.87 m), 183 s |
 | `t1_smoke.test world:=forest` | 12/12, 0 contacts, 0 timeouts, 166 s |
+| `t1_smoke.test planner:=lite` (house; the lite planner, [QUADRUPED.md](QUADRUPED.md#the-lite-planner)), 1 run on 2026-12-07 | 12/12, 0 contacts, 0 timeouts, reached the platform, 188 s. One run does not show how often the T1 falls on the steps with it; no test step runs it |
+| `t1_smoke.test` (CMU planner), 2 runs on 2026-12-07 and 2 on 2026-12-08, on the branch that added the lite planner | 2 passed (181 s, 180 s); in 2 the T1 fell 75 s and 74 s into the mission, the known fall on the steps. The launch starts the same nodes with the same parameters as before that branch |
 | `t1_smoke.test`, 10 runs (`run_local_tests.sh --repeat 10 t1`) | 8 passed; in 2 the T1 fell going down the steps, about 75 s into the mission |
 | The same, 10 more runs (2026-11-27) | 9 passed; in 1 the T1 stumbled off the last step 73 s into the mission, leaned on the corridor's wall and fell 5 s later |
 | `exploration_t1.launch explore:=frontier` (house), 5 runs (2026-11-27; the first with the T1) | In all 5 no frontier was left and the T1 came home: 16 to 17 frontiers, 99.7 % of the floor inside the walls known, 80 to 84 s, 29 to 30 m walked, home within 0.21 to 0.30 m, no fall, 0 contacts. 2 more runs after the explorer stopped taking a turn on the spot for standing still: 15 and 17 frontiers, none given up, no fall, 0 contacts. No test runs it ([QUADRUPED.md](QUADRUPED.md#frontier-exploration-explorefrontier) describes the mission) |

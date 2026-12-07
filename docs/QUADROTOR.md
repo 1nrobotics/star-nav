@@ -144,7 +144,16 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
 
 **Open**
 
-None known.
+- **A ring at the start** (`utils/uav_simulator/map_generator`, the
+  lightweight simulator only; not a fault of EGO). The forest's pillars
+  keep `start_clearance` (1.5 m) from the quadrotor's start; its 50 rings
+  do not. In the forest of seed 1328909892 a ring stands 0.18 m from the
+  start, between 0 and 1.9 m high: EGO reported `the drone is in obstacle`
+  0.3 s after the first goal, the quadrotor stopped 0.2 m from its start
+  and all 12 waypoints timed out (`sim`, 2026-12-07; the same again with
+  `map_seed:=1328909892`, also with `main`'s launch files; 3 more runs in
+  new forests passed). Not fixed: the rings need the same check as the
+  pillars.
 
 ## Limitations
 

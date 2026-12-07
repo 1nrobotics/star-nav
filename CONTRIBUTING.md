@@ -47,7 +47,7 @@ The MuJoCo simulator and the walking robots need one more step each
   |---|---|---|
   | `common` | every robot | `bash -n` on the shell scripts, `catkin_make`, the planner interface, `pytest` in `mujoco_sim/`, the console's unit tests |
   | `aerial` | the quadrotor (EGO-Planner) | EGO's map unit tests, `sim_smoke.test`, `mujoco_smoke.test` (depth camera and lidar), `mujoco_frontier_smoke.test`, `console_sim_smoke.test` |
-  | `legged` | the Lite3 and the T1 (CMU planner) | `test_turn_guard.py`; `lite3_smoke.test`, `t1_smoke.test`, `frontier_smoke.test` and `console_lite3_smoke.test`, when the robots are downloaded |
+  | `legged` | the Lite3 and the T1 (CMU planner; the lite planner by name) | `test_turn_guard.py`; the lite planner's tests (`planner/lite/test/`), under ROS 1 and, in a container, ROS 2; `lite3_smoke.test` (also with `planner:=lite`, and the same mission under ROS 2), `t1_smoke.test`, `frontier_smoke.test` and `console_lite3_smoke.test`, when the robots are downloaded |
 
   It prints a summary and exits non-zero when a step fails. While you work,
   run the group of the code you change
@@ -56,8 +56,8 @@ The MuJoCo simulator and the walking robots need one more step each
   step must show to pass, and what to do when a mission fails in one run and
   passes in the next.
 - Say which robot type a change or a fault concerns. Notes on EGO-Planner go
-  to [docs/QUADROTOR.md](docs/QUADROTOR.md), notes on the CMU planner and the
-  walking policies to [docs/QUADRUPED.md](docs/QUADRUPED.md) and
+  to [docs/QUADROTOR.md](docs/QUADROTOR.md), notes on the CMU planner, the
+  lite planner and the walking policies to [docs/QUADRUPED.md](docs/QUADRUPED.md) and
   [docs/HUMANOID.md](docs/HUMANOID.md).
 
 No test runs on GitHub when you push or open a pull request. The project page

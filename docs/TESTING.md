@@ -21,8 +21,8 @@ notes belong to one type or to both:
 | | `aerial` | `legged` |
 |---|---|---|
 | Robots | quadrotor | Lite3 quadruped, T1 humanoid |
-| Planner | EGO-Planner (`planner/ego/`) | CMU local planner, ground version (`planner/cmu/`) |
-| Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router`, `cmu_turn_guard` |
+| Planner | EGO-Planner (`planner/ego/`) | CMU local planner, ground version (`planner/cmu/`); by name (`planner:=lite`), the lite planner (`planner/lite/`) |
+| Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router`, `cmu_turn_guard`; or `lite_nav` alone |
 | Command | position setpoints | velocity |
 | Mission | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`, MuJoCo) | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`) |
 | Simulator | lightweight (`utils/uav_simulator/`), or MuJoCo | MuJoCo |
@@ -35,8 +35,8 @@ A legged robot's launch file starts no EGO node, and the quadrotor's no CMU
 node; nor does it use the quadrotor's lightweight simulator, marker node or
 RViz panel (`utils/uav_simulator/`, `utils/rviz_gcs_plugin/`). The `launch`
 step checks this. So a fault in EGO can only fail the
-`aerial` group, and a fault in the CMU planner or in a walking policy only
-the `legged` group.
+`aerial` group, and a fault in the CMU planner, in the lite planner or in a
+walking policy only the `legged` group.
 
 Both types share the exploration manager, the frontier explorer
 (`frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`), the planner interface
@@ -61,13 +61,26 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `mujoco-frontier` | `mujoco_frontier_smoke.test`: the quadrotor maps the area round its start without waypoints | 40 s |
 | | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
 | `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
+| | `lite-unit` | `planner/lite/test/`: the lite planner without ROS (`test_core.py`: map, route, velocity; `test_node.py`: its node walking a simulated robot through rooms), then its messages under ROS 1 (`test_convert.py`) | 10 s |
+| | `lite-ros2` | `planner/lite/test/ros2_mission.sh` in a ROS 2 container: the lite planner built with colcon; the same three tests with ROS 2's Python and messages; its layer on rclpy (`test_ros2_bus.py`); and the planner started alone from its launch file, which has to warn that it has no odometry and end cleanly on Ctrl-C | 20 s |
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
+| | `lite3-lite` | `lite3_smoke.test planner:=lite`: the same mission with the lite planner | 3 min |
+| | `lite3-lite-ros2` | `ros2_mission.sh --mission`: the Lite3 in the house with the lite planner under ROS 2, the simulator on this computer and the nodes in the ROS 2 container ([below](#the-lite-planner-under-ros-2)) | 4 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 | | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
 
-The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27);
-everything takes about a quarter of an hour there.
+The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
+the lite planner's steps 2026-12-08); everything takes about 20 minutes
+there. A mission that fails takes longer: its waypoints time out one after
+the other (a `t1` in which the T1 fell: 7 min).
+
+`lite-ros2` and `lite3-lite-ros2` need Docker and a ROS 2 image (`docker
+pull ros:humble-ros-base`; another one with `STAR_NAV_ROS2_IMAGE`).
+`lite3-lite-ros2` starts the simulator itself, new for each run, and stops
+it; the container is on this computer's network (`--network host`) with
+`ROS_LOCALHOST_ONLY=1`. The container needs `python3-zmq`: with the plain
+image the script installs it with apt in each run, which needs the network.
 
 ```bash
 ./scripts/run_local_tests.sh                    # everything
@@ -91,6 +104,7 @@ The summary lists the steps under their group. Logs are in
    |---|---|
    | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `utils/uav_simulator/`, `utils/rviz_gcs_plugin/`, `config/star_nav.rviz` | `common aerial` |
    | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch`, `config/star_nav_legged.rviz` | `common legged` |
+   | `planner/lite/`, `launch/planners/lite.xml` | `common lite-unit lite-ros2 lite3-lite lite3-lite-ros2` while you work; `common legged` before you push |
    | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `utils/` (but its quadrotor-only folders above), `star_nav_console/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
@@ -109,18 +123,18 @@ The summary lists the steps under their group. Logs are in
 |---|---|
 | `PASS` | Every check below held. With `--repeat N`: in all N runs. |
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
-| `SKIP` | A legged mission whose robot or path set is not downloaded, or a console mission without gRPC for Python. Not a pass. |
+| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission without gRPC for Python, or `lite-ros2` and `lite3-lite-ros2` without Docker or the ROS 2 image. Not a pass. |
 
-`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit` and `frontier-unit` pass when
+`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit`, `lite-unit`, `lite-ros2` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
 
 ### The waypoint mission
 
-`sim`, `mujoco-depth`, `mujoco-lidar`, `lite3` and `t1` run the same mission
-and the same test (`sim_smoke_test.py`): 12 waypoints over 9 m x 9 m, lines
-3 m apart. Times are simulated time in MuJoCo.
+`sim`, `mujoco-depth`, `mujoco-lidar`, `lite3`, `lite3-lite` and `t1` run
+the same mission and the same test (`sim_smoke_test.py`): 12 waypoints over
+9 m x 9 m, lines 3 m apart. Times are simulated time in MuJoCo.
 
-| Check | `sim` | `mujoco-depth`, `mujoco-lidar` | `lite3`, `t1` |
+| Check | `sim` | `mujoco-depth`, `mujoco-lidar` | `lite3`, `lite3-lite`, `t1` |
 |---|---|---|---|
 | The mission reaches `FINISH` within | 180 s | 180 s | 420 s |
 | Waypoints started | 12 of 12 | 12 of 12 | 12 of 12 |
@@ -145,6 +159,36 @@ The quadrotor in MuJoCo is also checked against the simulator's obstacles
 | Occupied voxels of the inflated map farther than 0.45 m from any obstacle | 1 % at most | 1 % at most |
 | Lidar points farther than 2 cm from any surface | | 0.1 % at most |
 | Pillars within 2.5 m of the quadrotor that are in the map | | 95 % at least |
+
+### The lite planner under ROS 2
+
+`lite3-lite-ros2` runs `planner/lite/test/ros2_mission.sh --mission` in the
+ROS 2 container: the Lite3 in the house, the simulator's bridge
+(`lite_sim_bridge.py`), the planner from its launch file with the Lite3's
+settings and `use_sim_time:=true`, and a checker that is a plain rclpy node
+(`planner/lite/test/ros2_live.py`), so that what it sees is what any other
+ROS 2 node sees. Every time is simulated time, from the bridge's `/clock`.
+
+| Part | What must hold |
+|---|---|
+| Build and tests | As `lite-ros2` |
+| Topics | The checker sends its first goal when the planner has subscribed to it (a goal is sent once, and its topic is not latched). `/odom` reaches a reliable subscriber; `/lite_nav/state`, `/lite_nav/map` and `/lite_nav/route` are offered latched (transient local) and reliable, `/cmd_vel` reliable; the planner asks for `/odom` and `/cloud` best effort |
+| Parameters | 9 of the planner's, read through its parameter service, have the value and the type the profile, the launch file or the default gives them (`use_sim_time` true among them) |
+| Commands without a goal | 54 to 66 in 3 s (20 Hz), all a stop, stamped within 0.1 s of `/clock`; state `idle` |
+| A person's command | A turn at 0.6 rad/s goes out as it came in and nothing else does (state `manual`); 0.3 m/s forward where the way is free is not refused and walks the robot more than 0.5 m; the planner is back (`idle`) afterwards. Towards the wall 0.55 m ahead of the start: 10 messages in a row say `manual_blocked`, the command sent is a stop, and the robot's centre stays more than its half length from the wall |
+| A goal as RViz sends it, 2.5 m away | `arrived` within 60 s and within 0.3 m; `moving` on the way; a route in the map's frame that ends at the goal; no command faster than `max_vel` (0.6 m/s) and one faster than 0.3 m/s; the latched map is 50 m x 50 m in 0.1 m cells with more than 100 obstacle cells |
+| A goal 0.3 m ahead of the standing robot | `arrived` within 15 s, the robot more than 0.05 m from where it stood and within 0.25 m of the goal; no command to walk below the Lite3's `min_vel` (0.25 m/s: its walking policy stands still on 0.2 m/s or less) |
+| A goal replaced on the way | The robot arrives at the new one and comes no nearer than 0.6 m to the old one |
+| The mission | `lite_goto.py`: the 12 waypoints of `lite3_smoke.test`, each within 0.3 m in 60 s |
+| A goal outside the house | `unreachable` within 90 s, the robot inside the house, between y = 4.0 m and 5.3 m (the wall is at 5.5 m); every command of the next 2 s is a stop |
+| The watchdogs | With the bridge stopped: `no_odometry` within 2 s, and stops still sent at 20 Hz (34 to 46 in 2 s). Odometry from a best-effort publisher is taken (`no_scan` next), and scans from one are (the state leaves `no_scan`) |
+| The end | The bridge exits with 0 on SIGTERM; `ros2 launch` on Ctrl-C exits with 0 and reports that the planner finished cleanly; no Python traceback in the planner's or the bridge's log |
+| Contacts with obstacles | 0, by the simulator's count, over all of it |
+
+The checks at the start count on where the house's walls are from the
+robot's start, so the simulator has to be new for the run; the step starts
+one each time. By hand: start the simulator as the script's header says,
+then the `docker run` line there.
 
 ### Frontier exploration
 
@@ -215,6 +259,7 @@ sign they leave, so that a failed step can be told apart from a new fault.
 
 | Type | Steps | Fault | Sign in the log | How often | State |
 |---|---|---|---|---|---|
+| `aerial` | `sim` | The lightweight simulator's forest has a ring next to the quadrotor's start: EGO cannot plan out of it | `ERROR! the drone is in obstacle. This should not happen.` within a second of the first goal, and every waypoint times out with the quadrotor about 0.2 m from its start | 1 of 4 runs on 2026-12-07 (not a measured rate); the forest is new on every run, and `rostest star_nav_bringup sim_smoke.test map_seed:=1328909892` repeats it | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
 | `legged` | `t1` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission) | Open; [HUMANOID.md](HUMANOID.md#limitations) |
 | `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; or, down on the steps themselves, `world:walk/step0(...) / lite3/TORSO...` and `lite3 fell at t=...`; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28). 1 of 11 (2026-12-02), on the steps | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
 
