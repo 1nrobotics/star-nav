@@ -6,6 +6,7 @@
            robot_type   planner
            aerial       ego   (the quadrotor)
            legged       cmu   (the Lite3 quadruped, the T1 humanoid)
+                        lite  (asked for by name: planner:=lite)
 
          Whatever the backend, it takes and gives the same things, so the
          simulator, the exploration manager, frontier exploration and the
@@ -34,8 +35,9 @@
          stops the launch with a KeyError naming it: aerial:cmu (the cmu
          backend is the ground version of CMU's planner; its aerial version
          is not in this repository), legged:ego (the EGO planner plans a
-         quadrotor's flight). -->
-    <arg name="backend" value="$(eval {'aerial:auto': 'ego', 'aerial:ego': 'ego', 'legged:auto': 'cmu', 'legged:cmu': 'cmu'}[arg('robot_type') + ':' + arg('planner')])"/>
+         quadrotor's flight), aerial:lite (the lite planner steers a robot
+         on the floor). -->
+    <arg name="backend" value="$(eval {'aerial:auto': 'ego', 'aerial:ego': 'ego', 'legged:auto': 'cmu', 'legged:cmu': 'cmu', 'legged:lite': 'lite'}[arg('robot_type') + ':' + arg('planner')])"/>
 
     <!-- Topics, without their /drone_<id>_ prefix -->
     <arg name="odom_topic"/>
@@ -93,6 +95,13 @@
     <arg name="cmu_path_scale" default="1.0"/>
     <arg name="cmu_min_path_scale" default="0.5"/>
     <arg name="cmu_turn_room" default="0.0"/>
+
+    <!-- Options of the lite backend (planners/lite.xml): the highest step
+         the robot walks up (m), the room it is given before a turn on the
+         spot (m; 0: none), and the slowest it is sent to walk (m/s) -->
+    <arg name="lite_max_step" default="0.09"/>
+    <arg name="lite_turn_room" default="0.0"/>
+    <arg name="lite_min_vel" default="0.1"/>
 
     <param name="/planner/backend" value="$(arg backend)"/>
     <param name="/planner/robot_type" value="$(arg robot_type)"/>

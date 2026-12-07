@@ -66,7 +66,9 @@
                     stands)
          max_step: the highest step that is walkable (frontier exploration)
          obstacles_inflation: clearance frontier exploration keeps
-         max_vel: speed the planner walks it at (m/s; at most its max_speed) -->
+         max_vel: speed the planner walks it at (m/s; at most its max_speed)
+         min_vel: the slowest the lite planner sends it to walk (m/s): above
+                  the speed below which its walking policy stands still -->
     <arg name="altitude"/>
     <arg name="lidar_offset"/>
     <arg name="robot_length"/>
@@ -77,6 +79,7 @@
     <arg name="max_step"/>
     <arg name="obstacles_inflation"/>
     <arg name="max_vel"/>
+    <arg name="min_vel" default="0.1"/>
 
     <arg name="drone_id" default="0"/>
     <arg name="obj_num" default="10"/>
@@ -113,8 +116,8 @@
          docs/SIMULATION.md) -->
     <arg name="lidar" default="uniform"/>
     <arg name="world" default="house"/>
-    <!-- auto (a legged robot's planner: cmu) or its name; see
-         docs/GROUND_PLANNING.md -->
+    <!-- auto (a legged robot's planner: cmu), cmu or lite; see
+         docs/PLANNER_INTERFACE.md -->
     <arg name="planner" default="auto"/>
     <!-- cmu: height above the ground from which a point is an obstacle, and
          the scale of its paths (clearance 0.45 m and length 3 m, times it) -->
@@ -220,6 +223,9 @@
         <arg name="cmu_path_scale" value="$(arg cmu_path_scale)"/>
         <arg name="cmu_min_path_scale" value="$(arg cmu_min_path_scale)"/>
         <arg name="cmu_turn_room" value="$(arg turn_room)"/>
+        <arg name="lite_max_step" value="$(arg max_step)"/>
+        <arg name="lite_turn_room" value="$(arg turn_room)"/>
+        <arg name="lite_min_vel" value="$(arg min_vel)"/>
         <!-- Waypoints at body height -->
         <arg name="altitude" value="$(arg altitude)"/>
         <arg name="max_vel" value="$(arg max_vel)"/>

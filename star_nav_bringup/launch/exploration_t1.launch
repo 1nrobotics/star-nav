@@ -38,6 +38,8 @@
     <!-- Lidar model (uniform or mid360); house or forest -->
     <arg name="lidar" default="uniform"/>
     <arg name="world" default="house"/>
+    <!-- auto (cmu), cmu or lite: docs/PLANNER_INTERFACE.md -->
+    <arg name="planner" default="auto"/>
     <arg name="exploration_width" default="9.0"/>
     <arg name="exploration_height" default="9.0"/>
     <arg name="line_spacing" default="3.0"/>
