@@ -14,7 +14,7 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 | House with the lidar: furniture, 12° ramp, 0.21 m platform, 7 cm steps | 12/12 waypoints, no contacts (65 of 65 runs, 2026-11-30) |
 | A turn on the spot next to an obstacle | A turn guard steps away first; no contact with an obstacle in 335 runs ([below](#a-turn-next-to-an-obstacle)) |
 | Frontier exploration (`explore:=frontier`) | Working in the house |
-| The lite planner (`planner:=lite`) | A second planner, by name: one Python package that runs under ROS 1 and ROS 2. House: 12/12 waypoints, no contacts in 10 of 10 runs under ROS 1 and 17 of 17 under ROS 2 (Humble; one of them under Jazzy; 2026-12-08; [below](#the-lite-planner)). The default stays the CMU planner |
+| The lite planner (`planner:=lite`) | A second planner, by name: one Python package that runs under ROS 1 and ROS 2. House: 12/12 waypoints, no contacts in 10 of 10 runs under ROS 1 and 19 of 19 under ROS 2 (Humble; two of them under Jazzy; 2026-12-08; [below](#the-lite-planner)). The same walk under both, for about twice the CPU under ROS 2 ([compared](#ros-1-and-ros-2-compared)). The default stays the CMU planner |
 | Depth camera | Not supported: the planner takes the lidar's scans |
 | Localisation | Simulator ground truth |
 | Steps above 8 cm | Not supported (blind policy) |
@@ -323,6 +323,8 @@ unless the row says otherwise, ground-truth odometry (times are simulated):
 | The same in `ros:jazzy-ros-base` (`STAR_NAV_ROS2_IMAGE`) | 2 (Jazzy) | 1 | Passed: the same checks, 150.5 s |
 | The same with the simulator's Mid-360 pattern (`--lidar-model mid360`, by hand) | 2 (Humble) | 1 | Passed: the same checks, 151.5 s, 0 contacts |
 | `lite3_smoke.test planner:=lite` with the fixes (`--repeat 3 lite3-lite`, and once in a run of the whole test script), 2026-12-08 | 1 | 4 | 4 passed: 12/12, 0 contacts, 156 to 157 s |
+| `lite-ros2` and `lite3-lite-ros2` once more, on the pushed branch, 2026-12-08 | 2 (Humble, Jazzy) | 2 (1 each) | 2 passed: 57 checks, 12/12 waypoints in 151.4 s and 151.0 s, 0 contacts |
+| The bridge, the planner and `lite_goto.py` alone under each ROS ([compared below](#ros-1-and-ros-2-compared)), 2026-12-08 | 1, 2 (Humble), 2 (Jazzy) | 9 (3 each) | In all 9: 12/12 waypoints, 0 contacts |
 
 Faults the ROS 2 checks found, and what was done (2026-12-07 and 2026-12-08):
 
@@ -337,9 +339,9 @@ Faults the ROS 2 checks found, and what was done (2026-12-07 and 2026-12-08):
 What these runs do not show:
 
 - **Few runs.** The CMU planner's turn guard has 335 runs behind it, the
-  lite planner's 29 missions (11 on 2026-12-07, 18 on 2026-12-08), none with
+  lite planner's 40 missions (11 on 2026-12-07, 29 on 2026-12-08), none with
   a contact. The fault the guard was made for (a leg against an obstacle in
-  a turn on the spot, [above](#a-turn-next-to-an-obstacle)) is rare; 29 runs
+  a turn on the spot, [above](#a-turn-next-to-an-obstacle)) is rare; 40 runs
   do not show that the lite planner's own guard prevents it.
 - **Generated houses** (`world:=rooms`): not run. The Mid-360 pattern: one
   run, under ROS 2; `lidar:=mid360` under ROS 1 not run.
@@ -347,21 +349,68 @@ What these runs do not show:
   exploration and the T1 were not run under ROS 2; there is no ROS 2
   version of the mission's other nodes (waypoints, console), only of the
   planner, its bridge and `lite_goto.py`.
-- **CPU under ROS 2** was not measured properly: one look showed about a
-  third of a core for the planner and an eighth for the bridge while the
-  robot stood.
+- **The comparison of ROS 1 and ROS 2**
+  ([below](#ros-1-and-ros-2-compared)): three runs each, on one computer
+  (i7-12700H under the `powersave` governor, which may raise every share),
+  in containers, with ROS 2's default middleware (Fast DDS). Not on a
+  robot's computer and not at a robot's message rates.
 - **A real robot.** The lidar here sees all round and gives its scans in
   the world frame, the odometry is the simulator's, and the walking policy
   is the Lite3's. A robot with a Mid-360, a lidar SLAM and its vendor's
   gait is the next step, on a hardware branch ([HARDWARE.md](HARDWARE.md)).
-- **ROS 2 Jazzy**: one run. ROS 2 on the host and other distributions:
-  not run.
+- **ROS 2 Jazzy**: two runs of the test and three of the comparison. ROS 2
+  on the host and other distributions: not run.
 - **The T1's slowest walk** was not measured; it keeps `min_vel` 0.1 m/s.
 
 It is slower than the CMU planner on the mission by about 17 s. Why was
 not measured; it turns on the spot where its route leaves in another
 direction, where the CMU planner walks a curve. Its own limits (a world that stands still, unknown space taken as free, a
 map of fixed size) are in its README.
+
+### ROS 1 and ROS 2 compared
+
+The same three nodes under each ROS: `lite_sim_bridge.py`, the planner and
+`lite_goto.py` with the 12 waypoints of `lite3_smoke.test`, in a container
+of that ROS on four cores, the simulator on the host on four others. The
+robot stands for 30 s, then walks the mission. Three runs each on
+2026-12-08, with a script that is not in this repository: a stopwatch round
+the planner's callbacks, and every process's CPU time and memory read from
+`/proc`. Shares are of one core, means of the three runs, during the
+mission unless the row says otherwise.
+
+| | ROS 1 Noetic (Python 3.8) | ROS 2 Humble (Python 3.10) | ROS 2 Jazzy (Python 3.12) |
+|---|---|---|---|
+| Waypoints and contacts, 3 runs | 12/12, 0 | 12/12, 0 | 12/12, 0 |
+| The 12 waypoints' times, summed | 153.5 to 154.0 s | 153.5 to 154.0 s | 153.0 to 154.2 s |
+| Commands | 20.00 Hz | 20.00 Hz | 20.00 Hz |
+| Time between two commands: 99 in 100 within, longest | 53 ms, 61 ms | 62 ms, 66 ms | 62 ms, 65 ms |
+| Scans the planner took | all (10.00 Hz) | all | all |
+| Planner, standing / mission | 12.3 % / 12.4 % | 33.2 % / 35.3 % | 29.7 % / 32.0 % |
+| of it the planner's callbacks | 6.4 % | 6.7 % | 5.2 % |
+| Bridge | 19.9 % | 13.7 % | 13.8 % |
+| `lite_goto.py` | 4.9 % | 22.2 % | 21.1 % |
+| The three together | 37.7 % (with `rosmaster` and `rosout`) | 71.2 % | 66.9 % |
+| Memory: planner, bridge | 57 MB, 53 MB | 75 MB, 66 MB | 87 MB, 79 MB |
+
+- **The robot does the same.** Each waypoint's time is within 1 s across
+  the nine runs (`lite_goto.py` counts in steps of 0.5 s).
+- **The planner's own code costs the same.** A scan takes 2.4 ms and a
+  route 2.3 ms under Noetic and under Humble (1.5 ms and 1.7 ms under
+  Jazzy, with its newer Python and numpy); the longest route took 22 ms.
+- **What ROS 2 adds is the taking of a message in rclpy**: about 0.5 ms
+  each on this computer. The simulator's odometry comes at about 245 Hz,
+  and the bridge sends `/clock` as often. Under Humble with the robot
+  standing (one run, 20 to 30 s each): a node that takes the odometry and
+  does nothing with it, 13.9 % of a core, and 18.7 % on the simulator's
+  clock; the planner 33.4 %, and 25.1 % off the simulator's clock.
+  `lite_goto.py` takes the same two topics.
+- **The bridge costs less under ROS 2.** It sends where the others take;
+  why it is cheaper was not looked into.
+- **On a robot** a lidar SLAM gives odometry at about 10 Hz and there is
+  no `/clock`, so ROS 2 should cost much less there. That is not measured.
+- Under ROS 1 the bridge needs `python3-zmq` as it does under ROS 2; this
+  computer's ROS 1 has none, so ROS 1 ran in a container too
+  (`ros:noetic-ros-core-focal`).
 
 ## Limitations
 

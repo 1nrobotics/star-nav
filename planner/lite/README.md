@@ -202,6 +202,10 @@ these are the steps `lite-unit`, `lite-ros2`, `lite3-lite` and
 - **Python.** A new route takes a few ms across open floor; up to 0.4 s when the
   whole 50 x 50 m grid has to be searched (a goal that cannot be reached).
   Commands go out at 20 Hz from another thread and do not wait for it.
+  In the simulation the node took an eighth of a core under ROS 1 and a
+  third under ROS 2, for the same walk: rclpy takes about 0.5 ms for each
+  message, and the simulator sends odometry at 245 Hz
+  ([docs/QUADRUPED.md](../../docs/QUADRUPED.md#ros-1-and-ros-2-compared)).
 - **A robot that does not walk slowly needs `min_vel`.** The simulated
   Lite3's walking policy stands still on a command of 0.2 m/s or less, in
   any direction (measured, [docs/QUADRUPED.md](../../docs/QUADRUPED.md#measured)).
