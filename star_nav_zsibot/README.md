@@ -217,6 +217,8 @@ speed is in proportion to the stick; the speeds themselves.
 
 ## Not known, not done
 
+What is left to do, in order: [TODO.md](TODO.md).
+
 - Anything about the real dog's behaviour (the list above).
 - The dog's model, and the Ubuntu and ROS versions of its computer.
 - The dog's box, step height and slowest walk (`config/zsl1_lite.yaml` says
