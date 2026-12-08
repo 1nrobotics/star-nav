@@ -35,6 +35,15 @@
 #   lite3-lite-ros2  the Lite3 in the house with the lite planner under
 #            ROS 2: the simulator here, the nodes in that container
 #            (ros2_mission.sh --mission)
+#   zsibot-unit  unit tests of the driver for Zhishen's dog
+#            (star_nav_zsibot/test/test_driver.py): its rules, without ROS,
+#            the SDK or a robot
+#   zsibot-ros2  that driver built with Zhishen's SDK under ROS 2, in the
+#            container, and tested against a fake dog
+#            (star_nav_zsibot/test/ros2_zsibot.sh); no network
+#   lite3-zsibot-ros2  the Lite3 in the house with the lite planner, walked
+#            through that driver, the SDK and the fake dog
+#            (ros2_zsibot.sh --mission)
 #   lite3    lite3_smoke.test: Lite3 in the house
 #   lite3-lite  lite3_smoke.test planner:=lite: the same mission with the
 #            lite planner
@@ -55,7 +64,10 @@
 # installed (docs/CONSOLE.md), lite-ros2 and lite3-lite-ros2 when Docker or
 # the ROS 2 image (${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}) is not there.
 # lite3-lite-ros2 needs python3-zmq in the container: it installs it with
-# apt in each run (network), unless the image has it. Logs:
+# apt in each run (network), unless the image has it; lite3-zsibot-ros2 the
+# same. zsibot-ros2 and lite3-zsibot-ros2 are also skipped when Zhishen's SDK
+# is not fetched (star_nav_zsibot/scripts/fetch_zsibot_sdk.sh). No step
+# talks to a robot. Logs:
 # ${STAR_NAV_TEST_LOG_DIR:-/tmp/star_nav_tests}.
 
 set -uo pipefail
@@ -69,7 +81,9 @@ mkdir -p "${logs}"
 
 common=(lint build launch pytest console-unit)
 aerial=(unit sim mujoco mujoco-frontier console-sim)
-legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3)
+legged=(cmu-unit lite-unit lite-ros2 zsibot-unit zsibot-ros2 lite3 lite3-lite lite3-lite-ros2
+  lite3-zsibot-ros2 t1 frontier console-lite3)
+zsibot_sdk="${STAR_NAV_ZSIBOT_SDK_DIR:-${cache}/zsibot_sdk}"
 ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
 
 repeat=1
@@ -103,7 +117,7 @@ fi
 group_of() {
   case "$1" in
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
-    cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
+    cmu-unit|lite-unit|lite-ros2|zsibot-unit|zsibot-ros2|lite3|lite3-lite|lite3-lite-ros2|lite3-zsibot-ros2|t1|frontier|console-lite3)
       echo legged ;;
     *) echo common ;;
   esac
@@ -230,18 +244,31 @@ ros2_ready() {
   fi
 }
 
-# ros2_mission <name>: the Lite3's mission with the lite planner under ROS 2,
+# zsibot_ready <name>: whether a step with Zhishen's SDK can run; if not, it
+# is recorded as skipped
+zsibot_ready() {
+  if [[ ! -f "${zsibot_sdk}/include/zsibot_sdk/zsibot_api.h" ]]; then
+    record "$1" SKIP "(no SDK: star_nav_zsibot/scripts/fetch_zsibot_sdk.sh)"
+    return 1
+  fi
+}
+# What the container needs for it
+zsibot_mount=(-v "${zsibot_sdk}:/zsibot_sdk:ro" -e STAR_NAV_ZSIBOT_SDK_DIR=/zsibot_sdk)
+
+# ros2_mission <name> <script> [docker run's arguments]: the Lite3's mission
+# under ROS 2 by that script of the repository (it is given --mission),
 # ${repeat} times. The simulator runs here and is new for each run; the
 # nodes run in the ROS 2 container, on this computer's network
 ros2_mission() {
-  local name="$1" i j log sim container="star_nav_${1}_$$" passed=0 note
+  local name="$1" script="$2" i j log sim container="star_nav_${1}_$$" passed=0 note
+  shift 2
   for ((i = 1; i <= repeat; i++)); do
     log="${logs}/${name}.log"
     if [[ ${repeat} -gt 1 ]]; then
       log="${logs}/${name}.${i}.log"
-      echo "== ${name}, run ${i} of ${repeat}: ros2_mission.sh --mission in ${ros2_image}"
+      echo "== ${name}, run ${i} of ${repeat}: ${script##*/} --mission in ${ros2_image}"
     else
-      echo "== ${name}: ros2_mission.sh --mission in ${ros2_image}"
+      echo "== ${name}: ${script##*/} --mission in ${ros2_image}"
     fi
     "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" --robot lite3 --world house \
       --map-size 50 50 --sensor lidar --no-viewer >"${log%.log}.sim.log" 2>&1 &
@@ -254,8 +281,8 @@ ros2_mission() {
       echo "The simulator did not start (is another one running?):"
       tail -n 5 "${log%.log}.sim.log"
     elif timeout 1200 docker run --rm --name "${container}" --network host \
-        -v "${repo}:/star-nav:ro" "${ros2_image}" \
-        /star-nav/planner/lite/test/ros2_mission.sh --mission >"${log}" 2>&1; then
+        -v "${repo}:/star-nav:ro" "$@" "${ros2_image}" \
+        "/star-nav/${script}" --mission >"${log}" 2>&1; then
       passed=$((passed + 1))
     else
       tail -n 30 "${log}"
@@ -383,7 +410,24 @@ for step in "${steps[@]}"; do
       ;;
     lite3-lite-ros2)
       if downloaded lite3-lite-ros2 lite3 lite && ros2_ready lite3-lite-ros2; then
-        ros2_mission lite3-lite-ros2
+        ros2_mission lite3-lite-ros2 planner/lite/test/ros2_mission.sh
+      fi
+      ;;
+    zsibot-unit)
+      run zsibot-unit python3 -B "${repo}/star_nav_zsibot/test/test_driver.py"
+      ;;
+    zsibot-ros2)
+      # No network: the SDK's library is the vendor's binary, and the test
+      # needs none
+      if ros2_ready zsibot-ros2 && zsibot_ready zsibot-ros2; then
+        run zsibot-ros2 docker run --rm --init --network none -v "${repo}:/star-nav:ro" \
+          "${zsibot_mount[@]}" "${ros2_image}" /star-nav/star_nav_zsibot/test/ros2_zsibot.sh
+      fi
+      ;;
+    lite3-zsibot-ros2)
+      if downloaded lite3-zsibot-ros2 lite3 lite && ros2_ready lite3-zsibot-ros2 &&
+         zsibot_ready lite3-zsibot-ros2; then
+        ros2_mission lite3-zsibot-ros2 star_nav_zsibot/test/ros2_zsibot.sh --init "${zsibot_mount[@]}"
       fi
       ;;
     lite3|t1)
