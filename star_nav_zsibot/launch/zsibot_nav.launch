@@ -1,0 +1,42 @@
+<launch>
+    <!-- Zhishen's dog with Star Nav's lite planner, under ROS 1: the driver
+         (velocity commands to the robot through the vendor's SDK) and the
+         planner. Its ROS 2 twin is zsibot_nav.launch.py.
+
+         roslaunch star_nav_zsibot zsibot_nav.launch odom:=/Odometry cloud:=/cloud_registered frame:=camera_init driver_profile:=/path/to/zsibot.yaml
+
+         The lidar's driver and the SLAM that give "odom" and "cloud" are
+         not started here. Read ../README.md before the first start on the
+         robot. -->
+    <!-- nav_msgs/Odometry and sensor_msgs/PointCloud2, both in "frame" -->
+    <arg name="odom" default="/Odometry"/>
+    <arg name="cloud" default="/cloud_registered"/>
+    <arg name="frame" default="camera_init"/>
+    <arg name="goal" default="/move_base_simple/goal"/>
+    <arg name="cmd_vel" default="/cmd_vel"/>
+    <arg name="cmd_manual" default="/cmd_vel_manual"/>
+    <!-- The planner's settings for this robot -->
+    <arg name="profile" default="$(find star_nav_zsibot)/config/zsl1_lite.yaml"/>
+    <!-- The driver's: a copy of config/zsibot.yaml with the speeds measured
+         on the robot. Empty: defaults, with which the robot is not moved -->
+    <arg name="driver_profile" default=""/>
+    <arg name="robot_ip" default="192.168.234.1"/>
+    <!-- false: the driver alone -->
+    <arg name="planner" default="true"/>
+
+    <node pkg="star_nav_zsibot" type="zsibot_driver_node.py" name="zsibot_driver" output="screen">
+        <remap from="cmd_vel" to="$(arg cmd_vel)"/>
+        <param name="profile" value="$(arg driver_profile)"/>
+        <param name="robot_ip" value="$(arg robot_ip)"/>
+    </node>
+
+    <include if="$(arg planner)" file="$(find star_nav_lite)/launch/lite_nav.launch">
+        <arg name="odom" value="$(arg odom)"/>
+        <arg name="cloud" value="$(arg cloud)"/>
+        <arg name="frame" value="$(arg frame)"/>
+        <arg name="goal" value="$(arg goal)"/>
+        <arg name="cmd_vel" value="$(arg cmd_vel)"/>
+        <arg name="cmd_manual" value="$(arg cmd_manual)"/>
+        <arg name="profile" value="$(arg profile)"/>
+    </include>
+</launch>

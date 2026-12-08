@@ -1,0 +1,71 @@
+# The settings of Star Nav's driver for Zhishen's dog: copy this file, put in
+# what was measured on your robot, and give the node the copy:
+#
+#   rosrun star_nav_zsibot zsibot_driver_node.py _profile:=/path/to/zsibot.yaml
+#   ros2 run star_nav_zsibot zsibot_driver_node.py --ros-args -p profile:=/path/to/zsibot.yaml
+#
+# Every setting is here with its default. A parameter given to the node
+# replaces the value of this file. Speeds in m/s, turn rates in rad/s, times
+# in s.
+
+# -- The sticks --------------------------------------------------------------
+# The SDK moves the robot with the remote's sticks (-1 to 1), not with a
+# velocity. These are the speeds a full stick gives at ``speed_level``:
+# forward, to the side, turning. scripts/zsibot_calibrate.py measures them.
+# 0: not measured. While one of them is 0 the driver does not move the robot
+full_forward: 0.0
+full_sideways: 0.0
+full_turn: 0.0
+# No stick is pushed further than this, whatever velocity is asked for (the
+# robot then walks the same curve, slower). zsibot_link holds the same limit
+max_stick: 0.5
+# The robot's speed level: slow, normal or fast. The driver asks for it and
+# does not walk at another one, since the three speeds above are for this
+# one. "": whatever level the robot has
+speed_level: slow
+
+# -- The control -------------------------------------------------------------
+# Ask the robot for the control when the driver starts. false: on the
+# command "go"
+take_control: true
+# The request again after this long, for this long; then the driver waits
+# for "go"
+ask_period: 1.0
+ask_timeout: 10.0
+# Stand up once the control is there. false: on the command "stand"
+stand_on_start: false
+# Ask for the robot's move mode once it stands (CMD_MOVE_MODE). Whether the
+# robot walks without it is not in the SDK's documents: try it with the
+# vendor's example first (README.md)
+move_mode: false
+# The request to stand up, or for the move mode, again after this long
+mode_period: 5.0
+# The control modes the robot is sent sticks in: stand_up, move,
+# balance_stand
+walk_modes: stand_up move balance_stand
+# Give the control back to the remote when the driver ends
+release_on_exit: true
+
+# -- Safety ------------------------------------------------------------------
+# A velocity command older than this is a stop
+cmd_timeout: 0.3
+# zsibot_link stops the robot by itself when the driver gives it no sticks
+# for this long (the driver hangs), and when the driver is gone
+hold: 0.3
+
+# -- The node ----------------------------------------------------------------
+# zsibot_link, the program with the SDK in it. "": the one the workspace built
+link: ""
+# The robot's address and port, and the port this computer listens on (the
+# SDK's defaults)
+robot_ip: 192.168.234.1
+send_port: 8081
+recv_port: 8080
+# Sticks a second
+rate: 20.0
+# cmd_vel as geometry_msgs/TwistStamped; false: geometry_msgs/Twist
+cmd_stamped: true
+# The robot's own odometry (legs and IMU) on ~odom, in this frame. For
+# looking at; the planner takes the lidar SLAM's
+publish_odom: false
+odom_frame: odom

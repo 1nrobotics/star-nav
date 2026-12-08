@@ -1,0 +1,23 @@
+# The lite planner's settings for Zhishen's L1 dog with feet (ZSL-1): a
+# profile for star_nav_lite (planner/lite/config/example.yaml has every
+# setting and what it means).
+#
+# NOT MEASURED ON THE ROBOT. The box is an estimate from the vendor's URDF
+# (zsibot/genisom_model, zsl-1: hip axes 0.35 m apart along the body and
+# 0.32 m across it, legs 0.41 m long), with room for the body's ends and the
+# feet. Measure your robot with its lidar mounted, and put the numbers in.
+robot_length: 0.6
+robot_width: 0.4
+# Above the ground, the lidar on its back included
+robot_height: 0.55
+robot_radius: 0.25
+turn_room: 0.45
+# The highest step it is sent over: not tried
+max_step: 0.05
+# Slow, until the robot has been seen to follow its commands
+max_vel: 0.4
+max_turn: 0.5
+# The slowest command the robot walks on: not measured. A robot that stands
+# still on a small command never arrives; raise this then
+min_vel: 0.1
+clearance: 0.5

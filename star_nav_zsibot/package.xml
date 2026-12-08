@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>star_nav_zsibot</name>
+  <version>0.1.0</version>
+  <description>
+    Star Nav's driver for Zhishen's dogs: velocity commands to the robot
+    through the vendor's L1 SDK (fetched, not part of this package), with the
+    robot's control right, stand-up and stop commands. One package that
+    builds and runs under ROS 1 (catkin) and ROS 2 (ament).
+  </description>
+
+  <maintainer email="dev@1nrobotics.com">1nRobotics</maintainer>
+
+  <license>MIT</license>
+
+  <buildtool_depend condition="$ROS_VERSION == 1">catkin</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake_python</buildtool_depend>
+
+  <exec_depend>star_nav_lite</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">rospy</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">rclpy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <export>
+    <build_type condition="$ROS_VERSION == 1">catkin</build_type>
+    <build_type condition="$ROS_VERSION == 2">ament_cmake</build_type>
+  </export>
+</package>
