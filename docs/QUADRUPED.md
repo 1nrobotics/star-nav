@@ -412,6 +412,33 @@ mission unless the row says otherwise.
   computer's ROS 1 has none, so ROS 1 ran in a container too
   (`ros:noetic-ros-core-focal`).
 
+## A real quadruped: Zhishen's dog
+
+The branch `hardware/zsibot` has a driver from the lite planner's `/cmd_vel`
+to a Zhishen (智身) L1 quadruped through the vendor's SDK: the package
+`star_nav_zsibot` ([its README](../star_nav_zsibot/README.md)). **It has not
+run on a robot.** What was tested, 2026-12-08, is the chain without the dog:
+
+- The SDK moves the robot with the remote's sticks and has no velocity
+  command, so the driver needs the speed of a full stick measured on the
+  robot, and does not move the robot without it. The SDK's library links on
+  Ubuntu 22.04 or later only: on the robot the driver runs under ROS 2.
+- With the vendor's library in the loop and a stand-in for the dog
+  (`test/fake_dog.py`, UDP on the same computer): the driver takes the
+  control, stands the robot up, walks it, and the stand-in gets zero sticks
+  within 0.5 s when the driver is killed. The library sends no emergency
+  stop while a person has the control with the remote.
+- `lite3-zsibot-ros2`: the simulated Lite3 walked the 12 waypoints of
+  `lite3_smoke.test` with the lite planner under ROS 2 Humble, its velocity
+  going through the driver, the SDK and the stand-in to the simulator: all
+  12 reached, 0 contacts with obstacles, in 154 and 155 s of simulated time
+  (2 runs). This is the Lite3's walk, not the dog's.
+
+Not known: what the real dog does with the same packets (whether it needs
+its move mode, what it does when the sticks stop coming, its speed at a
+stick), its sizes, and how it walks on a slow command. The package's README
+has the order of the first tests on the robot.
+
 ## Limitations
 
 - **Lidar only.** The CMU planner's terrain analysis takes lidar scans;
@@ -509,7 +536,9 @@ mission unless the row says otherwise.
    higher steps.
 5. **Hardware**: a Lite3 hardware branch (`hardware/*`) once the above
    are done.
-6. **The lite planner on a real quadruped**: a hardware branch with the
-   robot's lidar SLAM and a driver from `/cmd_vel` to the vendor's motion
-   interface ([HARDWARE.md](HARDWARE.md#a-walking-or-wheeled-robot)); then
-   the same missions on the floor, starting at low speed.
+6. **The lite planner on a real quadruped**: the driver from `/cmd_vel` to
+   Zhishen's dog is on `hardware/zsibot`
+   ([above](#a-real-quadruped-zhishens-dog)), untested on the robot. Next:
+   its first tests on the dog, the calibration of the sticks, the robot's
+   lidar SLAM (Mid-360), then the same missions on the floor, starting at
+   low speed.

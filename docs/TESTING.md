@@ -63,16 +63,19 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
 | | `lite-unit` | `planner/lite/test/`: the lite planner without ROS (`test_core.py`: map, route, velocity; `test_node.py`: its node walking a simulated robot through rooms), then its messages under ROS 1 (`test_convert.py`) | 10 s |
 | | `lite-ros2` | `planner/lite/test/ros2_mission.sh` in a ROS 2 container: the lite planner built with colcon; the same three tests with ROS 2's Python and messages; its layer on rclpy (`test_ros2_bus.py`); and the planner started alone from its launch file, which has to warn that it has no odometry and end cleanly on Ctrl-C | 20 s |
+| | `zsibot-unit` | `star_nav_zsibot/test/test_driver.py`: the rules of the driver for Zhishen's dog (when it asks for the control, when it sends sticks, the stop), without ROS, the SDK or a robot | seconds |
+| | `zsibot-ros2` | `star_nav_zsibot/test/ros2_zsibot.sh` in the ROS 2 container, without network: the driver and the lite planner built with colcon, `zsibot_link` with Zhishen's SDK in it; `test_driver.py`; `test_link.py` (the driver, `zsibot_link` and a fake dog over UDP on this computer); the driver's node from its launch file, alone and with the fake dog ([below](#the-driver-for-zhishens-dog)) | 90 s |
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
 | | `lite3-lite` | `lite3_smoke.test planner:=lite`: the same mission with the lite planner | 3 min |
 | | `lite3-lite-ros2` | `ros2_mission.sh --mission`: the Lite3 in the house with the lite planner under ROS 2, the simulator on this computer and the nodes in the ROS 2 container ([below](#the-lite-planner-under-ros-2)) | 4 min |
+| | `lite3-zsibot-ros2` | `ros2_zsibot.sh --mission`: all of `zsibot-ros2`, then the Lite3 in the house with the lite planner, its velocity going through the driver, the SDK and the fake dog to the simulator | 5 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 | | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
-the lite planner's steps 2026-12-08); everything takes about 20 minutes
-there. A mission that fails takes longer: its waypoints time out one after
+the lite planner's steps and the three of the driver for Zhishen's dog
+2026-12-08); everything but those three takes about 20 minutes there. A mission that fails takes longer: its waypoints time out one after
 the other (a `t1` in which the T1 fell: 7 min).
 
 `lite-ros2` and `lite3-lite-ros2` need Docker and a ROS 2 image (`docker
@@ -81,6 +84,10 @@ pull ros:humble-ros-base`; another one with `STAR_NAV_ROS2_IMAGE`).
 it; the container is on this computer's network (`--network host`) with
 `ROS_LOCALHOST_ONLY=1`. The container needs `python3-zmq`: with the plain
 image the script installs it with apt in each run, which needs the network.
+`lite3-zsibot-ros2` is run the same way. It and `zsibot-ros2` also need
+Zhishen's SDK (`star_nav_zsibot/scripts/fetch_zsibot_sdk.sh`, once), which
+the container gets read-only. No step talks to a robot: the fake dog is at
+127.0.0.1 on ports that are not the SDK's.
 
 ```bash
 ./scripts/run_local_tests.sh                    # everything
@@ -105,6 +112,7 @@ The summary lists the steps under their group. Logs are in
    | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `utils/uav_simulator/`, `utils/rviz_gcs_plugin/`, `config/star_nav.rviz` | `common aerial` |
    | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch`, `config/star_nav_legged.rviz` | `common legged` |
    | `planner/lite/`, `launch/planners/lite.xml` | `common lite-unit lite-ros2 lite3-lite lite3-lite-ros2` while you work; `common legged` before you push |
+   | `star_nav_zsibot/` | `common zsibot-unit zsibot-ros2 lite3-zsibot-ros2` while you work; `common legged` before you push |
    | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `utils/` (but its quadrotor-only folders above), `star_nav_console/` | everything |
    | Shell scripts | `lint` |
    | Documentation, `site/` | nothing; `launch` when launch commands changed |
@@ -123,9 +131,9 @@ The summary lists the steps under their group. Logs are in
 |---|---|
 | `PASS` | Every check below held. With `--repeat N`: in all N runs. |
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
-| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission without gRPC for Python, or `lite-ros2` and `lite3-lite-ros2` without Docker or the ROS 2 image. Not a pass. |
+| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission without gRPC for Python, or `lite-ros2`, `lite3-lite-ros2`, `zsibot-ros2` and `lite3-zsibot-ros2` without Docker or the ROS 2 image, the last two also without Zhishen's SDK. Not a pass. |
 
-`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit`, `lite-unit`, `lite-ros2` and `frontier-unit` pass when
+`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit`, `lite-unit`, `lite-ros2`, `zsibot-unit` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
 
 ### The waypoint mission
@@ -189,6 +197,32 @@ The checks at the start count on where the house's walls are from the
 robot's start, so the simulator has to be new for the run; the step starts
 one each time. By hand: start the simulator as the script's header says,
 then the `docker run` line there.
+
+### The driver for Zhishen's dog
+
+`zsibot-ros2` and `lite3-zsibot-ros2` run
+`star_nav_zsibot/test/ros2_zsibot.sh` in the ROS 2 container. The robot's
+place is taken by `star_nav_zsibot/test/fake_dog.py`, which speaks the
+SDK's protocol as far as it was read off the SDK. **A pass says that our
+side and the vendor's library do what is meant, down to the packets that
+leave for the robot. It says nothing of what a real dog does with them**
+([star_nav_zsibot/README.md](../star_nav_zsibot/README.md) lists what the
+fake dog guesses).
+
+| Part | What must hold |
+|---|---|
+| Build | colcon builds both packages, and `zsibot_link` with the SDK's library |
+| `test_driver.py` | Every case passes |
+| `test_link.py` | Every case passes: the robot's state arrives; the driver takes the control, stands the robot up, walks it with sticks of the right sign and gives the control back; the fake dog gets zero sticks within 0.6 s of a driver that hangs and within 0.5 s of one that is killed, and of SIGTERM or SIGINT to `zsibot_link`; none of 12 codes that are not allowed (stunts among them) reaches it; no stick beyond the limit; after a person takes the remote nothing more is sent until `go`; `estop` reaches it 5 times and holds; without the control the SDK passes on neither sticks nor a stop; a silent robot is `no_robot`; the calibration finds the fake dog's speeds within 2 %; with no robot at all `zsibot_link` still ends by itself |
+| The driver alone | From its launch file with nothing set: it says that the robot will not be moved, and `no_robot`; `ros2 launch` on Ctrl-C exits with 0 and reports that it finished cleanly; no `zsibot_link` is left |
+| The driver with the fake dog | A plain rclpy node (`test/ros2_driver_live.py`) sees: the state latched; a velocity does not move a robot that sits; an order that is none (`back_flip`) changes nothing and is refused in the log; `stand`, then a velocity: `moving`, with the stick the calibration gives (0.25 for 0.2 m/s); commands that stop: `ready` within 0.5 s; `estop` holds against a velocity and against `stand` until `go` |
+| The end | On Ctrl-C the fake dog is left with zero sticks and the remote in control, and was never asked for a stunt |
+| The mission (`lite3-zsibot-ros2`) | The driver gets the Lite3 standing in its control (`ready`) within 30 s; `lite_goto.py`: the 12 waypoints of `lite3_smoke.test`, each within 0.3 m in 60 s of simulated time; 0 contacts with obstacles by the simulator's count; the same end; the bridge exits with 0; no Python traceback in a log |
+
+In the mission the planner runs on the simulator's clock and the driver on
+the computer's, as on a robot. The robot in it is the Lite3 with its own
+walking policy: the step shows that the chain from the planner through the
+SDK carries a mission, not how Zhishen's dog walks.
 
 ### Frontier exploration
 

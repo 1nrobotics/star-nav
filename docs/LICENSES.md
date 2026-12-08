@@ -25,6 +25,7 @@ packages with their own license file are marked.
 | `planner/exploration_manager` | MIT (`LICENSE`) | original |
 | `planner/cmu/local_planner`, `terrain_analysis` | BSD | CMU autonomous_exploration_development_environment |
 | `planner/lite` (`star_nav_lite`) | MIT (`LICENSE`) | original |
+| `star_nav_zsibot` (branch `hardware/zsibot` only) | MIT (`LICENSE`) | original |
 | `utils/uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
 | `utils/uav_simulator/odom_visualization` | BSD | upstream simulator |
 | `utils/quadrotor_msgs` | BSD | upstream |
@@ -50,6 +51,13 @@ Notes:
 - The Mid-360 lidar pattern (`--lidar-model mid360`) uses the beam table
   `mid360.csv` of Livox's livox_laser_simulation (MIT). It is downloaded on
   request (`--fetch mid360`) at a pinned commit and not redistributed here.
+- `star_nav_zsibot` (branch `hardware/zsibot`) builds its program
+  `zsibot_link` with Zhishen's L1 SDK (zsibot/genisom_L1_sdk, MIT): headers
+  and a prebuilt static library, no source. It is downloaded on request
+  (`star_nav_zsibot/scripts/fetch_zsibot_sdk.sh`) at a pinned commit, its
+  libraries checked against known checksums, and not redistributed here. A
+  `zsibot_link` you build has the vendor's library in it: pass the SDK's
+  `LICENSE` on with it.
 - `planner/cmu/local_planner` and `planner/cmu/terrain_analysis` are unmodified
   sources of CMU's autonomous_exploration_development_environment (Ji Zhang;
   branch `noetic`, commit `bf0cba7`). Upstream declares BSD in each

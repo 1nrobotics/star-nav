@@ -6,9 +6,12 @@ on dedicated branches:
 | Branch | Hardware | Contents |
 | --- | --- | --- |
 | `hardware/vk180` | VK180 vision module + PX4 (Jetson or x86 onboard computer) | `vk180-ros` bridge, `px4ctrl` (the PX4 controller) with `utils/uav_utils` and `utils/cmake_utils`, real-flight launch files, Jetson Docker image and onboard setup scripts |
+| `hardware/zsibot` | Zhishen (智身, `zsibot`) L1 quadruped, with a lidar SLAM of its own (Mid-360) | `star_nav_zsibot`: the driver from `/cmd_vel` to the dog through Zhishen's L1 SDK, its calibration, launch files with the lite planner ([star_nav_zsibot/README.md](../star_nav_zsibot/README.md)). **Not run on a robot yet**: tested against a stand-in for the dog |
 
-Hardware branches depend on proprietary vendor SDKs that are not part of the
-open-source release.
+Hardware branches depend on vendor SDKs that are not part of the
+open-source release: proprietary ones, or, for `hardware/zsibot`, an MIT
+SDK that comes as a prebuilt library without source and is downloaded by a
+script.
 
 The Lite3 quadruped and the T1 humanoid are simulation-only so far: there is
 no hardware branch for them yet ([QUADRUPED.md](QUADRUPED.md) and
@@ -34,6 +37,11 @@ own, and nothing of the planner:
 
 The robot's sizes and limits go into a profile, a copy of
 `planner/lite/config/example.yaml`.
+
+`hardware/zsibot` is the first such branch, and has the second of the two:
+the driver. It brings no SLAM. Its package depends on the lite planner's
+(`star_nav_lite`) and on nothing else of this repository, and its SDK links
+on Ubuntu 22.04 or later only, so on the robot it runs under ROS 2.
 
 ## What a hardware branch adds to `main`
 
