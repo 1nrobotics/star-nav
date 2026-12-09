@@ -315,6 +315,14 @@ inline void sleep(double seconds)
     std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
 }
 
+// Waits on the node's clock (the simulator's with use_sim_time), as
+// ros::Duration(seconds).sleep()
+inline void sleep_clock(double seconds)
+{
+    if (!rclcpp::ok()) return;
+    detail::need().get_clock()->sleep_for(rclcpp::Duration::from_seconds(seconds));
+}
+
 // Whether the node's clock is a simulator's (/clock)
 inline bool sim_time()
 {
