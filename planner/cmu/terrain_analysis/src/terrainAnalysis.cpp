@@ -1,20 +1,17 @@
 #include <math.h>
-#include <ros/ros.h>
+#include <star_nav_ros/ros.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
-#include <message_filters/synchronizer.h>
 
-#include <nav_msgs/Odometry.h>
-#include <sensor_msgs/Joy.h>
-#include <sensor_msgs/PointCloud2.h>
-#include <std_msgs/Float32.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <sensor_msgs/msg/joy.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <std_msgs/msg/float32.hpp>
 
-#include <tf/transform_broadcaster.h>
-#include <tf/transform_datatypes.h>
+#include <tf2/LinearMath/Matrix3x3.h>
+#include <tf2/LinearMath/Quaternion.h>
 
 #include <pcl/filters/voxel_grid.h>
 #include <pcl/kdtree/kdtree_flann.h>
@@ -105,18 +102,18 @@ float sinVehicleYaw = 0, cosVehicleYaw = 0;
 pcl::VoxelGrid<pcl::PointXYZI> downSizeFilter;
 
 // state estimation callback function
-void odometryHandler(const nav_msgs::Odometry::ConstPtr &odom) {
+void odometryHandler(const nav_msgs::msg::Odometry& odom) {
   double roll, pitch, yaw;
-  geometry_msgs::Quaternion geoQuat = odom->pose.pose.orientation;
-  tf::Matrix3x3(tf::Quaternion(geoQuat.x, geoQuat.y, geoQuat.z, geoQuat.w))
+  geometry_msgs::msg::Quaternion geoQuat = odom.pose.pose.orientation;
+  tf2::Matrix3x3(tf2::Quaternion(geoQuat.x, geoQuat.y, geoQuat.z, geoQuat.w))
       .getRPY(roll, pitch, yaw);
 
   vehicleRoll = roll;
   vehiclePitch = pitch;
   vehicleYaw = yaw;
-  vehicleX = odom->pose.pose.position.x;
-  vehicleY = odom->pose.pose.position.y;
-  vehicleZ = odom->pose.pose.position.z;
+  vehicleX = odom.pose.pose.position.x;
+  vehicleY = odom.pose.pose.position.y;
+  vehicleZ = odom.pose.pose.position.z;
 
   sinVehicleRoll = sin(vehicleRoll);
   cosVehicleRoll = cos(vehicleRoll);
@@ -139,8 +136,8 @@ void odometryHandler(const nav_msgs::Odometry::ConstPtr &odom) {
 }
 
 // registered laser scan callback function
-void laserCloudHandler(const sensor_msgs::PointCloud2ConstPtr &laserCloud2) {
-  laserCloudTime = laserCloud2->header.stamp.toSec();
+void laserCloudHandler(const sensor_msgs::msg::PointCloud2& laserCloud2) {
+  laserCloudTime = snr::seconds(laserCloud2.header.stamp);
 
   if (!systemInited) {
     systemInitTime = laserCloudTime;
@@ -148,7 +145,7 @@ void laserCloudHandler(const sensor_msgs::PointCloud2ConstPtr &laserCloud2) {
   }
 
   laserCloud->clear();
-  pcl::fromROSMsg(*laserCloud2, *laserCloud);
+  pcl::fromROSMsg(laserCloud2, *laserCloud);
 
   pcl::PointXYZI point;
   laserCloudCrop->clear();
@@ -177,66 +174,61 @@ void laserCloudHandler(const sensor_msgs::PointCloud2ConstPtr &laserCloud2) {
 }
 
 // joystick callback function
-void joystickHandler(const sensor_msgs::Joy::ConstPtr &joy) {
-  if (joy->buttons[5] > 0.5) {
+void joystickHandler(const sensor_msgs::msg::Joy& joy) {
+  if (joy.buttons[5] > 0.5) {
     noDataInited = 0;
     clearingCloud = true;
   }
 }
 
 // cloud clearing callback function
-void clearingHandler(const std_msgs::Float32::ConstPtr &dis) {
+void clearingHandler(const std_msgs::msg::Float32& dis) {
   noDataInited = 0;
-  clearingDis = dis->data;
+  clearingDis = dis.data;
   clearingCloud = true;
 }
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "terrainAnalysis");
-  ros::NodeHandle nh;
-  ros::NodeHandle nhPrivate = ros::NodeHandle("~");
+  snr::init(argc, argv, "terrainAnalysis");
+  snr::Node nh;
 
-  nhPrivate.getParam("scanVoxelSize", scanVoxelSize);
-  nhPrivate.getParam("decayTime", decayTime);
-  nhPrivate.getParam("noDecayDis", noDecayDis);
-  nhPrivate.getParam("clearingDis", clearingDis);
-  nhPrivate.getParam("useSorting", useSorting);
-  nhPrivate.getParam("quantileZ", quantileZ);
-  nhPrivate.getParam("considerDrop", considerDrop);
-  nhPrivate.getParam("limitGroundLift", limitGroundLift);
-  nhPrivate.getParam("maxGroundLift", maxGroundLift);
-  nhPrivate.getParam("clearDyObs", clearDyObs);
-  nhPrivate.getParam("minDyObsDis", minDyObsDis);
-  nhPrivate.getParam("minDyObsAngle", minDyObsAngle);
-  nhPrivate.getParam("minDyObsRelZ", minDyObsRelZ);
-  nhPrivate.getParam("absDyObsRelZThre", absDyObsRelZThre);
-  nhPrivate.getParam("minDyObsVFOV", minDyObsVFOV);
-  nhPrivate.getParam("maxDyObsVFOV", maxDyObsVFOV);
-  nhPrivate.getParam("minDyObsPointNum", minDyObsPointNum);
-  nhPrivate.getParam("noDataObstacle", noDataObstacle);
-  nhPrivate.getParam("noDataBlockSkipNum", noDataBlockSkipNum);
-  nhPrivate.getParam("minBlockPointNum", minBlockPointNum);
-  nhPrivate.getParam("vehicleHeight", vehicleHeight);
-  nhPrivate.getParam("voxelPointUpdateThre", voxelPointUpdateThre);
-  nhPrivate.getParam("voxelTimeUpdateThre", voxelTimeUpdateThre);
-  nhPrivate.getParam("minRelZ", minRelZ);
-  nhPrivate.getParam("maxRelZ", maxRelZ);
-  nhPrivate.getParam("disRatioZ", disRatioZ);
+  snr::get_param("scanVoxelSize", scanVoxelSize);
+  snr::get_param("decayTime", decayTime);
+  snr::get_param("noDecayDis", noDecayDis);
+  snr::get_param("clearingDis", clearingDis);
+  snr::get_param("useSorting", useSorting);
+  snr::get_param("quantileZ", quantileZ);
+  snr::get_param("considerDrop", considerDrop);
+  snr::get_param("limitGroundLift", limitGroundLift);
+  snr::get_param("maxGroundLift", maxGroundLift);
+  snr::get_param("clearDyObs", clearDyObs);
+  snr::get_param("minDyObsDis", minDyObsDis);
+  snr::get_param("minDyObsAngle", minDyObsAngle);
+  snr::get_param("minDyObsRelZ", minDyObsRelZ);
+  snr::get_param("absDyObsRelZThre", absDyObsRelZThre);
+  snr::get_param("minDyObsVFOV", minDyObsVFOV);
+  snr::get_param("maxDyObsVFOV", maxDyObsVFOV);
+  snr::get_param("minDyObsPointNum", minDyObsPointNum);
+  snr::get_param("noDataObstacle", noDataObstacle);
+  snr::get_param("noDataBlockSkipNum", noDataBlockSkipNum);
+  snr::get_param("minBlockPointNum", minBlockPointNum);
+  snr::get_param("vehicleHeight", vehicleHeight);
+  snr::get_param("voxelPointUpdateThre", voxelPointUpdateThre);
+  snr::get_param("voxelTimeUpdateThre", voxelTimeUpdateThre);
+  snr::get_param("minRelZ", minRelZ);
+  snr::get_param("maxRelZ", maxRelZ);
+  snr::get_param("disRatioZ", disRatioZ);
 
-  ros::Subscriber subOdometry =
-      nh.subscribe<nav_msgs::Odometry>("/state_estimation", 5, odometryHandler);
+  auto subOdometry = nh.subscribe<nav_msgs::msg::Odometry>("/state_estimation", 5, odometryHandler);
 
-  ros::Subscriber subLaserCloud = nh.subscribe<sensor_msgs::PointCloud2>(
+  auto subLaserCloud = nh.subscribe<sensor_msgs::msg::PointCloud2>(
       "/registered_scan", 5, laserCloudHandler);
 
-  ros::Subscriber subJoystick =
-      nh.subscribe<sensor_msgs::Joy>("/joy", 5, joystickHandler);
+  auto subJoystick = nh.subscribe<sensor_msgs::msg::Joy>("/joy", 5, joystickHandler);
 
-  ros::Subscriber subClearing =
-      nh.subscribe<std_msgs::Float32>("/map_clearing", 5, clearingHandler);
+  auto subClearing = nh.subscribe<std_msgs::msg::Float32>("/map_clearing", 5, clearingHandler);
 
-  ros::Publisher pubLaserCloud =
-      nh.advertise<sensor_msgs::PointCloud2>("/terrain_map", 2);
+  auto pubLaserCloud = nh.advertise<sensor_msgs::msg::PointCloud2>("/terrain_map", 2);
 
   for (int i = 0; i < terrainVoxelNum; i++) {
     terrainVoxelCloud[i].reset(new pcl::PointCloud<pcl::PointXYZI>());
@@ -244,10 +236,10 @@ int main(int argc, char **argv) {
 
   downSizeFilter.setLeafSize(scanVoxelSize, scanVoxelSize, scanVoxelSize);
 
-  ros::Rate rate(100);
-  bool status = ros::ok();
+  snr::Rate rate(100);
+  bool status = snr::ok();
   while (status) {
-    ros::spinOnce();
+    snr::spin_some();
 
     if (newlaserCloud) {
       newlaserCloud = false;
@@ -645,14 +637,14 @@ int main(int argc, char **argv) {
       clearingCloud = false;
 
       // publish points with elevation
-      sensor_msgs::PointCloud2 terrainCloud2;
+      sensor_msgs::msg::PointCloud2 terrainCloud2;
       pcl::toROSMsg(*terrainCloudElev, terrainCloud2);
-      terrainCloud2.header.stamp = ros::Time().fromSec(laserCloudTime);
+      terrainCloud2.header.stamp = snr::Time(laserCloudTime);
       terrainCloud2.header.frame_id = "map";
       pubLaserCloud.publish(terrainCloud2);
     }
 
-    status = ros::ok();
+    status = snr::ok();
     rate.sleep();
   }
 
