@@ -67,6 +67,10 @@ if("$ENV{ROS_VERSION}" STREQUAL "2")
   install(TARGETS ego_planner_node traj_server
     RUNTIME DESTINATION lib/${PROJECT_NAME}
   )
+  # The launch files that star_nav_bringup includes with $(find ego_planner)
+  install(DIRECTORY launch/
+    DESTINATION share/${PROJECT_NAME}/launch
+  )
   ament_package()
 else()
   install(TARGETS ego_planner_node traj_server
