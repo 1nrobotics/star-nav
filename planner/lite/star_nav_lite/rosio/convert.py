@@ -13,8 +13,8 @@ import math
 
 import numpy as np
 
-from star_nav_lite.rosio import (Cloud, Frame, Line, Map, Odom, Point, Pose, Route, Shape,
-                                 Shapes, Velocity)
+from star_nav_lite.rosio import (Cloud, Frame, Image, Line, Map, Odom, Point, Pose, Route,
+                                 Shape, Shapes, Velocity)
 
 # visualization_msgs/Marker's type of each kind of Shape
 _MARKER = {"box": 1, "sphere": 2, "cylinder": 3, "line": 4, "boxes": 6}
@@ -42,7 +42,8 @@ def msg_class(kind):
             "velocity": geometry.TwistStamped, "twist": geometry.Twist, "path": nav.Path,
             "grid": nav.OccupancyGrid, "bool": std.Bool, "string": std.String,
             "clock": rosgraph.Clock, "point": geometry.PointStamped,
-            "terrain": sensor.PointCloud2, "count": std.UInt32}[kind]
+            "terrain": sensor.PointCloud2, "count": std.UInt32, "empty": std.Empty,
+            "image": sensor.Image}[kind]
 
 
 # -- time stamps: secs and nsecs (ROS 1), sec and nanosec (ROS 2) ----------
@@ -157,6 +158,12 @@ def from_msg(kind, msg):
                                 (m.color.r, m.color.g, m.color.b, m.color.a),
                                 np.array([_xyz(p) for p in m.points]).reshape(-1, 3)))
         return Shapes(t, frame, shapes)
+    if kind == "empty":
+        return None
+    if kind == "image":
+        # bytes under ROS 1, an array under ROS 2
+        return Image(_time(msg.header), msg.header.frame_id, msg.encoding, msg.width,
+                     msg.height, msg.step, bytes(msg.data))
     if kind == "tf":
         t = msg.transforms[0]
         return Frame(_time(t.header), t.header.frame_id, t.child_frame_id,
@@ -239,6 +246,14 @@ def to_msg(kind, value):
             for p in np.asarray(shape.points, float).reshape(-1, 3):
                 m.points.append(PointMsg(x=float(p[0]), y=float(p[1]), z=float(p[2])))
             msg.markers.append(m)
+    elif kind == "empty":
+        pass
+    elif kind == "image":
+        _header(msg.header, value.t, value.frame)
+        msg.encoding = value.encoding
+        msg.width, msg.height, msg.step = int(value.width), int(value.height), int(value.step)
+        msg.data = (bytes(value.data) if _ros1(msg.header.stamp)
+                    else array.array("B", bytes(value.data)))
     elif kind == "tf":
         from geometry_msgs.msg import TransformStamped
         t = TransformStamped()

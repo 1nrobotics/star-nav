@@ -1,5 +1,6 @@
 """The bus under ROS 2 (rclpy)."""
 
+import json
 import signal
 import sys
 import threading
@@ -12,7 +13,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
 
-from star_nav_lite.rosio import convert
+from star_nav_lite.rosio import PARAMS_TOPIC, convert, param_of
 
 
 def _name(topic):
@@ -38,6 +39,11 @@ class Ros2Bus:
         self.node = Node(name, automatically_declare_parameters_from_overrides=True)
         self.name = self.node.get_fully_qualified_name()
         self._keep = []  # rclpy drops what nothing refers to
+        # A node's own threads send too (the console's calls)
+        self._sending = threading.Lock()
+        # What the launch files set, by full names: for global_param()
+        self._launch_params = {}
+        self.subscribe("string", PARAMS_TOPIC, self._on_launch_params, latched=True)
 
     def argv(self):
         return rclpy.utilities.remove_ros_args(sys.argv)[1:]
@@ -48,6 +54,18 @@ class Ros2Bus:
                 return default  # nothing to declare: it has no type
             self.node.declare_parameter(name, default)
         return self.node.get_parameter(name).value
+
+    def _on_launch_params(self, text):
+        try:
+            params = json.loads(text)
+        except ValueError:
+            return
+        if isinstance(params, dict):
+            # A new dictionary: global_param() may be reading the old one
+            self._launch_params = dict(self._launch_params, **params)
+
+    def global_param(self, name, default):
+        return param_of(self._launch_params, name, default)
 
     def now(self):
         return self.node.get_clock().now().nanoseconds * 1e-9
@@ -72,7 +90,12 @@ class Ros2Bus:
             qos.durability = DurabilityPolicy.TRANSIENT_LOCAL
         pub = self.node.create_publisher(convert.msg_class(kind), _name(topic), qos)
         self._keep.append(pub)
-        return lambda value: pub.publish(convert.to_msg(kind, value))
+
+        def send(value):
+            msg = convert.to_msg(kind, value)
+            with self._sending:
+                pub.publish(msg)
+        return send
 
     def timer(self, period, callback):
         self._keep.append(self.node.create_timer(period, callback))

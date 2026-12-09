@@ -48,6 +48,18 @@ class Ros2BusTest(unittest.TestCase):
         self.assertEqual(self.bus.param("not_given", 0.1), 0.7)
         self.assertEqual(self.bus.argv(), [])
 
+    def test_a_parameter_of_the_launch_files(self):
+        # As star_nav_ros.roslaunch sends them: each launch file its own
+        self.assertEqual(self.bus.global_param("/planner/backend", ""), "")
+        send = self.bus.advertise("string", rosio.PARAMS_TOPIC, latched=True)
+        send('{"/planner/backend": "cmu", "/robot/name": "lite3", "/robot/length": 0.6}')
+        self.assertTrue(self.turn(lambda: self.bus.global_param("/planner/backend", "")))
+        send('{"/console_gateway/web_port": 8090}')
+        self.assertTrue(self.turn(lambda: self.bus.global_param("/console_gateway/web_port", 0)))
+        self.assertEqual(self.bus.global_param("/planner/backend", ""), "cmu")
+        self.assertEqual(self.bus.global_param("/robot", {}), {"name": "lite3", "length": 0.6})
+        self.assertEqual(self.bus.global_param("/planner/max_vel", 1.5), 1.5)
+
     def test_a_latched_topic_reaches_who_subscribes_later(self):
         got = []
         send = self.bus.advertise("string", "~state", latched=True)

@@ -22,6 +22,9 @@ class Ros1Bus:
     def param(self, name, default):
         return rospy.get_param("~" + name, default)
 
+    def global_param(self, name, default):
+        return rospy.get_param(name, default)
+
     def now(self):
         return rospy.get_time()
 

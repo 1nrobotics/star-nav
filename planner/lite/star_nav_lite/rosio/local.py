@@ -9,6 +9,8 @@ Values go from ``send`` to the callbacks as they are; nothing is copied or
 turned into a message.
 """
 
+from star_nav_lite.rosio import param_of
+
 
 class Hub:
 
@@ -17,6 +19,7 @@ class Hub:
         self.subscribers = {}
         self.timers = []  # [period, when next, callback]
         self.logs = []    # (level, text)
+        self.globals = {}  # parameters by their full names, for global_param()
 
     def bus(self, name, **params):
         return LocalBus(self, name, params)
@@ -49,6 +52,9 @@ class LocalBus:
 
     def param(self, name, default):
         return self.params.get(name, default)
+
+    def global_param(self, name, default):
+        return param_of(self.hub.globals, name, default)
 
     def now(self):
         return self.hub.t

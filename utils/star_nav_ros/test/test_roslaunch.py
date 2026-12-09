@@ -12,6 +12,7 @@ workspace's packages).
 """
 
 import glob
+import json
 import os
 import sys
 import unittest
@@ -116,12 +117,15 @@ class ReaderTest(unittest.TestCase):
         # A group in the name: nested, a dot under ROS 2
         self.assertEqual(nodes["exploration_node"].params["fsm"]["replan_time"], 0.05)
         self.assertEqual(nodes["exploration_node"].params["exploration"]["width"], 9.0)
-        # What belongs to no node
-        outside = launch.globals()
-        self.assertEqual(outside["/planner/backend"], "cmu")
-        self.assertEqual(outside["/use_sim_time"], True)
-        self.assertEqual(outside["/robot/name"], "lite3")
-        self.assertFalse([k for k in outside if k.startswith("/cmu_waypoint_router/")])
+        # Every parameter by its full name, as ROS 1's parameter server has
+        # them: what belongs to no node, and each node's own
+        self.assertEqual(launch.params["/planner/backend"], "cmu")
+        self.assertEqual(launch.params["/use_sim_time"], True)
+        self.assertEqual(launch.params["/robot/name"], "lite3")
+        self.assertEqual(launch.params["/cmu_waypoint_router/clearance"], 0.7)
+        self.assertEqual(launch.params["/exploration_node/exploration/width"], 9.0)
+        # As it is sent under ROS 2
+        self.assertEqual(json.loads(json.dumps(launch.params)), launch.params)
 
     def test_what_it_refuses(self):
         path = os.path.join(PACKAGES.get_path("star_nav_bringup"), "launch",

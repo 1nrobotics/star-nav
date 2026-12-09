@@ -29,8 +29,10 @@ What ROS 2 changes:
   STAR_NAV_PARAMS sets them) is the node's too.
 * /use_sim_time is given to every node as use_sim_time. The other
   parameters outside a node (/planner/backend, /robot/...) have no node to
-  live in: they are written to a file whose name every node gets in
-  STAR_NAV_ROS_GLOBALS.
+  live in, and a node does not read another's. For the node that reads
+  either (the console), the launch sends every parameter by its full name
+  on PARAMS_TOPIC, latched: the bus's global_param() finds it there
+  (star_nav_lite.rosio).
 * $(find package) is the package's share directory: its launch and config
   folders are installed there.
 * A program that is not a ROS node (a type ending in .sh) is started as it
@@ -39,6 +41,7 @@ What ROS 2 changes:
 """
 
 import collections
+import json
 import os
 import re
 import shlex
@@ -51,6 +54,12 @@ import yaml
 # given; env: name -> value
 Node = collections.namedtuple(
     "Node", "package type name ns args params remaps env required output prefix")
+
+
+# Where a launch sends its parameters under ROS 2: std_msgs/String, latched,
+# a JSON dictionary of every parameter by its full name (the bus reads it:
+# star_nav_lite.rosio's PARAMS_TOPIC)
+PARAMS_TOPIC = "/star_nav/launch_params"
 
 
 class LaunchError(Exception):
@@ -71,12 +80,6 @@ class Launch:
         """The node's own parameters, by their names below it."""
         prefix = join(node.ns, node.name) + "/"
         return {k[len(prefix):]: v for k, v in self.params.items() if k.startswith(prefix)}
-
-    def globals(self):
-        """The parameters that belong to no node."""
-        prefixes = [join(n.ns, n.name) + "/" for n in self.nodes + self.tests]
-        return {k: v for k, v in self.params.items()
-                if not any(k.startswith(p) for p in prefixes)}
 
 
 def join(ns, name):
@@ -442,21 +445,39 @@ def _ros2_value(name, value):
     return value
 
 
+_sent = []  # the publishers of PARAMS_TOPIC: one for each launch file, kept
+
+
+def _send_params(params):
+    """The action that sends a launch's parameters on PARAMS_TOPIC, from the
+    launch's own node: they stay there for as long as the launch runs."""
+    from launch.actions import OpaqueFunction
+
+    def send(context):
+        from launch_ros.ros_adapters import get_ros_node
+        from rclpy.qos import DurabilityPolicy, QoSProfile
+        from std_msgs.msg import String
+
+        qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        publisher = get_ros_node(context).create_publisher(String, PARAMS_TOPIC, qos)
+        publisher.publish(String(data=json.dumps(params)))
+        _sent.append(publisher)
+
+    return OpaqueFunction(function=send)
+
+
 def actions(launch, folder, tests=False):
-    """ROS 2 launch actions for what read() found: its nodes or, with
-    ``tests``, its tests. folder: where the nodes' parameter files are
-    written."""
+    """ROS 2 launch actions for what read() found: its nodes (and its
+    parameters sent on PARAMS_TOPIC) or, with ``tests``, its tests. folder:
+    where the nodes' parameter files are written."""
     from ament_index_python.packages import get_package_prefix
     from launch.actions import ExecuteProcess, Shutdown
     from launch_ros.actions import Node as Ros2Node
 
     sim_time = launch.params.get("/use_sim_time")
-    globals_file = os.path.join(folder, "globals.yaml")
-    with open(globals_file, "w") as f:
-        yaml.safe_dump(launch.globals(), f)
-    out = []
+    out = [] if tests else [_send_params(launch.params)]
     for node in (launch.tests if tests else launch.nodes):
-        env = dict(node.env, STAR_NAV_ROS_GLOBALS=globals_file)
+        env = dict(node.env)
         on_exit = Shutdown(reason="%s ended" % node.name) if node.required else None
         output = "screen" if node.output == "screen" or tests else "log"
         if node.type.endswith(".sh"):

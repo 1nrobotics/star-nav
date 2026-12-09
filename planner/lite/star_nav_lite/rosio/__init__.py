@@ -5,6 +5,15 @@ and in a test without either (local.Hub). The bus gives it what a node needs
 and nothing more:
 
   bus.param(name, default)                 a private parameter
+  bus.global_param(name, default)          a parameter that is not the
+                                           node's, by its full name
+                                           (/planner/backend; /robot: the
+                                           ones below it, as a dictionary).
+                                           ROS 1: the parameter server.
+                                           ROS 2 has none: what the launch
+                                           files set (star_nav_ros.roslaunch
+                                           sends it on PARAMS_TOPIC), which
+                                           comes after the node started
   bus.now()                                seconds, ROS time
   bus.subscribe(kind, topic, callback)     callback(value)
   bus.advertise(kind, topic) -> send       send(value)
@@ -47,6 +56,8 @@ a plain value, the same under both ROS versions.
   shapes     visualization_msgs/           Shapes: what RViz is to draw, in
              MarkerArray                   place of what the topic showed
                                            before
+  empty      std_msgs/Empty                None
+  image      sensor_msgs/Image             Image
 
 convert.py turns one into the other for both ROS versions (the message
 packages have the same names and fields in both; the time stamp's two fields
@@ -79,6 +90,32 @@ Line = collections.namedtuple("Line", "t name level text")
 # size[0] wide. name: the group it is shown in; color: r, g, b, a (0 to 1)
 Shape = collections.namedtuple("Shape", "kind name pos size color points")
 Shapes = collections.namedtuple("Shapes", "t frame shapes")
+# A camera's picture as sensor_msgs/Image has it. step: bytes in a row;
+# data: bytes, height * step of them
+Image = collections.namedtuple("Image", "t frame encoding width height step data")
+
+# Where star_nav_ros.roslaunch sends the parameters of a launch file under
+# ROS 2 (its PARAMS_TOPIC): std_msgs/String, latched, a JSON dictionary of
+# every parameter by its full name
+PARAMS_TOPIC = "/star_nav/launch_params"
+
+
+def param_of(params, name, default):
+    """``name`` among parameters held by their full names: its value or,
+    for a group, a dictionary of the ones below it (as rospy.get_param
+    gives one)."""
+    if name in params:
+        return params[name]
+    prefix = name.rstrip("/") + "/"
+    found = {}
+    for key, value in params.items():
+        if key.startswith(prefix):
+            at = found
+            parts = key[len(prefix):].split("/")
+            for part in parts[:-1]:
+                at = at.setdefault(part, {})
+            at[parts[-1]] = value
+    return found or default
 
 
 def yaw_of(quat):

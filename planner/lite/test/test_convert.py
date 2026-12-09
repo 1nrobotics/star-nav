@@ -106,6 +106,26 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(self.there_and_back("string", "moving"), "moving")
         self.assertIs(self.there_and_back("bool", np.bool_(True)), True)
 
+    def test_nothing_but_the_message(self):
+        self.assertIsNone(self.there_and_back("empty", None))
+
+    def test_a_cameras_picture(self):
+        data = bytes(range(24))
+        image = rosio.Image(3.5, "camera", "rgb8", 4, 2, 12, data)
+        back = self.there_and_back("image", image)
+        self.assertEqual(back, image)
+        self.assertIsInstance(back.data, bytes)
+
+    def test_a_parameter_by_its_full_name(self):
+        params = {"/planner/backend": "cmu", "/robot/name": "lite3", "/robot/gait/rate": 2.0,
+                  "/robots": 1}
+        self.assertEqual(rosio.param_of(params, "/planner/backend", ""), "cmu")
+        self.assertEqual(rosio.param_of(params, "/planner/max_vel", 0.5), 0.5)
+        # A group: the ones below it, and not a name that only begins so
+        self.assertEqual(rosio.param_of(params, "/robot", {}),
+                         {"name": "lite3", "gait": {"rate": 2.0}})
+        self.assertEqual(rosio.param_of(params, "/planners", {}), {})
+
     def test_a_clocks_time(self):
         # The simulator's time, as lite_sim_bridge.py gives it to /clock
         self.assertAlmostEqual(self.there_and_back("clock", np.float64(123.456)), 123.456,
