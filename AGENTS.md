@@ -62,13 +62,14 @@ procedure and what each step must show to pass.
   `mujoco_sim/` passes; `python3 -B star_nav_console/test/test_console.py`
   passes; `python3 -B utils/star_nav_ros/test/test_roslaunch.py` passes; the
   workspace builds under ROS 2 (`scripts/ros2/run.sh build --packages-up-to
-  star_nav_bringup`, the step `build-ros2`).
+  star_nav_bringup star_nav_console`, the step `build-ros2`).
 - `aerial` (the quadrotor, EGO-Planner): `rostest star_nav_bringup
   sim_smoke.test` and `rostest star_nav_bringup mujoco_smoke.test`, with the
   depth camera and with `sensor:=lidar`, `mujoco_frontier_smoke.test` and
   `rostest star_nav_console console_sim_smoke.test` must pass; and, under
   ROS 2, the same test files run by `python3 -m star_nav_ros.rostest` (the
-  steps `sim-ros2`, `mujoco-ros2` and `mujoco-frontier-ros2`).
+  steps `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2` and
+  `console-sim-ros2`).
 - `legged` (Lite3 and T1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py`, `lite3_smoke.test`,
   `t1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
@@ -77,8 +78,8 @@ procedure and what each step must show to pass.
   `lite3_smoke.test planner:=lite` and, under ROS 2,
   `planner/lite/test/ros2_mission.sh --mission` (the steps `lite-ros2` and
   `lite3-lite-ros2`); and, under ROS 2, the same test files run by
-  `python3 -m star_nav_ros.rostest` (the steps `lite3-ros2`, `t1-ros2` and
-  `frontier-ros2`).
+  `python3 -m star_nav_ros.rostest` (the steps `lite3-ros2`, `t1-ros2`,
+  `frontier-ros2` and `console-lite3-ros2`).
 - Lite planner changes (`planner/lite/`): keep ROS out of `grid.py`,
   `terrain.py` and `navigator.py`, and every ROS call behind
   `star_nav_lite/rosio/`, so that the same files run under ROS 1 and ROS 2.

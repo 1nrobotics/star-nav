@@ -28,9 +28,10 @@
 #            area around its start without waypoints
 #   console-sim  console_sim_smoke.test: the quadrotor flown through the
 #            console, lightweight simulator
-#   sim-ros2, mujoco-ros2, mujoco-frontier-ros2  the missions of sim, mujoco
-#            (mujoco-depth-ros2, then mujoco-lidar-ros2) and mujoco-frontier
-#            under ROS 2, as the walking robots' below
+#   sim-ros2, mujoco-ros2, mujoco-frontier-ros2, console-sim-ros2  the
+#            missions of sim, mujoco (mujoco-depth-ros2, then
+#            mujoco-lidar-ros2), mujoco-frontier and console-sim under
+#            ROS 2, as the walking robots' below
 # legged: the Lite3 and the T1, walking with the CMU planner (and, by name,
 # with the lite planner)
 #   cmu-unit unit tests of our nodes round the CMU planner (the turn guard)
@@ -49,8 +50,9 @@
 #            maps the house without waypoints
 #   console-lite3  console_lite3_smoke.test: the Lite3 walked through the
 #            console
-#   lite3-ros2, t1-ros2, frontier-ros2  the missions of lite3, t1 and
-#            frontier under ROS 2: the same .test files, run by
+#   lite3-ros2, t1-ros2, frontier-ros2, console-lite3-ros2  the missions
+#            of lite3, t1, frontier and console-lite3 under ROS 2: the same
+#            .test files, run by
 #            star_nav_ros.rostest; the simulator here, the nodes and the
 #            test in the container of build-ros2
 #
@@ -61,8 +63,8 @@
 # ./scripts/setup_mujoco_env.sh (pytest, mujoco, legged). The legged missions
 # are skipped when the robot is not downloaded (setup_mujoco_env.sh --lite3
 # --t1) or the CMU planner's paths are not (fetch_cmu_paths.sh; the lite
-# planner needs none), the console's missions when gRPC for Python is not
-# installed (docs/CONSOLE.md), lite-ros2 and lite3-lite-ros2 when Docker or
+# planner needs none), the console's missions under ROS 1 when gRPC for
+# Python is not installed (docs/CONSOLE.md; the ROS 2 image has it), lite-ros2 and lite3-lite-ros2 when Docker or
 # the ROS 2 image (${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}) is not there.
 # lite3-lite-ros2 needs python3-zmq in the container: it installs it with
 # apt in each run (network), unless the image has it. build-ros2 and the
@@ -81,13 +83,15 @@ python="${MUJOCO_SIM_PYTHON:-${repo}/mujoco_sim/.venv/bin/python}"
 mkdir -p "${logs}"
 
 common=(lint build launch pytest console-unit ros-unit build-ros2)
-aerial=(unit sim mujoco mujoco-frontier console-sim sim-ros2 mujoco-ros2 mujoco-frontier-ros2)
+aerial=(unit sim mujoco mujoco-frontier console-sim sim-ros2 mujoco-ros2 mujoco-frontier-ros2
+  console-sim-ros2)
 legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3
-  lite3-ros2 t1-ros2 frontier-ros2)
+  lite3-ros2 t1-ros2 frontier-ros2 console-lite3-ros2)
 ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
-# What is built under ROS 2: star_nav_bringup and the packages it names,
+# What is built under ROS 2: star_nav_bringup, the console and the packages
+# they name,
 # which are all that fly or walk a robot. The others build with catkin only
-ros2_packages=(--packages-up-to star_nav_bringup)
+ros2_packages=(--packages-up-to star_nav_bringup star_nav_console)
 
 repeat=1
 steps=()
@@ -121,9 +125,10 @@ group_of() {
   case "$1" in
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
     sim-ros2|mujoco-ros2|mujoco-depth-ros2|mujoco-lidar-ros2|mujoco-frontier-ros2) echo aerial ;;
+    console-sim-ros2) echo aerial ;;
     cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
       echo legged ;;
-    lite3-ros2|t1-ros2|frontier-ros2) echo legged ;;
+    lite3-ros2|t1-ros2|frontier-ros2|console-lite3-ros2) echo legged ;;
     *) echo common ;;
   esac
 }
@@ -325,8 +330,10 @@ ros2_build() {
 # another reason do not reach the test.
 # ROS2_SIM=nodes: the test's simulator is ROS nodes of its launch file (the
 # lightweight simulator), and nothing is started here
+# SMOKE_PKG: the package of the test file, when not star_nav_bringup
 ros2_smoke() {
   local name="$1" i j log sim="" sim_args passed=0 falls=0 fall note
+  local pkg="${SMOKE_PKG:-star_nav_bringup}"
   local here="${ROS2_SIM:-here}" given=(start_sim:=false) docker_args="--name star_nav_${name}_$$"
   shift
   ros2_build "${name}" || return
@@ -337,7 +344,7 @@ ros2_smoke() {
   if [[ "${here}" == nodes ]]; then
     given=()
   elif ! sim_args="$("${repo}/scripts/ros2/run.sh" python3 -m star_nav_ros.rostest \
-      --args-of mujoco_sim.sh star_nav_bringup "$@" 2>"${logs}/${name}.log")"; then
+      --args-of mujoco_sim.sh "${pkg}" "$@" 2>"${logs}/${name}.log")"; then
     record "${name}" FAIL "(${logs}/${name}.log)"
     return
   fi
@@ -345,9 +352,9 @@ ros2_smoke() {
     log="${logs}/${name}.log"
     if [[ ${repeat} -gt 1 ]]; then
       log="${logs}/${name}.${i}.log"
-      echo "== ${name}, run ${i} of ${repeat}: star_nav_ros.rostest star_nav_bringup $* (ROS 2)"
+      echo "== ${name}, run ${i} of ${repeat}: star_nav_ros.rostest ${pkg} $* (ROS 2)"
     else
-      echo "== ${name}: star_nav_ros.rostest star_nav_bringup $* (ROS 2)"
+      echo "== ${name}: star_nav_ros.rostest ${pkg} $* (ROS 2)"
     fi
     if [[ "${here}" != nodes ]]; then
       # shellcheck disable=SC2086
@@ -363,7 +370,7 @@ ros2_smoke() {
       tail -n 5 "${log%.log}.sim.log"
     elif STAR_NAV_ROS2_DOCKER="${docker_args}" \
         ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-47}" timeout 1500 "${repo}/scripts/ros2/run.sh" \
-        python3 -m star_nav_ros.rostest star_nav_bringup "$@" "${given[@]}" >"${log}" 2>&1; then
+        python3 -m star_nav_ros.rostest "${pkg}" "$@" "${given[@]}" >"${log}" 2>&1; then
       passed=$((passed + 1))
     else
       tail -n 30 "${log}"
@@ -495,6 +502,14 @@ for step in "${steps[@]}"; do
     console-lite3)
       if downloaded console-lite3 lite3 && grpc_ready console-lite3; then
         SMOKE_PKG=star_nav_console smoke console-lite3 console_lite3_smoke.test
+      fi
+      ;;
+    console-sim-ros2)
+      SMOKE_PKG=star_nav_console ROS2_SIM=nodes ros2_smoke console-sim-ros2 console_sim_smoke.test
+      ;;
+    console-lite3-ros2)
+      if downloaded console-lite3-ros2 lite3; then
+        SMOKE_PKG=star_nav_console ros2_smoke console-lite3-ros2 console_lite3_smoke.test
       fi
       ;;
     mujoco)

@@ -167,9 +167,9 @@ roslaunch star_nav_console console.launch
 ./scripts/run_local_tests.sh
 ```
 
-Every robot also runs under ROS 2 Humble, from the same launch files
-(`ros2 launch star_nav_bringup exploration_lite3.launch.py`); the console
-and RViz do not yet: [ROS2.md](ROS2.md).
+Every robot and the console also run under ROS 2 Humble, from the same
+launch files (`ros2 launch star_nav_bringup exploration_lite3.launch.py`);
+RViz does not yet: [ROS2.md](ROS2.md).
 
 ## Repository layout
 

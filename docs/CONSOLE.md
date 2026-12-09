@@ -35,6 +35,17 @@ roslaunch star_nav_console console.launch
 
 and open http://localhost:8090. The gRPC service is on port 50051.
 
+Under ROS 2 the same gateway runs from the same launch file
+([ROS2.md](ROS2.md)); in the container the ROS 2 steps use,
+
+```bash
+./scripts/ros2/run.sh ros2 launch star_nav_console console.launch.py
+```
+
+and the page is at the same address. gRPC is in the container's image, from
+pip (`grpcio`, `grpcio-tools`): with Ubuntu 22.04's own package
+(`python3-grpcio` 1.30.2) the gateway did not get past making its server.
+
 **The camera.** The MuJoCo simulations (`exploration_lite3.launch`,
 `exploration_t1.launch`, `exploration_mujoco.launch`) render the robot's
 front camera in colour when launched with `camera_rate:=10` (images a
@@ -143,10 +154,12 @@ which the console's own goals often were, until it was fixed:
 | `console-unit` | `common` | `star_nav_console/test/test_console.py`: the console's rules without ROS, the camera's images, the gRPC service, and the page's protobuf codec against Python's (that part needs Node.js; the gRPC parts are skipped without gRPC) |
 | `console-sim` | `aerial` | `console_sim_smoke.test`: the quadrotor in the lightweight simulator |
 | `console-lite3` | `legged` | `console_lite3_smoke.test`: the Lite3 in MuJoCo, in the house, with the camera |
+| `console-sim-ros2` | `aerial` | `console_sim_smoke.test` under ROS 2, in the container |
+| `console-lite3-ros2` | `legged` | `console_lite3_smoke.test` under ROS 2: the simulator on this computer, the nodes in the container |
 
 The two missions run `console_smoke_test.py`, which asks through gRPC what an
 operator asks; what they must show is in [TESTING.md](TESTING.md). Without
-gRPC for Python they say `SKIP`.
+gRPC for Python the two under ROS 1 say `SKIP`; the ROS 2 image has it.
 
 ## Limits
 

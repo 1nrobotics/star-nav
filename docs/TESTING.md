@@ -56,13 +56,13 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `pytest` | `mujoco_sim/tests`: the simulator, every robot; that each robot's description file is current | 20 s |
 | | `console-unit` | `star_nav_console/test/test_console.py`: the operator's console without ROS, its gRPC service and the page's protobuf codec ([CONSOLE.md](CONSOLE.md)) | seconds |
 | | `ros-unit` | `utils/star_nav_ros/test/test_roslaunch.py`: the reader of the ROS 1 launch files that ROS 2 starts them with, held to what `roslaunch` itself makes of the same files | seconds |
-| | `build-ros2` | `scripts/ros2/run.sh build --packages-up-to star_nav_bringup`: `colcon build` under ROS 2 Humble, in a container ([below](#the-missions-under-ros-2)) | seconds when little changed |
+| | `build-ros2` | `scripts/ros2/run.sh build --packages-up-to star_nav_bringup star_nav_console`: `colcon build` under ROS 2 Humble, in a container ([below](#the-missions-under-ros-2)) | seconds when little changed |
 | `aerial` | `unit` | EGO's map unit tests (`plan_env`) | seconds |
 | | `sim` | `sim_smoke.test`: the mission in the lightweight simulator | 1 min |
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
 | | `mujoco-frontier` | `mujoco_frontier_smoke.test`: the quadrotor maps the area round its start without waypoints | 40 s |
 | | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
-| | `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2` | The missions of `sim`, `mujoco` (`mujoco-depth-ros2`, `mujoco-lidar-ros2`) and `mujoco-frontier` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
+| | `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2`, `console-sim-ros2` | The missions of `sim`, `mujoco` (`mujoco-depth-ros2`, `mujoco-lidar-ros2`), `mujoco-frontier` and `console-sim` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
 | `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
 | | `lite-unit` | `planner/lite/test/`: the lite planner without ROS (`test_core.py`: map, route, velocity; `test_node.py`: its node walking a simulated robot through rooms), then its messages under ROS 1 (`test_convert.py`) | 10 s |
 | | `lite-ros2` | `planner/lite/test/ros2_mission.sh` in a ROS 2 container: the lite planner built with colcon; the same three tests with ROS 2's Python and messages; its layer on rclpy (`test_ros2_bus.py`); and the planner started alone from its launch file, which has to warn that it has no odometry and end cleanly on Ctrl-C | 20 s |
@@ -72,7 +72,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 | | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
-| | `lite3-ros2`, `t1-ros2`, `frontier-ros2` | The missions of `lite3`, `t1` and `frontier` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
+| | `lite3-ros2`, `t1-ros2`, `frontier-ros2`, `console-lite3-ros2` | The missions of `lite3`, `t1`, `frontier` and `console-lite3` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
 the lite planner's steps 2026-12-08); everything takes about 20 minutes
@@ -133,7 +133,7 @@ The summary lists the steps under their group. Logs are in
 |---|---|
 | `PASS` | Every check below held. With `--repeat N`: in all N runs. |
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
-| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission without gRPC for Python, `lite-ros2` and `lite3-lite-ros2` without Docker or the ROS 2 image, or `build-ros2` and the other `-ros2` steps without Docker. Not a pass. |
+| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission under ROS 1 without gRPC for Python, `lite-ros2` and `lite3-lite-ros2` without Docker or the ROS 2 image, or `build-ros2` and the other `-ros2` steps without Docker. Not a pass. |
 
 `lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `ros-unit`, `build-ros2`, `cmu-unit`, `lite-unit`, `lite-ros2` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
@@ -193,13 +193,14 @@ quadrotor in MuJoCo among them.
 | Part | How it runs |
 |---|---|
 | Build | `build-ros2`, once in a run of the script; a `-ros2` mission whose build failed is `FAIL` |
-| Simulator | On this computer, new for each run, with the arguments the test's launch file gives it (`python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup <file.test>`). `sim-ros2` starts none: the lightweight simulator is nodes of the launch file, in the container |
-| Nodes and test | In the container, on this computer's network with `ROS_LOCALHOST_ONLY=1`, in ROS domain 47 (`ROS_DOMAIN_ID` for another one): `python3 -m star_nav_ros.rostest star_nav_bringup <file.test> start_sim:=false` (`sim-ros2`: without `start_sim`) |
+| Simulator | On this computer, new for each run, with the arguments the test's launch file gives it (`python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh <package> <file.test>`). `sim-ros2` and `console-sim-ros2` start none: the lightweight simulator is nodes of the launch file, in the container |
+| Nodes and test | In the container, on this computer's network with `ROS_LOCALHOST_ONLY=1`, in ROS domain 47 (`ROS_DOMAIN_ID` for another one): `python3 -m star_nav_ros.rostest <package> <file.test> start_sim:=false` (`sim-ros2`, `console-sim-ros2`: without `start_sim`); the package is `star_nav_bringup`, for the console's two `star_nav_console` |
 | Result | The test program's exit status. A test that takes longer than its `time-limit` has failed; so has one whose nodes ended before it did |
 | The robot's fall | In the simulator's log, `<step>.sim.log` |
 
-The console's missions (`console-sim`, `console-lite3`) run under ROS 1
-only.
+The console's missions run there too (`console-sim-ros2`,
+`console-lite3-ros2`): the gateway, its gRPC service and the test that
+calls it are all in the container, whose image has gRPC for Python.
 
 ### The lite planner under ROS 2
 
@@ -284,6 +285,10 @@ what an operator asks, in order ([CONSOLE.md](CONSOLE.md)):
 
 The whole test must end within 300 s (`console-sim`) and 420 s
 (`console-lite3`).
+
+`console-sim-ros2` and `console-lite3-ros2` run the same two `.test` files
+under ROS 2, with the same checks and limits
+([above](#the-missions-under-ros-2)).
 
 ### Changing a check
 
