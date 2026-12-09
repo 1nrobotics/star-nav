@@ -38,8 +38,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -164,6 +166,62 @@ inline rclcpp::Node& need()
     return *node();
 }
 
+// What the handles (Publisher, Subscriber, Timer) hold of rclcpp. A handle
+// that is a global of the program outlives the middleware's own globals, and
+// a publisher destroyed after them crashes: when the program exits, what is
+// still held is let go first, and the node after it (roscpp's handles are
+// safe as globals; these are too)
+struct Held
+{
+    std::weak_ptr<void> slot;
+    void (*drop)(void*);
+};
+
+struct HeldList
+{
+    std::mutex mutex;
+    std::vector<Held> all;
+    size_t tidy_at = 64;
+};
+
+inline HeldList& held_list()
+{
+    static HeldList list;
+    return list;
+}
+
+template <class E>
+std::shared_ptr<std::shared_ptr<E>> hold(std::shared_ptr<E> entity)
+{
+    auto slot = std::make_shared<std::shared_ptr<E>>(std::move(entity));
+    HeldList& list = held_list();
+    std::lock_guard<std::mutex> lock(list.mutex);
+    if (list.all.size() >= list.tidy_at)
+    {
+        // Handles that are gone: a node that makes and drops many
+        list.all.erase(std::remove_if(list.all.begin(), list.all.end(), [](const Held& h) { return h.slot.expired(); }),
+                       list.all.end());
+        list.tidy_at = std::max<size_t>(64, 2 * list.all.size());
+    }
+    list.all.push_back(Held{slot, [](void* s) { static_cast<std::shared_ptr<E>*>(s)->reset(); }});
+    return slot;
+}
+
+inline void release_all()
+{
+    HeldList& list = held_list();
+    std::vector<Held> all;
+    {
+        std::lock_guard<std::mutex> lock(list.mutex);
+        all.swap(list.all);
+    }
+    for (const Held& h : all)
+    {
+        if (std::shared_ptr<void> slot = h.slot.lock()) h.drop(slot.get());
+    }
+    node().reset();
+}
+
 // The parameter's value as T, whatever type it was given in: a launch file
 // writes 1 for 1.0, and roscpp took that
 template <class T>
@@ -248,7 +306,15 @@ inline std::string topic_name(const std::string& prefix, const std::string& topi
 inline void init(int argc, char** argv, const std::string& name)
 {
     if (!rclcpp::ok()) rclcpp::init(argc, argv);
+    // The list first: it is still there when release_all() runs
+    detail::held_list();
     detail::node() = std::make_shared<rclcpp::Node>(name);
+    static bool registered = false;
+    if (!registered)
+    {
+        registered = true;
+        std::atexit(detail::release_all);
+    }
 }
 
 // The rclcpp node, for what this header does not cover (message_filters)
@@ -385,48 +451,48 @@ class Publisher
 {
 public:
     Publisher() = default;
-    explicit Publisher(typename rclcpp::Publisher<M>::SharedPtr p) : p_(std::move(p)) {}
+    explicit Publisher(typename rclcpp::Publisher<M>::SharedPtr p) : p_(detail::hold(std::move(p))) {}
     void publish(const M& message) const
     {
-        if (p_) p_->publish(message);
+        if (*this) (*p_)->publish(message);
     }
-    size_t subscribers() const { return p_ ? p_->get_subscription_count() : 0; }
-    explicit operator bool() const { return static_cast<bool>(p_); }
+    size_t subscribers() const { return *this ? (*p_)->get_subscription_count() : 0; }
+    explicit operator bool() const { return p_ && *p_; }
 
 private:
-    typename rclcpp::Publisher<M>::SharedPtr p_;
+    std::shared_ptr<typename rclcpp::Publisher<M>::SharedPtr> p_;
 };
 
 class Subscriber
 {
 public:
     Subscriber() = default;
-    explicit Subscriber(rclcpp::SubscriptionBase::SharedPtr s) : s_(std::move(s)) {}
-    size_t publishers() const { return s_ ? s_->get_publisher_count() : 0; }
+    explicit Subscriber(rclcpp::SubscriptionBase::SharedPtr s) : s_(detail::hold(std::move(s))) {}
+    size_t publishers() const { return *this ? (*s_)->get_publisher_count() : 0; }
     void shutdown() { s_.reset(); }
-    explicit operator bool() const { return static_cast<bool>(s_); }
+    explicit operator bool() const { return s_ && *s_; }
 
 private:
-    rclcpp::SubscriptionBase::SharedPtr s_;
+    std::shared_ptr<rclcpp::SubscriptionBase::SharedPtr> s_;
 };
 
 class Timer
 {
 public:
     Timer() = default;
-    explicit Timer(rclcpp::TimerBase::SharedPtr t) : t_(std::move(t)) {}
+    explicit Timer(rclcpp::TimerBase::SharedPtr t) : t_(detail::hold(std::move(t))) {}
     void stop()
     {
-        if (t_) t_->cancel();
+        if (*this) (*t_)->cancel();
     }
     void start()
     {
-        if (t_) t_->reset();
+        if (*this) (*t_)->reset();
     }
-    explicit operator bool() const { return static_cast<bool>(t_); }
+    explicit operator bool() const { return t_ && *t_; }
 
 private:
-    rclcpp::TimerBase::SharedPtr t_;
+    std::shared_ptr<rclcpp::TimerBase::SharedPtr> t_;
 };
 
 // How a subscription takes its messages
