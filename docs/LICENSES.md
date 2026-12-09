@@ -32,6 +32,7 @@ packages with their own license file are marked.
 | `star_nav_bringup`, `utils/rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
 | `star_nav_console` | MIT (`LICENSE`) | original |
+| `utils/star_nav_ros` | MIT (`LICENSE`) | original |
 
 Notes:
 

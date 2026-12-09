@@ -167,6 +167,9 @@ roslaunch star_nav_console console.launch
 ./scripts/run_local_tests.sh
 ```
 
+The walking robots also run under ROS 2 Humble, from the same launch files
+(`ros2 launch star_nav_bringup exploration_lite3.launch.py`): [ROS2.md](ROS2.md).
+
 ## Repository layout
 
 - `star_nav_bringup/`: launch files, RViz config and the simulation smoke tests
@@ -175,7 +178,8 @@ roslaunch star_nav_console console.launch
 - `star_nav_console/`: the operator's console, a web page and a gRPC service: start the mission, send waypoints, watch the robot and its camera, drive it ([CONSOLE.md](CONSOLE.md))
 - `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD; `lite/`: the lite planner, a small one of our own for a robot on the floor, which runs under ROS 1 and ROS 2, MIT), and the exploration manager. They sit behind one interface: [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)
 - `utils/`: shared ROS messages and utilities; and, for the quadrotor only, its lightweight simulator (`utils/uav_simulator/`: the random forest, the forest's points near the vehicle as its sensor, a vehicle that follows the planner exactly, and the RViz marker node) and the RViz panel that starts its exploration (`utils/rviz_gcs_plugin/`). The walking robots use neither
-- `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests
+- `utils/star_nav_ros/`: what lets one file serve ROS 1 and ROS 2: the calls the C++ nodes make of ROS, on roscpp and on rclcpp, and the reader that starts the ROS 1 launch and test files under ROS 2 ([ROS2.md](ROS2.md))
+- `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests, and the ROS 2 container (`scripts/ros2/`)
 - `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](../skills/README.md))
 - `site/`: project page, published to GitHub Pages by `.github/workflows/pages.yml`
 
@@ -189,6 +193,7 @@ roslaunch star_nav_console console.launch
 - [Quadruped (Lite3): development status](QUADRUPED.md)
 - [Humanoid (T1): development status](HUMANOID.md)
 - [Planner interface: one planner per kind of robot](PLANNER_INTERFACE.md)
+- [ROS 2: what runs, how, and how one source serves both](ROS2.md)
 - [Planning for ground robots: survey notes](GROUND_PLANNING.md)
 - [MuJoCo simulator: architecture](SIM_ARCHITECTURE.md)
 - [Hardware Guide](HARDWARE.md)

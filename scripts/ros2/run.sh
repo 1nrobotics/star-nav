@@ -13,7 +13,11 @@
 # STAR_NAV_ROS2_DOCKER  more arguments for docker run
 #
 # The container is on the host's network, so that the nodes reach a
-# simulator started on the host (star_nav_bringup/scripts/mujoco_sim.sh).
+# simulator started on the host (star_nav_bringup/scripts/mujoco_sim.sh),
+# and shares the host's memory segments (--ipc host): ROS 2's middleware
+# sends between two programs of one computer through shared memory, and two
+# containers that do not share it find each other's topics and get no
+# messages (a launch in one terminal, "ros2 topic" in another).
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -42,7 +46,7 @@ if [[ -f /ws/install/setup.bash ]]; then source /ws/install/setup.bash; fi
 if [[ $# -eq 0 ]]; then exec bash; fi
 exec "$@"'
 
-exec docker run --rm --init "${tty[@]}" --network host \
+exec docker run --rm --init "${tty[@]}" --network host --ipc host \
   -u "$(id -u):$(id -g)" -e HOME=/ws/home -e ROS_LOCALHOST_ONLY=1 \
   -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}" \
   -v "${repo}:/ws/src/star-nav:ro" -v "${ws}:/ws" \

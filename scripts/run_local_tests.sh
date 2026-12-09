@@ -16,6 +16,9 @@
 #   launch   planner interface: the planner each robot's launch file starts
 #   pytest   simulator unit tests (mujoco_sim/tests)
 #   console-unit  unit tests of the web console (star_nav_console)
+#   ros-unit the reader of the ROS 1 launch files that ROS 2 starts them
+#            with (utils/star_nav_ros), held to roslaunch's own result
+#   build-ros2  colcon build under ROS 2, in a container (scripts/ros2/run.sh)
 # aerial: the quadrotor, flying with EGO-Planner
 #   unit     EGO's map unit tests (plan_env)
 #   sim      sim_smoke.test: lightweight simulator
@@ -43,6 +46,10 @@
 #            maps the house without waypoints
 #   console-lite3  console_lite3_smoke.test: the Lite3 walked through the
 #            console
+#   lite3-ros2, t1-ros2, frontier-ros2  the missions of lite3, t1 and
+#            frontier under ROS 2: the same .test files, run by
+#            star_nav_ros.rostest; the simulator here, the nodes and the
+#            test in the container of build-ros2
 #
 # --repeat N runs each mission test N times and counts the passes, to measure
 # a failure that does not happen in every run. The other steps run once.
@@ -55,8 +62,10 @@
 # installed (docs/CONSOLE.md), lite-ros2 and lite3-lite-ros2 when Docker or
 # the ROS 2 image (${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}) is not there.
 # lite3-lite-ros2 needs python3-zmq in the container: it installs it with
-# apt in each run (network), unless the image has it. Logs:
-# ${STAR_NAV_TEST_LOG_DIR:-/tmp/star_nav_tests}.
+# apt in each run (network), unless the image has it. build-ros2 and the
+# other -ros2 steps are skipped without Docker; they build their image
+# (star-nav-ros2:humble, scripts/ros2/Dockerfile) the first time (network).
+# Logs: ${STAR_NAV_TEST_LOG_DIR:-/tmp/star_nav_tests}.
 
 set -uo pipefail
 
@@ -64,13 +73,18 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ws="$(cd "${repo}/.." && pwd)"
 logs="${STAR_NAV_TEST_LOG_DIR:-/tmp/star_nav_tests}"
 cache="${HOME}/.cache/star_nav"
+cmu_paths="${STAR_NAV_CMU_PATHS_DIR:-${cache}/cmu_paths}"
 python="${MUJOCO_SIM_PYTHON:-${repo}/mujoco_sim/.venv/bin/python}"
 mkdir -p "${logs}"
 
-common=(lint build launch pytest console-unit)
+common=(lint build launch pytest console-unit ros-unit build-ros2)
 aerial=(unit sim mujoco mujoco-frontier console-sim)
-legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3)
+legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3
+  lite3-ros2 t1-ros2 frontier-ros2)
 ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
+# What is built under ROS 2: the packages star_nav_bringup needs. The others
+# build with catkin only
+ros2_packages=(--packages-up-to star_nav_bringup)
 
 repeat=1
 steps=()
@@ -105,6 +119,7 @@ group_of() {
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
     cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
       echo legged ;;
+    lite3-ros2|t1-ros2|frontier-ros2) echo legged ;;
     *) echo common ;;
   esac
 }
@@ -278,6 +293,88 @@ ros2_mission() {
   fi
 }
 
+# ros2_build <name>: the workspace built under ROS 2, once in a run of this
+# script: a later step runs what the first one built. Not built: <name> is
+# recorded as skipped (no Docker) or failed
+ros2_built=0
+ros2_build() {
+  if [[ ${ros2_built} -eq 1 ]]; then return 0; fi
+  if ! docker info >/dev/null 2>&1; then
+    record "$1" SKIP "(no ROS 2: Docker is not there)"
+    return 1
+  fi
+  echo "== build-ros2: scripts/ros2/run.sh build ${ros2_packages[*]}"
+  if "${repo}/scripts/ros2/run.sh" build "${ros2_packages[@]}" >"${logs}/build-ros2.log" 2>&1; then
+    ros2_built=1
+  else
+    tail -n 30 "${logs}/build-ros2.log"
+    record "$1" FAIL "(the ROS 2 build: ${logs}/build-ros2.log)"
+    return 1
+  fi
+}
+
+# ros2_smoke <name> <test file> [args...]: a mission test under ROS 2,
+# ${repeat} times. The simulator is the one the test's launch file would
+# start; it runs here and is new for each run. The nodes and the test run in
+# the ROS 2 container, on this computer's network, in a ROS domain of their
+# own (47, unless ROS_DOMAIN_ID is set): ROS 2 nodes that run here for
+# another reason do not reach the test
+ros2_smoke() {
+  local name="$1" i j log sim sim_args passed=0 falls=0 fall note
+  shift
+  ros2_build "${name}" || return
+  if ! sim_args="$("${repo}/scripts/ros2/run.sh" python3 -m star_nav_ros.rostest \
+      --args-of mujoco_sim.sh star_nav_bringup "$@" 2>"${logs}/${name}.log")"; then
+    record "${name}" FAIL "(${logs}/${name}.log)"
+    return
+  fi
+  for ((i = 1; i <= repeat; i++)); do
+    log="${logs}/${name}.log"
+    if [[ ${repeat} -gt 1 ]]; then
+      log="${logs}/${name}.${i}.log"
+      echo "== ${name}, run ${i} of ${repeat}: star_nav_ros.rostest star_nav_bringup $* (ROS 2)"
+    else
+      echo "== ${name}: star_nav_ros.rostest star_nav_bringup $* (ROS 2)"
+    fi
+    # shellcheck disable=SC2086
+    "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" ${sim_args} >"${log%.log}.sim.log" 2>&1 &
+    sim=$!
+    for ((j = 0; j < 150; j++)); do
+      if grep -q "ZeroMQ:" "${log%.log}.sim.log" || ! kill -0 "${sim}" 2>/dev/null; then break; fi
+      sleep 0.2
+    done
+    if ! grep -q "ZeroMQ:" "${log%.log}.sim.log"; then
+      echo "The simulator did not start (is another one running?):"
+      tail -n 5 "${log%.log}.sim.log"
+    elif STAR_NAV_ROS2_DOCKER="--name star_nav_${name}_$$ -v ${cmu_paths}:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths" \
+        ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-47}" timeout 1500 "${repo}/scripts/ros2/run.sh" \
+        python3 -m star_nav_ros.rostest star_nav_bringup "$@" start_sim:=false >"${log}" 2>&1; then
+      passed=$((passed + 1))
+    else
+      tail -n 30 "${log}"
+      # The robot's fall is in the simulator's log here
+      fall="$(fall_in "${log%.log}.sim.log")"
+      if [[ -n "${fall}" ]]; then falls=$((falls + 1)); fi
+    fi
+    docker rm -f "star_nav_${name}_$$" >/dev/null 2>&1
+    kill "${sim}" 2>/dev/null
+    wait "${sim}" 2>/dev/null
+  done
+  if [[ ${repeat} -gt 1 ]]; then
+    note="${passed}/${repeat} passed"
+    if [[ ${falls} -gt 0 ]]; then note+=", ${falls} with a fall"; fi
+    if [[ ${passed} -eq ${repeat} ]]; then
+      record "${name}" PASS "(${note})"
+    else
+      record "${name}" FAIL "(${note}; ${logs}/${name}.*.log)"
+    fi
+  elif [[ ${passed} -eq 1 ]]; then
+    record "${name}" PASS
+  else
+    record "${name}" FAIL "(${fall:+${fall}; }${log})"
+  fi
+}
+
 # grpc_ready <name>: whether a mission of the console can run; if not, it is
 # recorded as skipped
 grpc_ready() {
@@ -332,6 +429,26 @@ for step in "${steps[@]}"; do
         run console-unit python3 -B "${repo}/star_nav_console/test/test_console.py"
       else
         record console-unit FAIL "(ROS environment)"
+      fi
+      ;;
+    ros-unit)
+      if ros_setup; then
+        run ros-unit python3 -B "${repo}/utils/star_nav_ros/test/test_roslaunch.py"
+      else
+        record ros-unit FAIL "(ROS environment)"
+      fi
+      ;;
+    build-ros2)
+      if ros2_build build-ros2; then record build-ros2 PASS; fi
+      ;;
+    lite3-ros2|t1-ros2)
+      if downloaded "${step}" "${step%-ros2}"; then
+        ros2_smoke "${step}" "${step%-ros2}_smoke.test"
+      fi
+      ;;
+    frontier-ros2)
+      if downloaded frontier-ros2 lite3; then
+        ros2_smoke frontier-ros2 frontier_smoke.test
       fi
       ;;
     sim)

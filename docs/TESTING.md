@@ -55,6 +55,8 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, that it is given the robot's sizes (`config/robots/<robot>.yaml`), and that a walking robot's launch files and RViz config use nothing of `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` | seconds |
 | | `pytest` | `mujoco_sim/tests`: the simulator, every robot; that each robot's description file is current | 20 s |
 | | `console-unit` | `star_nav_console/test/test_console.py`: the operator's console without ROS, its gRPC service and the page's protobuf codec ([CONSOLE.md](CONSOLE.md)) | seconds |
+| | `ros-unit` | `utils/star_nav_ros/test/test_roslaunch.py`: the reader of the ROS 1 launch files that ROS 2 starts them with, held to what `roslaunch` itself makes of the same files | seconds |
+| | `build-ros2` | `scripts/ros2/run.sh build --packages-up-to star_nav_bringup`: `colcon build` under ROS 2 Humble, in a container ([below](#the-missions-under-ros-2)) | seconds when little changed |
 | `aerial` | `unit` | EGO's map unit tests (`plan_env`) | seconds |
 | | `sim` | `sim_smoke.test`: the mission in the lightweight simulator | 1 min |
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
@@ -69,6 +71,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 | | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
+| | `lite3-ros2`, `t1-ros2`, `frontier-ros2` | The missions of `lite3`, `t1` and `frontier` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
 the lite planner's steps 2026-12-08); everything takes about 20 minutes
@@ -81,6 +84,10 @@ pull ros:humble-ros-base`; another one with `STAR_NAV_ROS2_IMAGE`).
 it; the container is on this computer's network (`--network host`) with
 `ROS_LOCALHOST_ONLY=1`. The container needs `python3-zmq`: with the plain
 image the script installs it with apt in each run, which needs the network.
+
+`build-ros2`, `lite3-ros2`, `t1-ros2` and `frontier-ros2` need Docker only:
+`scripts/ros2/run.sh` builds their image (`star-nav-ros2:humble`, from
+`scripts/ros2/Dockerfile`) the first time, which needs the network.
 
 ```bash
 ./scripts/run_local_tests.sh                    # everything
@@ -123,9 +130,9 @@ The summary lists the steps under their group. Logs are in
 |---|---|
 | `PASS` | Every check below held. With `--repeat N`: in all N runs. |
 | `FAIL` | A check did not hold, or the step could not run (no ROS, no simulator environment). |
-| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission without gRPC for Python, or `lite-ros2` and `lite3-lite-ros2` without Docker or the ROS 2 image. Not a pass. |
+| `SKIP` | A legged mission whose robot or path set is not downloaded, a console mission without gRPC for Python, `lite-ros2` and `lite3-lite-ros2` without Docker or the ROS 2 image, or `build-ros2` and the other `-ros2` steps without Docker. Not a pass. |
 
-`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `cmu-unit`, `lite-unit`, `lite-ros2` and `frontier-unit` pass when
+`lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `ros-unit`, `build-ros2`, `cmu-unit`, `lite-unit`, `lite-ros2` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes.
 
 ### The waypoint mission
@@ -159,6 +166,26 @@ The quadrotor in MuJoCo is also checked against the simulator's obstacles
 | Occupied voxels of the inflated map farther than 0.45 m from any obstacle | 1 % at most | 1 % at most |
 | Lidar points farther than 2 cm from any surface | | 0.1 % at most |
 | Pillars within 2.5 m of the quadrotor that are in the map | | 95 % at least |
+
+### The missions under ROS 2
+
+`lite3-ros2`, `t1-ros2` and `frontier-ros2` run the test files of `lite3`,
+`t1` and `frontier` (`lite3_smoke.test`, `t1_smoke.test`,
+`frontier_smoke.test`) under ROS 2 Humble: the same launch files, the same
+nodes built from the same sources, the same test programs, the same limits.
+What a step must show is what its ROS 1 step must show
+([The waypoint mission](#the-waypoint-mission),
+[Frontier exploration](#frontier-exploration)).
+
+| Part | How it runs |
+|---|---|
+| Build | `build-ros2`, once in a run of the script; a `-ros2` mission whose build failed is `FAIL` |
+| Simulator | On this computer, new for each run, with the arguments the test's launch file gives it (`python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup <file.test>`) |
+| Nodes and test | In the container, on this computer's network with `ROS_LOCALHOST_ONLY=1`, in ROS domain 47 (`ROS_DOMAIN_ID` for another one): `python3 -m star_nav_ros.rostest star_nav_bringup <file.test> start_sim:=false` |
+| Result | The test program's exit status. A test that takes longer than its `time-limit` has failed; so has one whose nodes ended before it did |
+| The robot's fall | In the simulator's log, `<step>.sim.log` |
+
+The quadrotor's missions run under ROS 1 only.
 
 ### The lite planner under ROS 2
 
