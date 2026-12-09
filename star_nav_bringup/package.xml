@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<package format="2">
+<package format="3">
   <name>star_nav_bringup</name>
   <version>1.0.0</version>
   <description>Launch files, RViz config and simulation smoke tests for Star Nav</description>
@@ -8,33 +8,47 @@
 
   <license>MIT</license>
 
-  <buildtool_depend>catkin</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 1">catkin</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake</buildtool_depend>
 
-  <exec_depend>ego_planner</exec_depend>
   <exec_depend>exploration_manager</exec_depend>
-  <exec_depend>map_generator</exec_depend>
-  <exec_depend>local_sensing_node</exec_depend>
-  <exec_depend>poscmd_2_odom</exec_depend>
-  <exec_depend>odom_visualization</exec_depend>
   <exec_depend>mujoco_bridge</exec_depend>
   <exec_depend>local_planner</exec_depend>
   <exec_depend>terrain_analysis</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
-  <exec_depend>rviz</exec_depend>
-  <exec_depend>rviz_gcs_plugin</exec_depend>
-  <!-- scripts/ (walking robots) -->
-  <exec_depend>rospy</exec_depend>
+  <!-- The quadrotor's stack, the simulator without physics and RViz: not
+       under ROS 2 yet -->
+  <exec_depend condition="$ROS_VERSION == 1">ego_planner</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">map_generator</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">local_sensing_node</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">poscmd_2_odom</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">odom_visualization</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">rviz</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">rviz_gcs_plugin</exec_depend>
+  <!-- scripts/ (walking robots): the nodes meet ROS through the bus of
+       star_nav_lite.rosio -->
+  <exec_depend>star_nav_lite</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">rospy</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <!-- launch/*.launch.py -->
+  <exec_depend condition="$ROS_VERSION == 2">star_nav_ros</exec_depend>
 
-  <test_depend>rostest</test_depend>
-  <test_depend>rospy</test_depend>
+  <test_depend condition="$ROS_VERSION == 1">rostest</test_depend>
+  <test_depend condition="$ROS_VERSION == 1">rospy</test_depend>
   <test_depend>std_msgs</test_depend>
   <test_depend>nav_msgs</test_depend>
   <test_depend>geometry_msgs</test_depend>
   <test_depend>rosgraph_msgs</test_depend>
+
+  <export>
+    <build_type condition="$ROS_VERSION == 1">catkin</build_type>
+    <build_type condition="$ROS_VERSION == 2">ament_cmake</build_type>
+  </export>
 </package>
