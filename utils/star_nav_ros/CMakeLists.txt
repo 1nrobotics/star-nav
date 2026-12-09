@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.5)
 project(star_nav_ros)
 
 # Headers and nothing to compile: ros2/include under ROS 2, ros1/include
-# under ROS 1 (the same names in both)
+# under ROS 1 (the same names in both). Under ROS 2 also the Python package
+# that reads the ROS 1 launch files (python/)
 if("$ENV{ROS_VERSION}" STREQUAL "2")
   find_package(ament_cmake REQUIRED)
   find_package(rclcpp REQUIRED)
@@ -20,6 +21,10 @@ if("$ENV{ROS_VERSION}" STREQUAL "2")
 
   ament_export_targets(export_star_nav_ros HAS_LIBRARY_TARGET)
   ament_export_dependencies(rclcpp builtin_interfaces)
+
+  # star_nav_ros.roslaunch: the ROS 1 launch files, started by ROS 2's launch
+  find_package(ament_cmake_python REQUIRED)
+  ament_python_install_package(star_nav_ros PACKAGE_DIR python/star_nav_ros)
   ament_package()
 else()
   find_package(catkin REQUIRED COMPONENTS roscpp)

@@ -5,7 +5,8 @@
   <description>
     The calls Star Nav's C++ nodes make of ROS (parameters, topics, timers,
     time, log), in one header for ROS 1 and one for ROS 2 with the same
-    names, so that a node is one source file for both.
+    names, so that a node is one source file for both; and a reader of the
+    ROS 1 launch files for ROS 2's launch, so that a launch file is too.
   </description>
 
   <maintainer email="dev@1nrobotics.com">1nRobotics</maintainer>
@@ -14,10 +15,16 @@
 
   <buildtool_depend condition="$ROS_VERSION == 1">catkin</buildtool_depend>
   <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake_python</buildtool_depend>
 
   <depend condition="$ROS_VERSION == 1">roscpp</depend>
   <depend condition="$ROS_VERSION == 2">rclcpp</depend>
   <depend condition="$ROS_VERSION == 2">builtin_interfaces</depend>
+  <!-- python/star_nav_ros/roslaunch.py -->
+  <exec_depend condition="$ROS_VERSION == 2">launch</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">launch_ros</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">ament_index_python</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">python3-yaml</exec_depend>
 
   <export>
     <build_type condition="$ROS_VERSION == 1">catkin</build_type>
