@@ -23,16 +23,16 @@
 
 
 
-#include "visualization_msgs/Marker.h"
-#include <ros/ros.h>
+#include <visualization_msgs/msg/marker.hpp>
+#include <star_nav_ros/ros.h>
 
-#include <geometry_msgs/PoseStamped.h>
-#include <nav_msgs/Odometry.h>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <nav_msgs/msg/odometry.hpp>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl_conversions/pcl_conversions.h>
 #include <random>
-#include <sensor_msgs/PointCloud2.h>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <string>
 
 #include <plan_env/linear_obj_model.hpp>
@@ -42,8 +42,8 @@ int obj_num, _input_type;
 double _x_size, _y_size, _h_size, _vel, _yaw_dot, _acc_r1, _acc_r2, _acc_z, _scale1, _scale2, _interval;
 
 
-ros::Publisher obj_pub;            // visualize marker
-vector<ros::Publisher> pose_pubs;  // obj pose (from optitrack)
+snr::Publisher<visualization_msgs::msg::Marker> obj_pub;            // visualize marker
+vector<snr::Publisher<geometry_msgs::msg::PoseStamped>> pose_pubs;  // obj pose (from optitrack)
 vector<LinearObjModel> obj_models;
 
 random_device rd;
@@ -60,40 +60,40 @@ uniform_real_distribution<double> rand_scale;
 uniform_real_distribution<double> rand_yaw_dot;
 uniform_real_distribution<double> rand_yaw;
 
-ros::Time time_update, time_change;
+snr::Time time_update, time_change;
 
-void updateCallback(const ros::TimerEvent& e);
+void updateCallback();
 void visualizeObj(int id);
 
 int main(int argc, char** argv) {
-  ros::init(argc, argv, "dynamic_obj");
-  ros::NodeHandle node("~");
+  snr::init(argc, argv, "dynamic_obj");
+  snr::Node node("~");
 
   /* ---------- initialize ---------- */
-  node.param("obj_generator/obj_num", obj_num, 20);
-  node.param("obj_generator/x_size", _x_size, 10.0);
-  node.param("obj_generator/y_size", _y_size, 10.0);
-  node.param("obj_generator/h_size", _h_size, 2.0);
-  node.param("obj_generator/vel", _vel, 2.0);
-  node.param("obj_generator/yaw_dot", _yaw_dot, 2.0);
-  node.param("obj_generator/acc_r1", _acc_r1, 2.0);
-  node.param("obj_generator/acc_r2", _acc_r2, 2.0);
-  node.param("obj_generator/acc_z", _acc_z, 0.0);
-  node.param("obj_generator/scale1", _scale1, 0.5);
-  node.param("obj_generator/scale2", _scale2, 1.0);
-  node.param("obj_generator/interval", _interval, 100.0);
-  node.param("obj_generator/input_type", _input_type, 1);
+  snr::param("obj_generator/obj_num", obj_num, 20);
+  snr::param("obj_generator/x_size", _x_size, 10.0);
+  snr::param("obj_generator/y_size", _y_size, 10.0);
+  snr::param("obj_generator/h_size", _h_size, 2.0);
+  snr::param("obj_generator/vel", _vel, 2.0);
+  snr::param("obj_generator/yaw_dot", _yaw_dot, 2.0);
+  snr::param("obj_generator/acc_r1", _acc_r1, 2.0);
+  snr::param("obj_generator/acc_r2", _acc_r2, 2.0);
+  snr::param("obj_generator/acc_z", _acc_z, 0.0);
+  snr::param("obj_generator/scale1", _scale1, 0.5);
+  snr::param("obj_generator/scale2", _scale2, 1.0);
+  snr::param("obj_generator/interval", _interval, 100.0);
+  snr::param("obj_generator/input_type", _input_type, 1);
 
-  obj_pub = node.advertise<visualization_msgs::Marker>("/dynamic/obj", 10);
+  obj_pub = node.advertise<visualization_msgs::msg::Marker>("/dynamic/obj", 10);
   for (int i = 0; i < obj_num; ++i) {
-    ros::Publisher pose_pub =
-        node.advertise<geometry_msgs::PoseStamped>("/dynamic/pose_" + to_string(i), 10);
+    auto pose_pub =
+        node.advertise<geometry_msgs::msg::PoseStamped>("/dynamic/pose_" + to_string(i), 10);
     pose_pubs.push_back(pose_pub);
   }
 
-  ros::Timer update_timer = node.createTimer(ros::Duration(1 / 30.0), updateCallback);
+  snr::Timer update_timer = node.timer(1 / 30.0, updateCallback);
   cout << "[dynamic]: initialize with " + to_string(obj_num) << " moving obj." << endl;
-  ros::Duration(1.0).sleep();
+  snr::sleep_clock(1.0);
 
   rand_color = uniform_real_distribution<double>(0.0, 1.0);
   rand_pos_x = uniform_real_distribution<double>(-_x_size/2, _x_size/2);
@@ -136,17 +136,17 @@ int main(int argc, char** argv) {
     obj_models.push_back(model);
   }
 
-  time_update = ros::Time::now();
-  time_change = ros::Time::now();
+  time_update = snr::now();
+  time_change = snr::now();
 
   /* ---------- start loop ---------- */
-  ros::spin();
+  snr::spin();
 
   return 0;
 }
 
-void updateCallback(const ros::TimerEvent& e) {
-  ros::Time time_now = ros::Time::now();
+void updateCallback() {
+  snr::Time time_now = snr::now();
 
   /* ---------- change input ---------- */
   // double dtc = (time_now - time_change).toSec();
@@ -174,12 +174,12 @@ void updateCallback(const ros::TimerEvent& e) {
   // }
 
   /* ---------- update obj state ---------- */
-  double dt = (time_now - time_update).toSec();
+  double dt = (time_now - time_update).seconds();
   time_update = time_now;
   for (int i = 0; i < obj_num; ++i) {
     obj_models[i].update(dt);
     visualizeObj(i);
-    ros::Duration(0.000001).sleep();
+    snr::sleep_clock(0.000001);
   }
 
   /* ---------- collision ---------- */
@@ -209,11 +209,11 @@ void visualizeObj(int id) {
   qua = rot;
 
   /* ---------- rviz ---------- */
-  visualization_msgs::Marker mk;
+  visualization_msgs::msg::Marker mk;
   mk.header.frame_id = "world";
-  mk.header.stamp = ros::Time::now();
-  mk.type = visualization_msgs::Marker::CUBE;
-  mk.action = visualization_msgs::Marker::ADD;
+  mk.header.stamp = snr::now();
+  mk.type = visualization_msgs::msg::Marker::CUBE;
+  mk.action = visualization_msgs::msg::Marker::ADD;
   mk.id = id;
 
   mk.scale.x = scale(0), mk.scale.y = scale(1), mk.scale.z = scale(2);
@@ -229,9 +229,11 @@ void visualizeObj(int id) {
   obj_pub.publish(mk);
 
   /* ---------- pose ---------- */
-  geometry_msgs::PoseStamped pose;
+  geometry_msgs::msg::PoseStamped pose;
   pose.header.frame_id = "world";
+#if STAR_NAV_ROS_VERSION == 1  // ROS 2's header has no seq
   pose.header.seq = id;
+#endif
   pose.pose.position.x = pos(0), pose.pose.position.y = pos(1), pose.pose.position.z = pos(2);
   pose.pose.orientation.w = 1.0;
   pose_pubs[id].publish(pose);

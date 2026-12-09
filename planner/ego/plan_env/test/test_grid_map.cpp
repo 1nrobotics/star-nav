@@ -5,34 +5,33 @@
 
 #include <random>
 
-#include <boost/make_shared.hpp>
-#include <nav_msgs/Odometry.h>
+#include <nav_msgs/msg/odometry.hpp>
 #include <pcl_conversions/pcl_conversions.h>
 #include <plan_env/grid_map.h>
-#include <ros/ros.h>
+#include <star_nav_ros/ros.h>
 
 class GridMapTestAccess {
 public:
   explicit GridMapTestAccess(GridMap& map) : m_(map) {}
 
   void odom(const Eigen::Vector3d& p) {
-    nav_msgs::Odometry o;
+    nav_msgs::msg::Odometry o;
     o.pose.pose.position.x = p.x();
     o.pose.pose.position.y = p.y();
     o.pose.pose.position.z = p.z();
     o.pose.pose.orientation.w = 1.0;
-    m_.odomCallback(boost::make_shared<nav_msgs::Odometry>(o));
+    m_.odomCallback(o);
   }
 
   void cloud(const std::vector<Eigen::Vector3d>& pts) {
     pcl::PointCloud<pcl::PointXYZ> c;
     for (const auto& p : pts) c.push_back(pcl::PointXYZ(p.x(), p.y(), p.z()));
-    auto msg = boost::make_shared<sensor_msgs::PointCloud2>();
-    pcl::toROSMsg(c, *msg);
+    sensor_msgs::msg::PointCloud2 msg;
+    pcl::toROSMsg(c, msg);
     m_.cloudCallback(msg);
   }
 
-  void update() { m_.updateOccupancyCallback(ros::TimerEvent()); }
+  void update() { m_.updateOccupancyCallback(); }
 
   // One scan: cloud then the timer's update.
   void scan(const std::vector<Eigen::Vector3d>& pts) {
@@ -82,7 +81,9 @@ int test_count = 0;
 
 // A small map: 10 x 10 x 3 m at 0.1 m, inflation 1 voxel.
 std::unique_ptr<GridMap> makeMap(bool raycasting, int max_hits, bool sliding = false) {
-  ros::NodeHandle nh("~map" + std::to_string(test_count++));
+  // The map reads the node's own parameters (snr::param): set there, before
+  // each map is made. Its topics are under a name of its own.
+  ros::NodeHandle nh("~");
   nh.setParam("grid_map/resolution", 0.1);
   nh.setParam("grid_map/map_size_x", 10.0);
   nh.setParam("grid_map/map_size_y", 10.0);
@@ -108,7 +109,7 @@ std::unique_ptr<GridMap> makeMap(bool raycasting, int max_hits, bool sliding = f
   nh.setParam("grid_map/sliding_size_y", 6.0);
   nh.setParam("grid_map/sliding_threshold", 0.5);
   std::unique_ptr<GridMap> map(new GridMap);
-  map->initMap(nh);
+  map->initMap(snr::Node("~/map" + std::to_string(test_count++)));
   return map;
 }
 
@@ -238,7 +239,6 @@ TEST(GridMap, SlidingMapFollowsTheVehicleBeyondTheMapSize) {
 
 int main(int argc, char** argv) {
   testing::InitGoogleTest(&argc, argv);
-  ros::init(argc, argv, "test_grid_map");
-  ros::NodeHandle nh;
+  snr::init(argc, argv, "test_grid_map");
   return RUN_ALL_TESTS();
 }

@@ -1,73 +1,97 @@
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.5)
 project(plan_env)
 
 set(CMAKE_BUILD_TYPE "Release")
-ADD_COMPILE_OPTIONS(-std=c++11 )
-ADD_COMPILE_OPTIONS(-std=c++14 )
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall -g")
 
-find_package(OpenCV REQUIRED)
-
-
-find_package(catkin REQUIRED COMPONENTS
-  roscpp
-  rospy
+# One source for ROS 1 and ROS 2 (star_nav_ros)
+set(ROS_PACKAGES
+  star_nav_ros
   std_msgs
+  geometry_msgs
+  nav_msgs
+  sensor_msgs
   visualization_msgs
   cv_bridge
   message_filters
+  pcl_conversions
 )
 
+find_package(OpenCV REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(PCL 1.7 REQUIRED)
 
-catkin_package(
- INCLUDE_DIRS include
- LIBRARIES plan_env
- CATKIN_DEPENDS roscpp std_msgs
- DEPENDS OpenCV
-#  DEPENDS system_lib
-)
+if("$ENV{ROS_VERSION}" STREQUAL "2")
+  find_package(ament_cmake REQUIRED)
+  foreach(package ${ROS_PACKAGES})
+    find_package(${package} REQUIRED)
+  endforeach()
+else()
+  find_package(catkin REQUIRED COMPONENTS ${ROS_PACKAGES})
 
-include_directories( 
-    SYSTEM 
-    include 
-    ${catkin_INCLUDE_DIRS}
-    ${Eigen3_INCLUDE_DIRS} 
-    ${PCL_INCLUDE_DIRS}
-    ${OpenCV_INCLUDE_DIRS}
-)
+  catkin_package(
+   INCLUDE_DIRS include
+   LIBRARIES plan_env
+   CATKIN_DEPENDS ${ROS_PACKAGES}
+   DEPENDS OpenCV
+  )
+endif()
 
 link_directories(${PCL_LIBRARY_DIRS})
 
-add_library( plan_env 
-    src/grid_map.cpp 
+add_library( plan_env
+    src/grid_map.cpp
     src/raycast.cpp
-    src/obj_predictor.cpp 
+    src/obj_predictor.cpp
     )
 target_link_libraries( plan_env
-    ${catkin_LIBRARIES} 
     ${PCL_LIBRARIES}
     ${OpenCV_LIBS}
-    )  
-
-install(TARGETS plan_env
-  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-)
-
-add_executable(obj_generator
-    src/obj_generator.cpp 
-)
-target_link_libraries(obj_generator 
-    ${catkin_LIBRARIES}
     )
 
-if(CATKIN_ENABLE_TESTING)
-  catkin_add_gtest(${PROJECT_NAME}_test_raycast test/test_raycast.cpp)
-  target_link_libraries(${PROJECT_NAME}_test_raycast ${PROJECT_NAME})
+add_executable(obj_generator
+    src/obj_generator.cpp
+)
 
-  # GridMap needs a ROS master: run with rostest.
-  find_package(rostest REQUIRED)
-  add_rostest_gtest(${PROJECT_NAME}_test_grid_map test/test_grid_map.test test/test_grid_map.cpp)
-  target_link_libraries(${PROJECT_NAME}_test_grid_map ${PROJECT_NAME})
+foreach(target plan_env obj_generator)
+  target_include_directories(${target} SYSTEM PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+    ${Eigen3_INCLUDE_DIRS}
+    ${PCL_INCLUDE_DIRS}
+    ${OpenCV_INCLUDE_DIRS}
+    )
+  if("$ENV{ROS_VERSION}" STREQUAL "2")
+    ament_target_dependencies(${target} ${ROS_PACKAGES})
+  else()
+    target_include_directories(${target} SYSTEM PUBLIC ${catkin_INCLUDE_DIRS})
+    target_link_libraries(${target} ${catkin_LIBRARIES})
+  endif()
+endforeach()
+
+if("$ENV{ROS_VERSION}" STREQUAL "2")
+  install(DIRECTORY include/ DESTINATION include)
+  install(TARGETS plan_env EXPORT export_plan_env
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib)
+  install(TARGETS obj_generator RUNTIME DESTINATION lib/${PROJECT_NAME})
+  ament_export_targets(export_plan_env HAS_LIBRARY_TARGET)
+  ament_export_dependencies(${ROS_PACKAGES} OpenCV PCL)
+  ament_package()
+else()
+  install(TARGETS plan_env
+    LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+  )
+
+  if(CATKIN_ENABLE_TESTING)
+    catkin_add_gtest(${PROJECT_NAME}_test_raycast test/test_raycast.cpp)
+    target_link_libraries(${PROJECT_NAME}_test_raycast ${PROJECT_NAME})
+
+    # GridMap needs a ROS master: run with rostest.
+    find_package(rostest REQUIRED)
+    add_rostest_gtest(${PROJECT_NAME}_test_grid_map test/test_grid_map.test test/test_grid_map.cpp)
+    target_link_libraries(${PROJECT_NAME}_test_grid_map ${PROJECT_NAME})
+  endif()
 endif()

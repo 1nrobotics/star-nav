@@ -3,73 +3,73 @@
 // #define current_img_ md_.depth_image_[image_cnt_ & 1]
 // #define last_img_ md_.depth_image_[!(image_cnt_ & 1)]
 
-void GridMap::initMap(ros::NodeHandle &nh)
+void GridMap::initMap(const snr::Node &nh)
 {
   node_ = nh;
 
   /* get parameter */
   double x_size, y_size, z_size;
-  node_.param("grid_map/resolution", mp_.resolution_, -1.0);
-  node_.param("grid_map/map_size_x", x_size, -1.0);
-  node_.param("grid_map/map_size_y", y_size, -1.0);
-  node_.param("grid_map/map_size_z", z_size, -1.0);
-  node_.param("grid_map/local_update_range_x", mp_.local_update_range_(0), -1.0);
-  node_.param("grid_map/local_update_range_y", mp_.local_update_range_(1), -1.0);
-  node_.param("grid_map/local_update_range_z", mp_.local_update_range_(2), -1.0);
-  node_.param("grid_map/obstacles_inflation", mp_.obstacles_inflation_, -1.0);
+  snr::param("grid_map/resolution", mp_.resolution_, -1.0);
+  snr::param("grid_map/map_size_x", x_size, -1.0);
+  snr::param("grid_map/map_size_y", y_size, -1.0);
+  snr::param("grid_map/map_size_z", z_size, -1.0);
+  snr::param("grid_map/local_update_range_x", mp_.local_update_range_(0), -1.0);
+  snr::param("grid_map/local_update_range_y", mp_.local_update_range_(1), -1.0);
+  snr::param("grid_map/local_update_range_z", mp_.local_update_range_(2), -1.0);
+  snr::param("grid_map/obstacles_inflation", mp_.obstacles_inflation_, -1.0);
 
-  node_.param("grid_map/fx", mp_.fx_, -1.0);
-  node_.param("grid_map/fy", mp_.fy_, -1.0);
-  node_.param("grid_map/cx", mp_.cx_, -1.0);
-  node_.param("grid_map/cy", mp_.cy_, -1.0);
+  snr::param("grid_map/fx", mp_.fx_, -1.0);
+  snr::param("grid_map/fy", mp_.fy_, -1.0);
+  snr::param("grid_map/cx", mp_.cx_, -1.0);
+  snr::param("grid_map/cy", mp_.cy_, -1.0);
 
-  node_.param("grid_map/use_depth_filter", mp_.use_depth_filter_, true);
-  node_.param("grid_map/depth_filter_tolerance", mp_.depth_filter_tolerance_, -1.0);
-  node_.param("grid_map/depth_filter_maxdist", mp_.depth_filter_maxdist_, -1.0);
-  node_.param("grid_map/depth_filter_mindist", mp_.depth_filter_mindist_, -1.0);
-  node_.param("grid_map/depth_filter_margin", mp_.depth_filter_margin_, -1);
-  node_.param("grid_map/k_depth_scaling_factor", mp_.k_depth_scaling_factor_, -1.0);
-  node_.param("grid_map/skip_pixel", mp_.skip_pixel_, -1);
+  snr::param("grid_map/use_depth_filter", mp_.use_depth_filter_, true);
+  snr::param("grid_map/depth_filter_tolerance", mp_.depth_filter_tolerance_, -1.0);
+  snr::param("grid_map/depth_filter_maxdist", mp_.depth_filter_maxdist_, -1.0);
+  snr::param("grid_map/depth_filter_mindist", mp_.depth_filter_mindist_, -1.0);
+  snr::param("grid_map/depth_filter_margin", mp_.depth_filter_margin_, -1);
+  snr::param("grid_map/k_depth_scaling_factor", mp_.k_depth_scaling_factor_, -1.0);
+  snr::param("grid_map/skip_pixel", mp_.skip_pixel_, -1);
 
-  node_.param("grid_map/p_hit", mp_.p_hit_, 0.70);
-  node_.param("grid_map/p_miss", mp_.p_miss_, 0.35);
-  node_.param("grid_map/p_min", mp_.p_min_, 0.12);
-  node_.param("grid_map/p_max", mp_.p_max_, 0.97);
-  node_.param("grid_map/p_occ", mp_.p_occ_, 0.80);
-  node_.param("grid_map/min_ray_length", mp_.min_ray_length_, -0.1);
-  node_.param("grid_map/max_ray_length", mp_.max_ray_length_, -0.1);
-  node_.param("grid_map/enable_pointcloud_raycasting", mp_.enable_pointcloud_raycasting_, false);
-  node_.param("grid_map/max_hits_per_update", mp_.max_hits_per_update_, 1);
+  snr::param("grid_map/p_hit", mp_.p_hit_, 0.70);
+  snr::param("grid_map/p_miss", mp_.p_miss_, 0.35);
+  snr::param("grid_map/p_min", mp_.p_min_, 0.12);
+  snr::param("grid_map/p_max", mp_.p_max_, 0.97);
+  snr::param("grid_map/p_occ", mp_.p_occ_, 0.80);
+  snr::param("grid_map/min_ray_length", mp_.min_ray_length_, -0.1);
+  snr::param("grid_map/max_ray_length", mp_.max_ray_length_, -0.1);
+  snr::param("grid_map/enable_pointcloud_raycasting", mp_.enable_pointcloud_raycasting_, false);
+  snr::param("grid_map/max_hits_per_update", mp_.max_hits_per_update_, 1);
   mp_.max_hits_per_update_ = max(1, mp_.max_hits_per_update_);
   std::vector<double> lidar_offset;
-  node_.param("grid_map/lidar_offset", lidar_offset, std::vector<double>(3, 0.0));
+  snr::param("grid_map/lidar_offset", lidar_offset, std::vector<double>(3, 0.0));
   if (lidar_offset.size() != 3)
   {
-    ROS_ERROR("grid_map/lidar_offset needs 3 values, ignoring it");
+    SNR_ERROR("grid_map/lidar_offset needs 3 values, ignoring it");
     lidar_offset.assign(3, 0.0);
   }
   mp_.lidar_offset_ = Eigen::Vector3d(lidar_offset[0], lidar_offset[1], lidar_offset[2]);
 
-  node_.param("grid_map/obstacle_min_height", mp_.obstacle_min_height_, -1.0e9);
-  node_.param("grid_map/visualization_truncate_height", mp_.visualization_truncate_height_, -0.1);
-  node_.param("grid_map/visualization_min_height", mp_.visualization_min_height_, -1.0e9);
-  node_.param("grid_map/virtual_ceil_yp", mp_.virtual_ceil_yp_, -0.1);
-  node_.param("grid_map/virtual_ceil_yn", mp_.virtual_ceil_yn_, -0.1);
+  snr::param("grid_map/obstacle_min_height", mp_.obstacle_min_height_, -1.0e9);
+  snr::param("grid_map/visualization_truncate_height", mp_.visualization_truncate_height_, -0.1);
+  snr::param("grid_map/visualization_min_height", mp_.visualization_min_height_, -1.0e9);
+  snr::param("grid_map/virtual_ceil_yp", mp_.virtual_ceil_yp_, -0.1);
+  snr::param("grid_map/virtual_ceil_yn", mp_.virtual_ceil_yn_, -0.1);
 
-  node_.param("grid_map/show_occ_time", mp_.show_occ_time_, false);
-  node_.param("grid_map/pose_type", mp_.pose_type_, 1);
+  snr::param("grid_map/show_occ_time", mp_.show_occ_time_, false);
+  snr::param("grid_map/pose_type", mp_.pose_type_, 1);
 
-  node_.param("grid_map/frame_id", mp_.frame_id_, string("world"));
-  node_.param("grid_map/local_map_margin", mp_.local_map_margin_, 1);
-  node_.param("grid_map/ground_height", mp_.ground_height_, 1.0);
+  snr::param("grid_map/frame_id", mp_.frame_id_, string("world"));
+  snr::param("grid_map/local_map_margin", mp_.local_map_margin_, 1);
+  snr::param("grid_map/ground_height", mp_.ground_height_, 1.0);
 
-  node_.param("grid_map/odom_depth_timeout", mp_.odom_depth_timeout_, 1.0);
+  snr::param("grid_map/odom_depth_timeout", mp_.odom_depth_timeout_, 1.0);
 
   double sliding_x, sliding_y;
-  node_.param("grid_map/sliding_map", mp_.sliding_map_, false);
-  node_.param("grid_map/sliding_size_x", sliding_x, x_size);
-  node_.param("grid_map/sliding_size_y", sliding_y, y_size);
-  node_.param("grid_map/sliding_threshold", mp_.sliding_threshold_, 1.0);
+  snr::param("grid_map/sliding_map", mp_.sliding_map_, false);
+  snr::param("grid_map/sliding_size_x", sliding_x, x_size);
+  snr::param("grid_map/sliding_size_y", sliding_y, y_size);
+  snr::param("grid_map/sliding_threshold", mp_.sliding_threshold_, 1.0);
 
   mp_.resolution_inv_ = 1 / mp_.resolution_;
   mp_.map_origin_ = Eigen::Vector3d(-x_size / 2.0, -y_size / 2.0, mp_.ground_height_);
@@ -117,7 +117,7 @@ void GridMap::initMap(ros::NodeHandle &nh)
     posToIndex(Eigen::Vector3d(0.0, 0.0, mp_.map_origin_(2)), window_min);
     window_min.head<2>() -= mp_.map_voxel_num_.head<2>() / 2;
     window_min(2) = 0;
-    ROS_INFO("grid_map: sliding map %.1f x %.1f m, follows the vehicle every %.1f m", sliding_x, sliding_y,
+    SNR_INFO("grid_map: sliding map %.1f x %.1f m, follows the vehicle every %.1f m", sliding_x, sliding_y,
              mp_.sliding_threshold_);
   }
   setWindow(window_min);
@@ -132,42 +132,42 @@ void GridMap::initMap(ros::NodeHandle &nh)
 
   /* init callback */
 
-  depth_sub_.reset(new message_filters::Subscriber<sensor_msgs::Image>(node_, "grid_map/depth", 50));
-  extrinsic_sub_ = node_.subscribe<nav_msgs::Odometry>(
+  depth_sub_.reset(new snr::SyncSubscriber<sensor_msgs::msg::Image>(node_, "grid_map/depth", 50));
+  extrinsic_sub_ = node_.subscribe<nav_msgs::msg::Odometry>(
       "/vins_fusion/extrinsic", 10, &GridMap::extrinsicCallback, this); //sub
 
   if (mp_.pose_type_ == POSE_STAMPED)
   {
     pose_sub_.reset(
-        new message_filters::Subscriber<geometry_msgs::PoseStamped>(node_, "grid_map/pose", 25));
+        new snr::SyncSubscriber<geometry_msgs::msg::PoseStamped>(node_, "grid_map/pose", 25));
 
-    sync_image_pose_.reset(new message_filters::Synchronizer<SyncPolicyImagePose>(
-        SyncPolicyImagePose(100), *depth_sub_, *pose_sub_));
-    sync_image_pose_->registerCallback(boost::bind(&GridMap::depthPoseCallback, this, _1, _2));
+    sync_image_pose_.reset(new snr::ApproximateSync<sensor_msgs::msg::Image, geometry_msgs::msg::PoseStamped>(
+        100, *depth_sub_, *pose_sub_,
+        [this](const sensor_msgs::msg::Image &img, const geometry_msgs::msg::PoseStamped &pose) { depthPoseCallback(img, pose); }));
   }
   else if (mp_.pose_type_ == ODOMETRY)
   {
-    odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(node_, "grid_map/odom", 100, ros::TransportHints().tcpNoDelay()));
+    odom_sub_.reset(new snr::SyncSubscriber<nav_msgs::msg::Odometry>(node_, "grid_map/odom", 100));
 
-    sync_image_odom_.reset(new message_filters::Synchronizer<SyncPolicyImageOdom>(
-        SyncPolicyImageOdom(100), *depth_sub_, *odom_sub_));
-    sync_image_odom_->registerCallback(boost::bind(&GridMap::depthOdomCallback, this, _1, _2));
+    sync_image_odom_.reset(new snr::ApproximateSync<sensor_msgs::msg::Image, nav_msgs::msg::Odometry>(
+        100, *depth_sub_, *odom_sub_,
+        [this](const sensor_msgs::msg::Image &img, const nav_msgs::msg::Odometry &odom) { depthOdomCallback(img, odom); }));
   }
 
   // use odometry and point cloud
   indep_cloud_sub_ =
-      node_.subscribe<sensor_msgs::PointCloud2>("grid_map/cloud", 10, &GridMap::cloudCallback, this);
+      node_.subscribe<sensor_msgs::msg::PointCloud2>("grid_map/cloud", 10, &GridMap::cloudCallback, this);
   indep_odom_sub_ =
-      node_.subscribe<nav_msgs::Odometry>("grid_map/odom", 10, &GridMap::odomCallback, this);
+      node_.subscribe<nav_msgs::msg::Odometry>("grid_map/odom", 10, &GridMap::odomCallback, this);
 
-  occ_timer_ = node_.createTimer(ros::Duration(0.05), &GridMap::updateOccupancyCallback, this);
-  vis_timer_ = node_.createTimer(ros::Duration(0.11), &GridMap::visCallback, this);
+  occ_timer_ = node_.timer(0.05, [this] { updateOccupancyCallback(); });
+  vis_timer_ = node_.timer(0.11, [this] { visCallback(); });
 
   // Latched publishers so RViz can connect later and still see the last map.
   // Also helps prevent the visualization from flickering when updates are intermittent.
-  map_pub_ = node_.advertise<sensor_msgs::PointCloud2>("grid_map/occupancy", 10, true);
-  map_inf_pub_ = node_.advertise<sensor_msgs::PointCloud2>("grid_map/occupancy_inflate", 10, true);
-  depth_cloud_pub_ = node_.advertise<sensor_msgs::PointCloud2>("grid_map/depth_cloud", 10, true);
+  map_pub_ = node_.advertise<sensor_msgs::msg::PointCloud2>("grid_map/occupancy", 10, true);
+  map_inf_pub_ = node_.advertise<sensor_msgs::msg::PointCloud2>("grid_map/occupancy_inflate", 10, true);
+  depth_cloud_pub_ = node_.advertise<sensor_msgs::msg::PointCloud2>("grid_map/depth_cloud", 10, true);
 
   md_.occ_need_update_ = false;
   md_.local_updated_ = false;
@@ -175,7 +175,7 @@ void GridMap::initMap(ros::NodeHandle &nh)
   md_.has_odom_ = false;
   md_.has_cloud_ = false;
   md_.image_cnt_ = 0;
-  md_.last_occ_update_time_.fromSec(0);
+  md_.last_occ_update_time_ = snr::Time(0.0);
 
   md_.fuse_time_ = 0.0;
   md_.update_num_ = 0;
@@ -375,7 +375,7 @@ void GridMap::raycastProcess()
   if (md_.proj_points_cnt == 0)
     return;
 
-  ros::Time t1, t2;
+  snr::Time t1, t2;
 
   md_.raycast_num_ += 1;
 
@@ -762,7 +762,7 @@ void GridMap::slideWindow(const Eigen::Vector3d &center)
     rebuildInflation(box.first, box.second);
 }
 
-void GridMap::visCallback(const ros::TimerEvent & /*event*/)
+void GridMap::visCallback()
 {
 
   publishMapInflate(true);
@@ -770,23 +770,23 @@ void GridMap::visCallback(const ros::TimerEvent & /*event*/)
   publishDepth();
 }
 
-void GridMap::updateOccupancyCallback(const ros::TimerEvent & /*event*/)
+void GridMap::updateOccupancyCallback()
 {
-  if (md_.last_occ_update_time_.toSec() < 1.0 ) md_.last_occ_update_time_ = ros::Time::now();
+  if (md_.last_occ_update_time_.seconds() < 1.0 ) md_.last_occ_update_time_ = snr::now();
   
   if (!md_.occ_need_update_)
   {
-    if ( md_.flag_use_depth_fusion && (ros::Time::now() - md_.last_occ_update_time_).toSec() > mp_.odom_depth_timeout_ )
+    if ( md_.flag_use_depth_fusion && (snr::now() - md_.last_occ_update_time_).seconds() > mp_.odom_depth_timeout_ )
     {
-      ROS_ERROR("odom or depth lost! ros::Time::now()=%f, md_.last_occ_update_time_=%f, mp_.odom_depth_timeout_=%f", 
-        ros::Time::now().toSec(), md_.last_occ_update_time_.toSec(), mp_.odom_depth_timeout_);
+      SNR_ERROR("odom or depth lost! snr::now()=%f, md_.last_occ_update_time_=%f, mp_.odom_depth_timeout_=%f", 
+        snr::now().seconds(), md_.last_occ_update_time_.seconds(), mp_.odom_depth_timeout_);
       md_.flag_depth_odom_timeout_ = true;
     }
     return;
   }
-  md_.last_occ_update_time_ = ros::Time::now();
+  md_.last_occ_update_time_ = snr::now();
 
-  const ros::WallTime t0 = ros::WallTime::now();
+  const double t0 = snr::wall_seconds();
   slideWindow(md_.camera_pos_);
 
   // Depth-fusion path: project depth image into point set for raycasting.
@@ -802,11 +802,11 @@ void GridMap::updateOccupancyCallback(const ros::TimerEvent & /*event*/)
 
   if (mp_.show_occ_time_)
   {
-    const double t = (ros::WallTime::now() - t0).toSec();
+    const double t = snr::wall_seconds() - t0;
     md_.fuse_time_ += t;
     md_.max_fuse_time_ = max(md_.max_fuse_time_, t);
     md_.timed_updates_ += 1;
-    ROS_INFO_THROTTLE(5.0, "grid_map update: %.2f ms (mean %.2f, max %.2f over %d updates)", 1e3 * t,
+    SNR_INFO_THROTTLE(5.0, "grid_map update: %.2f ms (mean %.2f, max %.2f over %d updates)", 1e3 * t,
                       1e3 * md_.fuse_time_ / md_.timed_updates_, 1e3 * md_.max_fuse_time_, md_.timed_updates_);
   }
 
@@ -814,14 +814,14 @@ void GridMap::updateOccupancyCallback(const ros::TimerEvent & /*event*/)
   md_.local_updated_ = false;
 }
 
-void GridMap::depthPoseCallback(const sensor_msgs::ImageConstPtr &img,
-                                const geometry_msgs::PoseStampedConstPtr &pose)
+void GridMap::depthPoseCallback(const sensor_msgs::msg::Image& img,
+                                const geometry_msgs::msg::PoseStamped& pose)
 {
   /* get depth image */
   cv_bridge::CvImagePtr cv_ptr;
-  cv_ptr = cv_bridge::toCvCopy(img, img->encoding);
+  cv_ptr = cv_bridge::toCvCopy(img, img.encoding);
 
-  if (img->encoding == sensor_msgs::image_encodings::TYPE_32FC1)
+  if (img.encoding == sensor_msgs::image_encodings::TYPE_32FC1)
   {
     (cv_ptr->image).convertTo(cv_ptr->image, CV_16UC1, mp_.k_depth_scaling_factor_);
   }
@@ -830,11 +830,11 @@ void GridMap::depthPoseCallback(const sensor_msgs::ImageConstPtr &img,
   // std::cout << "depth: " << md_.depth_image_.cols << ", " << md_.depth_image_.rows << std::endl;
 
   /* get pose */
-  md_.camera_pos_(0) = pose->pose.position.x;
-  md_.camera_pos_(1) = pose->pose.position.y;
-  md_.camera_pos_(2) = pose->pose.position.z;
-  md_.camera_r_m_ = Eigen::Quaterniond(pose->pose.orientation.w, pose->pose.orientation.x,
-                                       pose->pose.orientation.y, pose->pose.orientation.z)
+  md_.camera_pos_(0) = pose.pose.position.x;
+  md_.camera_pos_(1) = pose.pose.position.y;
+  md_.camera_pos_(2) = pose.pose.position.z;
+  md_.camera_r_m_ = Eigen::Quaterniond(pose.pose.orientation.w, pose.pose.orientation.x,
+                                       pose.pose.orientation.y, pose.pose.orientation.z)
                         .toRotationMatrix();
   slideWindow(md_.camera_pos_);
   if (isInMap(md_.camera_pos_))
@@ -851,28 +851,28 @@ void GridMap::depthPoseCallback(const sensor_msgs::ImageConstPtr &img,
   md_.flag_use_depth_fusion = true;
 }
 
-void GridMap::odomCallback(const nav_msgs::OdometryConstPtr &odom)
+void GridMap::odomCallback(const nav_msgs::msg::Odometry& odom)
 {
   if (md_.has_first_depth_)
     return;
 
-  md_.camera_pos_(0) = odom->pose.pose.position.x;
-  md_.camera_pos_(1) = odom->pose.pose.position.y;
-  md_.camera_pos_(2) = odom->pose.pose.position.z;
+  md_.camera_pos_(0) = odom.pose.pose.position.x;
+  md_.camera_pos_(1) = odom.pose.pose.position.y;
+  md_.camera_pos_(2) = odom.pose.pose.position.z;
 
   // Cast rays from the sensor, not the body centre: a few centimetres move
   // the rays to neighbouring voxels, which then never get cleared.
-  const geometry_msgs::Quaternion &q = odom->pose.pose.orientation;
+  const geometry_msgs::msg::Quaternion &q = odom.pose.pose.orientation;
   md_.camera_pos_ += Eigen::Quaterniond(q.w, q.x, q.y, q.z) * mp_.lidar_offset_;
 
   md_.has_odom_ = true;
 }
 
-void GridMap::cloudCallback(const sensor_msgs::PointCloud2ConstPtr &img)
+void GridMap::cloudCallback(const sensor_msgs::msg::PointCloud2& img)
 {
 
   pcl::PointCloud<pcl::PointXYZ> latest_cloud;
-  pcl::fromROSMsg(*img, latest_cloud);
+  pcl::fromROSMsg(img, latest_cloud);
 
   md_.has_cloud_ = true;
 
@@ -993,7 +993,7 @@ void GridMap::cloudCallback(const sensor_msgs::PointCloud2ConstPtr &img)
 void GridMap::publishMap()
 {
 
-  if (map_pub_.getNumSubscribers() <= 0)
+  if (map_pub_.subscribers() <= 0)
     return;
 
   pcl::PointXYZ pt;
@@ -1031,7 +1031,7 @@ void GridMap::publishMap()
   cloud.height = 1;
   cloud.is_dense = true;
   cloud.header.frame_id = mp_.frame_id_;
-  sensor_msgs::PointCloud2 cloud_msg;
+  sensor_msgs::msg::PointCloud2 cloud_msg;
 
   // Avoid publishing empty clouds: RViz will otherwise show "no data" and appear to flicker.
   if (cloud.points.empty())
@@ -1044,7 +1044,7 @@ void GridMap::publishMap()
 void GridMap::publishMapInflate(bool all_info)
 {
 
-  if (map_inf_pub_.getNumSubscribers() <= 0)
+  if (map_inf_pub_.subscribers() <= 0)
     return;
 
   pcl::PointXYZ pt;
@@ -1085,7 +1085,7 @@ void GridMap::publishMapInflate(bool all_info)
   cloud.height = 1;
   cloud.is_dense = true;
   cloud.header.frame_id = mp_.frame_id_;
-  sensor_msgs::PointCloud2 cloud_msg;
+  sensor_msgs::msg::PointCloud2 cloud_msg;
 
   // Avoid publishing empty clouds: keep last valid visualization latched.
   if (cloud.points.empty())
@@ -1116,34 +1116,34 @@ void GridMap::getRegion(Eigen::Vector3d &ori, Eigen::Vector3d &size)
   ori = mp_.map_origin_, size = mp_.map_size_;
 }
 
-void GridMap::extrinsicCallback(const nav_msgs::OdometryConstPtr &odom)
+void GridMap::extrinsicCallback(const nav_msgs::msg::Odometry& odom)
 {
-  Eigen::Quaterniond cam2body_q = Eigen::Quaterniond(odom->pose.pose.orientation.w,
-                                                     odom->pose.pose.orientation.x,
-                                                     odom->pose.pose.orientation.y,
-                                                     odom->pose.pose.orientation.z);
+  Eigen::Quaterniond cam2body_q = Eigen::Quaterniond(odom.pose.pose.orientation.w,
+                                                     odom.pose.pose.orientation.x,
+                                                     odom.pose.pose.orientation.y,
+                                                     odom.pose.pose.orientation.z);
   Eigen::Matrix3d cam2body_r_m = cam2body_q.toRotationMatrix();
   md_.cam2body_.block<3, 3>(0, 0) = cam2body_r_m;
-  md_.cam2body_(0, 3) = odom->pose.pose.position.x;
-  md_.cam2body_(1, 3) = odom->pose.pose.position.y;
-  md_.cam2body_(2, 3) = odom->pose.pose.position.z;
+  md_.cam2body_(0, 3) = odom.pose.pose.position.x;
+  md_.cam2body_(1, 3) = odom.pose.pose.position.y;
+  md_.cam2body_(2, 3) = odom.pose.pose.position.z;
   md_.cam2body_(3, 3) = 1.0;
 }
 
-void GridMap::depthOdomCallback(const sensor_msgs::ImageConstPtr &img,
-                                const nav_msgs::OdometryConstPtr &odom)
+void GridMap::depthOdomCallback(const sensor_msgs::msg::Image& img,
+                                const nav_msgs::msg::Odometry& odom)
 {
   /* get pose */
-  Eigen::Quaterniond body_q = Eigen::Quaterniond(odom->pose.pose.orientation.w,
-                                                 odom->pose.pose.orientation.x,
-                                                 odom->pose.pose.orientation.y,
-                                                 odom->pose.pose.orientation.z);
+  Eigen::Quaterniond body_q = Eigen::Quaterniond(odom.pose.pose.orientation.w,
+                                                 odom.pose.pose.orientation.x,
+                                                 odom.pose.pose.orientation.y,
+                                                 odom.pose.pose.orientation.z);
   Eigen::Matrix3d body_r_m = body_q.toRotationMatrix();
   Eigen::Matrix4d body2world;
   body2world.block<3, 3>(0, 0) = body_r_m;
-  body2world(0, 3) = odom->pose.pose.position.x;
-  body2world(1, 3) = odom->pose.pose.position.y;
-  body2world(2, 3) = odom->pose.pose.position.z;
+  body2world(0, 3) = odom.pose.pose.position.x;
+  body2world(1, 3) = odom.pose.pose.position.y;
+  body2world(2, 3) = odom.pose.pose.position.z;
   body2world(3, 3) = 1.0;
 
   Eigen::Matrix4d cam_T = body2world * md_.cam2body_;
@@ -1154,8 +1154,8 @@ void GridMap::depthOdomCallback(const sensor_msgs::ImageConstPtr &img,
 
   /* get depth image */
   cv_bridge::CvImagePtr cv_ptr;
-  cv_ptr = cv_bridge::toCvCopy(img, img->encoding);
-  if (img->encoding == sensor_msgs::image_encodings::TYPE_32FC1)
+  cv_ptr = cv_bridge::toCvCopy(img, img.encoding);
+  if (img.encoding == sensor_msgs::image_encodings::TYPE_32FC1)
   {
     (cv_ptr->image).convertTo(cv_ptr->image, CV_16UC1, mp_.k_depth_scaling_factor_);
   }
@@ -1167,7 +1167,7 @@ void GridMap::depthOdomCallback(const sensor_msgs::ImageConstPtr &img,
 
 void GridMap::publishDepth()
 {
-  if (depth_cloud_pub_.getNumSubscribers() <= 0)
+  if (depth_cloud_pub_.subscribers() <= 0)
     return;
 
   pcl::PointXYZ pt;
@@ -1176,17 +1176,17 @@ void GridMap::publishDepth()
   // Debug: print camera transform
   static int debug_counter = 0;
   if (debug_counter++ % 100 == 0) {
-    ROS_INFO("[GridMap] Camera position: [%.2f, %.2f, %.2f]", 
+    SNR_INFO("[GridMap] Camera position: [%.2f, %.2f, %.2f]", 
              md_.camera_pos_(0), md_.camera_pos_(1), md_.camera_pos_(2));
-    ROS_INFO("[GridMap] Camera rotation:\n  [%.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f]",
+    SNR_INFO("[GridMap] Camera rotation:\n  [%.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f]",
              md_.camera_r_m_(0,0), md_.camera_r_m_(0,1), md_.camera_r_m_(0,2),
              md_.camera_r_m_(1,0), md_.camera_r_m_(1,1), md_.camera_r_m_(1,2),
              md_.camera_r_m_(2,0), md_.camera_r_m_(2,1), md_.camera_r_m_(2,2));
-    ROS_INFO("[GridMap] cam2body:\n  [%.3f, %.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f, %.3f]",
+    SNR_INFO("[GridMap] cam2body:\n  [%.3f, %.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f, %.3f]\n  [%.3f, %.3f, %.3f, %.3f]",
              md_.cam2body_(0,0), md_.cam2body_(0,1), md_.cam2body_(0,2), md_.cam2body_(0,3),
              md_.cam2body_(1,0), md_.cam2body_(1,1), md_.cam2body_(1,2), md_.cam2body_(1,3),
              md_.cam2body_(2,0), md_.cam2body_(2,1), md_.cam2body_(2,2), md_.cam2body_(2,3));
-    ROS_INFO("[GridMap] Publishing depth cloud with %d projected points", md_.proj_points_cnt);
+    SNR_INFO("[GridMap] Publishing depth cloud with %d projected points", md_.proj_points_cnt);
   }
 
   // Publish the projected points from depth image
@@ -1203,7 +1203,7 @@ void GridMap::publishDepth()
   cloud.height = 1;
   cloud.is_dense = true;
   cloud.header.frame_id = mp_.frame_id_;
-  sensor_msgs::PointCloud2 cloud_msg;
+  sensor_msgs::msg::PointCloud2 cloud_msg;
 
   if (!cloud.points.empty())
   {

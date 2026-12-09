@@ -33,7 +33,7 @@ namespace fast_planner {
 // int ObjHistory::skip_num_;
 // ros::Time ObjHistory::global_start_time_;
 
-void ObjHistory::init(int id, int skip_num, int queue_size, ros::Time global_start_time) {
+void ObjHistory::init(int id, int skip_num, int queue_size, snr::Time global_start_time) {
   clear();
   skip_ = 0;
   obj_idx_ = id;
@@ -42,13 +42,13 @@ void ObjHistory::init(int id, int skip_num, int queue_size, ros::Time global_sta
   global_start_time_ = global_start_time;
 }
 
-void ObjHistory::poseCallback(const geometry_msgs::PoseStampedConstPtr& msg) {
+void ObjHistory::poseCallback(const geometry_msgs::msg::PoseStamped& msg) {
   ++skip_;
   if (skip_ < skip_num_) return;
 
   Eigen::Vector4d pos_t;
-  pos_t(0) = msg->pose.position.x, pos_t(1) = msg->pose.position.y, pos_t(2) = msg->pose.position.z;
-  pos_t(3) = (ros::Time::now() - global_start_time_).toSec();
+  pos_t(0) = msg.pose.position.x, pos_t(1) = msg.pose.position.y, pos_t(2) = msg.pose.position.z;
+  pos_t(3) = (snr::now() - global_start_time_).seconds();
 
   history_.push_back(pos_t);
   // cout << "idx: " << obj_idx_ << "pos_t: " << pos_t.transpose() << endl;
@@ -64,7 +64,7 @@ void ObjHistory::poseCallback(const geometry_msgs::PoseStampedConstPtr& msg) {
 ObjPredictor::ObjPredictor(/* args */) {
 }
 
-ObjPredictor::ObjPredictor(ros::NodeHandle& node) {
+ObjPredictor::ObjPredictor(const snr::Node& node) {
   this->node_handle_ = node;
 }
 
@@ -75,11 +75,11 @@ void ObjPredictor::init() {
   /* get param */
   int queue_size, skip_nums;
 
-  node_handle_.param("prediction/obj_num", obj_num_, 0);
-  node_handle_.param("prediction/lambda", lambda_, 1.0);
-  node_handle_.param("prediction/predict_rate", predict_rate_, 1.0);
-  node_handle_.param("prediction/queue_size", queue_size, 10);
-  node_handle_.param("prediction/skip_nums", skip_nums, 1);
+  snr::param("prediction/obj_num", obj_num_, 0);
+  snr::param("prediction/lambda", lambda_, 1.0);
+  snr::param("prediction/predict_rate", predict_rate_, 1.0);
+  snr::param("prediction/queue_size", queue_size, 10);
+  snr::param("prediction/skip_nums", skip_nums, 1);
 
   predict_trajs_.reset(new vector<PolynomialPrediction>);
   predict_trajs_->resize(obj_num_);
@@ -91,14 +91,14 @@ void ObjPredictor::init() {
     scale_init_[i] = false;
 
   /* subscribe to pose */
-  ros::Time t_now = ros::Time::now();
+  snr::Time t_now = snr::now();
   for (int i = 0; i < obj_num_; i++) {
     shared_ptr<ObjHistory> obj_his(new ObjHistory);
 
     obj_his->init(i, skip_nums, queue_size, t_now);
     obj_histories_.push_back(obj_his);
 
-    ros::Subscriber pose_sub = node_handle_.subscribe<geometry_msgs::PoseStamped>(
+    auto pose_sub = node_handle_.subscribe<geometry_msgs::msg::PoseStamped>(
         "/dynamic/pose_" + std::to_string(i), 10, &ObjHistory::poseCallback, obj_his.get());
 
     pose_subs_.push_back(pose_sub);
@@ -106,12 +106,12 @@ void ObjPredictor::init() {
     predict_trajs_->at(i).setGlobalStartTime(t_now);
   }
 
-  marker_sub_ = node_handle_.subscribe<visualization_msgs::Marker>("/dynamic/obj", 10,
+  marker_sub_ = node_handle_.subscribe<visualization_msgs::msg::Marker>("/dynamic/obj", 10,
                                                                    &ObjPredictor::markerCallback, this);
 
   /* update prediction */
   predict_timer_ =
-      node_handle_.createTimer(ros::Duration(1 / predict_rate_), &ObjPredictor::predictCallback, this);
+      node_handle_.timer(1 / predict_rate_, [this] { predictCallback(); });
 }
 
 ObjPrediction ObjPredictor::getPredictionTraj() {
@@ -183,16 +183,16 @@ void ObjPredictor::predictPolyFit() {
   }
 }
 
-void ObjPredictor::predictCallback(const ros::TimerEvent& e) {
+void ObjPredictor::predictCallback() {
   // predictPolyFit();
   predictConstVel();
 }
 
-void ObjPredictor::markerCallback(const visualization_msgs::MarkerConstPtr& msg) {
-  int idx = msg->id;
-  (*obj_scale_)[idx](0) = msg->scale.x;
-  (*obj_scale_)[idx](1) = msg->scale.y;
-  (*obj_scale_)[idx](2) = msg->scale.z;
+void ObjPredictor::markerCallback(const visualization_msgs::msg::Marker& msg) {
+  int idx = msg.id;
+  (*obj_scale_)[idx](0) = msg.scale.x;
+  (*obj_scale_)[idx](1) = msg.scale.y;
+  (*obj_scale_)[idx](2) = msg.scale.z;
 
   scale_init_[idx] = true;
 
