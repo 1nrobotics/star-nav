@@ -11,10 +11,7 @@ quadrotor in MuJoCo), it also checks the sensor cloud and EGO's map against
 the true world (map_accuracy.py).
 """
 
-import rospy
-import rostest
-
-from map_accuracy import MapAccuracyMonitor
+import mission_test
 from mission_test import MissionTest
 
 PKG = "star_nav_bringup"
@@ -29,35 +26,38 @@ class SimSmokeTest(MissionTest):
         self.peak_height = -1e9
         super().setUp()
 
-        self.expected_waypoints = rospy.get_param("~expected_waypoints", 12)
-        self.width = rospy.get_param("~exploration_width", 9.0)
-        self.height = rospy.get_param("~exploration_height", 9.0)
-        self.coverage_ratio = rospy.get_param("~coverage_ratio", 0.8)
+        param = self.bus.param
+        self.expected_waypoints = param("expected_waypoints", 12)
+        self.width = param("exploration_width", 9.0)
+        self.height = param("exploration_height", 9.0)
+        self.coverage_ratio = param("coverage_ratio", 0.8)
         # The robot must get this high at least once (e.g. onto a platform);
         # off by default.
-        self.min_peak_height = rospy.get_param("~min_peak_height", -1e9)
+        self.min_peak_height = param("min_peak_height", -1e9)
 
         self.accuracy = None
-        obstacles_topic = rospy.get_param("~obstacles_topic", "")
+        obstacles_topic = param("obstacles_topic", "")
         if obstacles_topic:
+            # The quadrotor in MuJoCo. The monitor is written with rospy: ROS 1
+            from map_accuracy import MapAccuracyMonitor
             self.accuracy = MapAccuracyMonitor(
                 obstacles_topic,
-                rospy.get_param("~map_topic", "/drone_0_ego_planner_node/grid_map/occupancy_inflate"),
+                param("map_topic", "/drone_0_ego_planner_node/grid_map/occupancy_inflate"),
                 self.odom_topic,
-                cloud_topic=rospy.get_param("~sensor_cloud_topic", ""),
+                cloud_topic=param("sensor_cloud_topic", ""),
                 # Inflated voxels lie up to ~sqrt(3) x the inflation from the
                 # surface: 0.45 m suits 0.2 m inflation.
-                phantom_tol=rospy.get_param("~phantom_tol", 0.45))
-            self.max_cloud_error_ratio = rospy.get_param("~max_cloud_error_ratio", 0.001)
-            self.max_phantom_ratio = rospy.get_param("~max_phantom_ratio", 0.01)
-            self.min_map_recall = rospy.get_param("~min_map_recall", -1.0)
+                phantom_tol=param("phantom_tol", 0.45))
+            self.max_cloud_error_ratio = param("max_cloud_error_ratio", 0.001)
+            self.max_phantom_ratio = param("max_phantom_ratio", 0.01)
+            self.min_map_recall = param("min_map_recall", -1.0)
 
-    def odom_cb(self, msg):
-        p = msg.pose.pose.position
+    def odom_cb(self, odom):
+        x, y, z = odom.pos
         with self.lock:
-            self.min_xy = [min(self.min_xy[0], p.x), min(self.min_xy[1], p.y)]
-            self.max_xy = [max(self.max_xy[0], p.x), max(self.max_xy[1], p.y)]
-            self.peak_height = max(self.peak_height, p.z)
+            self.min_xy = [min(self.min_xy[0], x), min(self.min_xy[1], y)]
+            self.max_xy = [max(self.max_xy[0], x), max(self.max_xy[1], y)]
+            self.peak_height = max(self.peak_height, z)
 
     def test_exploration_mission(self):
         self.wait_for_explorer()
@@ -77,8 +77,8 @@ class SimSmokeTest(MissionTest):
             problems = list(self.problems)
             contacts = self.contacts
             peak = self.peak_height
-        rospy.loginfo("[sim_smoke] waypoints=%d span=(%.2f, %.2f) problems=%d contacts=%s peak_z=%.2f",
-                      reached, span_x, span_y, len(problems), contacts, peak)
+        self.bus.log("[sim_smoke] waypoints=%d span=(%.2f, %.2f) problems=%d contacts=%s peak_z=%.2f"
+                     % (reached, span_x, span_y, len(problems), contacts, peak))
         self.assertGreaterEqual(peak, self.min_peak_height, "never got high enough")
         self.assertEqual(problems, [], "exploration reported: %s" % problems)
         self.assertEqual(reached, self.expected_waypoints, "unexpected number of waypoints")
@@ -89,7 +89,7 @@ class SimSmokeTest(MissionTest):
             self.check_accuracy(self.accuracy.stop())
 
     def check_accuracy(self, s):
-        rospy.loginfo("[sim_smoke] map accuracy: %s", s)
+        self.bus.log("[sim_smoke] map accuracy: %s" % s)
         self.assertGreater(s["voxels"], 0, "no planner map received")
         phantom_ratio = float(s["phantoms"]) / s["voxels"]
         self.assertLessEqual(phantom_ratio, self.max_phantom_ratio,
@@ -108,5 +108,4 @@ class SimSmokeTest(MissionTest):
 
 
 if __name__ == "__main__":
-    rospy.init_node("sim_smoke_test")
-    rostest.rosrun(PKG, "sim_smoke", SimSmokeTest)
+    mission_test.run(PKG, "sim_smoke", SimSmokeTest)

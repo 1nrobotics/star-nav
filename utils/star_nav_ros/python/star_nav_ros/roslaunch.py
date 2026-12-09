@@ -35,7 +35,7 @@ What ROS 2 changes:
   folders are installed there.
 * A program that is not a ROS node (a type ending in .sh) is started as it
   is, without ROS 2's arguments.
-* <test> is rostest's and is not started.
+* <test> is rostest's and is not started; star_nav_ros.rostest starts it.
 """
 
 import collections
@@ -64,6 +64,7 @@ class Launch:
     def __init__(self):
         self.nodes = []
         self.tests = []
+        self.limits = {}  # a test's name: the seconds it may take
         self.params = {}
 
     def private(self, node):
@@ -324,7 +325,11 @@ class _Reader:
                     required=scope.attr(tag, "required", "false").lower() in ("true", "1"),
                     output=scope.attr(tag, "output", "log"),
                     prefix=scope.attr(tag, "launch-prefix", ""))
-        (self.launch.tests if tag.tag == "test" else self.launch.nodes).append(node)
+        if tag.tag == "test":
+            self.launch.tests.append(node)
+            self.launch.limits[name] = float(scope.attr(tag, "time-limit", "60"))
+        else:
+            self.launch.nodes.append(node)
 
     def set(self, name, value):
         """A parameter and, for a dictionary, the ones below it."""
@@ -418,9 +423,29 @@ def _ros2_name(name):
     return "~/" + name[1:] if name.startswith("~") and not name.startswith("~/") else name
 
 
-def actions(launch, folder):
-    """ROS 2 launch actions for what read() found. folder: where the nodes'
-    parameter files are written."""
+def _ros2_value(name, value):
+    """A parameter's value as ROS 2 takes it: the numbers of a list are all
+    of one type there."""
+    if isinstance(value, dict):
+        # An empty list has no type there: the parameter is not given, and
+        # the node's own default (an empty list) holds
+        return {k: _ros2_value(name + "." + str(k), v) for k, v in value.items()
+                if not (isinstance(v, (list, tuple)) and len(v) == 0)}
+    if isinstance(value, (list, tuple)):
+        kinds = {type(v) for v in value}
+        if kinds == {int, float}:
+            return [float(v) for v in value]
+        if len(kinds) > 1 or kinds & {list, tuple, dict}:
+            raise LaunchError("the parameter '%s' is a list ROS 2 has no type for: %r"
+                              % (name, value))
+        return list(value)
+    return value
+
+
+def actions(launch, folder, tests=False):
+    """ROS 2 launch actions for what read() found: its nodes or, with
+    ``tests``, its tests. folder: where the nodes' parameter files are
+    written."""
     from ament_index_python.packages import get_package_prefix
     from launch.actions import ExecuteProcess, Shutdown
     from launch_ros.actions import Node as Ros2Node
@@ -430,17 +455,17 @@ def actions(launch, folder):
     with open(globals_file, "w") as f:
         yaml.safe_dump(launch.globals(), f)
     out = []
-    for node in launch.nodes:
+    for node in (launch.tests if tests else launch.nodes):
         env = dict(node.env, STAR_NAV_ROS_GLOBALS=globals_file)
         on_exit = Shutdown(reason="%s ended" % node.name) if node.required else None
-        output = "screen" if node.output == "screen" else "log"
+        output = "screen" if node.output == "screen" or tests else "log"
         if node.type.endswith(".sh"):
             program = os.path.join(get_package_prefix(node.package), "lib", node.package,
                                    node.type)
             out.append(ExecuteProcess(cmd=[program] + shlex.split(node.args), name=node.name,
                                       output=output, additional_env=env, on_exit=on_exit))
             continue
-        params = dict(node.params)
+        params = _ros2_value(node.name, dict(node.params))
         if sim_time is not None:
             params["use_sim_time"] = bool(sim_time)
         # In a file: there a value keeps its type (launch_ros reads a text
