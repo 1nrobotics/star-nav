@@ -5,8 +5,8 @@
 
 A lidar is imitated in a flat world of walls: two rooms joined by a door.
 
-With rospy installed, also of frontier_explorer.py's rule for a robot that
-stands still; no ROS master is needed. Without rospy that test is skipped.
+Also of frontier_explorer.py's rule for a robot that stands still, which
+needs no ROS either.
 """
 
 import os
@@ -16,13 +16,8 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import frontier_explorer  # noqa: E402
 import frontier_map  # noqa: E402
-
-try:
-    import rospy
-    import frontier_explorer
-except ImportError:
-    rospy = None
 
 RES = 0.1
 SENSOR_Z = 0.44
@@ -164,7 +159,6 @@ class FrontierMapTest(unittest.TestCase):
         self.assertEqual(g[m.cell((-0.85, 0.15))], frontier_map.OBSTACLE)
 
 
-@unittest.skipIf(rospy is None, "needs rospy")
 class StandingStillTest(unittest.TestCase):
     """A frontier is given up after stall_time of standing still, or after
     goal_timeout. The explorer looks twice a second."""
@@ -173,7 +167,7 @@ class StandingStillTest(unittest.TestCase):
         self.explorer = frontier_explorer.FrontierExplorer.__new__(frontier_explorer.FrontierExplorer)
         self.explorer.goal_timeout, self.explorer.stall_time = 60.0, 6.0
         self.time = 10.0
-        self.explorer.begin((3.0, 0.0), rospy.Time(self.time))
+        self.explorer.begin((3.0, 0.0), self.time)
 
     def given_up_after(self, seconds, speed, turn):
         """Seconds of this speed (m/s) and yaw rate (rad/s) until the
@@ -182,7 +176,7 @@ class StandingStillTest(unittest.TestCase):
         start = self.time
         while self.time < start + seconds:
             self.time += 0.5
-            if self.explorer.stuck(rospy.Time(self.time)):
+            if self.explorer.stuck(self.time):
                 return self.time - start
         return None
 

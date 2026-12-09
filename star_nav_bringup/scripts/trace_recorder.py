@@ -25,16 +25,23 @@ One line of JSON per record, ``t`` in simulated seconds:
 
 Positions are in the world frame, metres; a path's points are those the
 planner gave, moved to where the robot was when they came.
+
+One file for ROS 1 and ROS 2: it meets ROS through the bus of
+star_nav_lite.rosio.
 """
 
 import json
 import math
+import os
+import sys
 import threading
 
-import rospy
-from geometry_msgs.msg import PointStamped, PoseStamped, TwistStamped
-from nav_msgs.msg import Odometry, Path
-from std_msgs.msg import String, UInt32
+try:
+    from star_nav_lite import rosio
+except ImportError:  # from the source tree, without a built workspace
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "..", "..", "planner", "lite"))
+    from star_nav_lite import rosio
 
 
 def thin(points, step):
@@ -50,8 +57,9 @@ def thin(points, step):
 
 class Recorder:
 
-    def __init__(self):
-        self.file = open(rospy.get_param("~file"), "w", buffering=1)
+    def __init__(self, bus):
+        self.bus = bus
+        self.file = open(bus.param("file", ""), "w", buffering=1)
         self.lock = threading.Lock()
         self.pose = None  # x, y, z, yaw, v, w
         self.cmd = ((0.0, 0.0, 0.0), None)  # sent to the robot (forward, sideways, turn); stamp
@@ -60,49 +68,51 @@ class Recorder:
         self.state = None
         self.contacts = None
         self.last = {}
-        rospy.Subscriber("odom", Odometry, self.on_odom, queue_size=1)
-        rospy.Subscriber("cmd_vel", TwistStamped, self.on_cmd, queue_size=1)
-        rospy.Subscriber("cmd_planned", TwistStamped, self.on_planned, queue_size=1)
-        rospy.Subscriber("goal", PoseStamped, self.on_goal, queue_size=10)
-        rospy.Subscriber("way_point", PointStamped, self.on_way, queue_size=1)
-        rospy.Subscriber("route", Path, self.on_route, queue_size=1)
-        rospy.Subscriber("path", Path, self.on_path, queue_size=1)
-        rospy.Subscriber("state", String, self.on_state, queue_size=10)
-        rospy.Subscriber("contacts", UInt32, self.on_contacts, queue_size=10)
-        rospy.Timer(rospy.Duration(1.0 / rospy.get_param("~rate", 10.0)), self.sample)
-        rospy.on_shutdown(self.file.close)
+        bus.subscribe("odom", "odom", self.on_odom, sensor=True)
+        bus.subscribe("velocity", "cmd_vel", self.on_cmd)
+        bus.subscribe("velocity", "cmd_planned", self.on_planned)
+        bus.subscribe("pose", "goal", self.on_goal)
+        bus.subscribe("point", "way_point", self.on_way)
+        bus.subscribe("path", "route", self.on_route)
+        bus.subscribe("path", "path", self.on_path)
+        bus.subscribe("string", "state", self.on_state)
+        # Latched: the simulator's bridge sends the count when it changes
+        bus.subscribe("count", "contacts", self.on_contacts, latched=True)
+        bus.timer(1.0 / bus.param("rate", 10.0), self.sample)
+
+    def close(self):
+        with self.lock:
+            self.file.close()
 
     def write(self, kind, **fields):
-        record = {"k": kind, "t": round(rospy.get_time(), 3)}
+        record = {"k": kind, "t": round(self.bus.now(), 3)}
         record.update(fields)
         with self.lock:
             if not self.file.closed:
                 self.file.write(json.dumps(record, separators=(",", ":")) + "\n")
 
     def due(self, kind, period):
-        now = rospy.get_time()
+        now = self.bus.now()
         if now - self.last.get(kind, -1e9) < period:
             return False
         self.last[kind] = now
         return True
 
-    def on_odom(self, msg):
-        p, q, v = msg.pose.pose.position, msg.pose.pose.orientation, msg.twist.twist
-        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
-        self.pose = (p.x, p.y, p.z, yaw, math.hypot(v.linear.x, v.linear.y), v.angular.z)
+    def on_odom(self, odom):
+        x, y, z = odom.pos
+        self.pose = (x, y, z, rosio.yaw_of(odom.quat), math.hypot(odom.vel[0], odom.vel[1]),
+                     odom.omega[2])
 
-    def on_cmd(self, msg):
-        self.cmd = ((msg.twist.linear.x, msg.twist.linear.y, msg.twist.angular.z),
-                    msg.header.stamp.to_nsec())
+    def on_cmd(self, cmd):
+        self.cmd = ((cmd.forward, cmd.sideways, cmd.turn), cmd.t)
 
-    def on_planned(self, msg):
+    def on_planned(self, cmd):
         # The stamp is the odometry's: two commands can carry the same one.
         planned = self.planned if len(self.planned) < 100 else {}
-        planned.setdefault(msg.header.stamp.to_nsec(), []).append(
-            (msg.twist.linear.x, msg.twist.linear.y, msg.twist.angular.z))
+        planned.setdefault(cmd.t, []).append((cmd.forward, cmd.sideways, cmd.turn))
         self.planned = planned
 
-    def sample(self, _):
+    def sample(self):
         if self.pose is None:
             return
         x, y, z, yaw, v, w = self.pose
@@ -119,41 +129,44 @@ class Recorder:
                    v=round(v, 3), w=round(w, 3), cv=round(asked[0], 3), cw=round(asked[2], 3),
                    **changed)
 
-    def on_goal(self, msg):
-        self.write("goal", x=round(msg.pose.position.x, 3), y=round(msg.pose.position.y, 3))
+    def on_goal(self, goal):
+        self.write("goal", x=round(goal.pos[0], 3), y=round(goal.pos[1], 3))
 
-    def on_way(self, msg):
-        way = (round(msg.point.x, 3), round(msg.point.y, 3))
+    def on_way(self, point):
+        way = (round(point.pos[0], 3), round(point.pos[1], 3))
         if self.way is None or math.hypot(way[0] - self.way[0], way[1] - self.way[1]) >= 0.05:
             self.way = way
             self.write("way", x=way[0], y=way[1])
 
-    def on_route(self, msg):
+    def on_route(self, route):
         if self.due("route", 1.0):
-            points = [(round(p.pose.position.x, 2), round(p.pose.position.y, 2)) for p in msg.poses]
+            points = [(round(float(p[0]), 2), round(float(p[1]), 2)) for p in route.points]
             self.write("route", xy=thin(points, 0.2))
 
-    def on_path(self, msg):
+    def on_path(self, path):
         if self.pose is None or not self.due("path", 0.5):
             return
         x, y, _, yaw, _, _ = self.pose
         c, s = math.cos(yaw), math.sin(yaw)
-        points = [(round(x + c * p.pose.position.x - s * p.pose.position.y, 2),
-                   round(y + s * p.pose.position.x + c * p.pose.position.y, 2)) for p in msg.poses]
+        points = [(round(float(x + c * p[0] - s * p[1]), 2),
+                   round(float(y + s * p[0] + c * p[1]), 2)) for p in path.points]
         self.write("path", xy=thin(points, 0.2))
 
-    def on_state(self, msg):
-        if msg.data != self.state:
-            self.state = msg.data
-            self.write("state", s=msg.data)
+    def on_state(self, state):
+        if state != self.state:
+            self.state = state
+            self.write("state", s=state)
 
-    def on_contacts(self, msg):
-        if msg.data != self.contacts:
-            self.contacts = msg.data
-            self.write("contacts", n=msg.data)
+    def on_contacts(self, contacts):
+        if contacts != self.contacts:
+            self.contacts = contacts
+            self.write("contacts", n=contacts)
 
 
 if __name__ == "__main__":
-    rospy.init_node("trace_recorder")
-    Recorder()
-    rospy.spin()
+    bus = rosio.connect("trace_recorder")
+    recorder = Recorder(bus)
+    try:
+        bus.spin()
+    finally:
+        recorder.close()
