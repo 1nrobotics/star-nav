@@ -25,7 +25,7 @@ if("$ENV{ROS_VERSION}" STREQUAL "2")
   install(DIRECTORY test DESTINATION share/${PROJECT_NAME} FILES_MATCHING PATTERN "*.test")
   install(PROGRAMS test/sim_smoke_test.py test/frontier_smoke_test.py
     DESTINATION lib/${PROJECT_NAME})
-  install(FILES test/mission_test.py DESTINATION lib/${PROJECT_NAME})
+  install(FILES test/mission_test.py test/map_accuracy.py DESTINATION lib/${PROJECT_NAME})
   # mujoco_sim.sh starts the simulator from the repository, which the
   # installed copy is not in
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/repository "${CMAKE_CURRENT_SOURCE_DIR}/..\n")

@@ -38,9 +38,10 @@ class SimSmokeTest(MissionTest):
         self.accuracy = None
         obstacles_topic = param("obstacles_topic", "")
         if obstacles_topic:
-            # The quadrotor in MuJoCo. The monitor is written with rospy: ROS 1
+            # The quadrotor in MuJoCo
             from map_accuracy import MapAccuracyMonitor
             self.accuracy = MapAccuracyMonitor(
+                self.bus,
                 obstacles_topic,
                 param("map_topic", "/drone_0_ego_planner_node/grid_map/occupancy_inflate"),
                 self.odom_topic,
