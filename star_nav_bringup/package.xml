@@ -16,17 +16,17 @@
   <exec_depend>local_planner</exec_depend>
   <exec_depend>terrain_analysis</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
-  <!-- The quadrotor's stack, the simulator without physics and RViz: not
-       under ROS 2 yet -->
-  <exec_depend condition="$ROS_VERSION == 1">ego_planner</exec_depend>
-  <exec_depend condition="$ROS_VERSION == 1">map_generator</exec_depend>
-  <exec_depend condition="$ROS_VERSION == 1">local_sensing_node</exec_depend>
-  <exec_depend condition="$ROS_VERSION == 1">poscmd_2_odom</exec_depend>
-  <exec_depend condition="$ROS_VERSION == 1">odom_visualization</exec_depend>
+  <!-- The quadrotor's stack and the simulator without physics -->
+  <exec_depend>ego_planner</exec_depend>
+  <exec_depend>map_generator</exec_depend>
+  <exec_depend>local_sensing_node</exec_depend>
+  <exec_depend>poscmd_2_odom</exec_depend>
+  <exec_depend>odom_visualization</exec_depend>
+  <!-- RViz: not under ROS 2 yet -->
   <exec_depend condition="$ROS_VERSION == 1">rviz</exec_depend>
   <exec_depend condition="$ROS_VERSION == 1">rviz_gcs_plugin</exec_depend>
-  <!-- scripts/ (walking robots): the nodes meet ROS through the bus of
-       star_nav_lite.rosio -->
+  <!-- scripts/ and test/: the nodes and the tests meet ROS through the bus
+       of star_nav_lite.rosio -->
   <exec_depend>star_nav_lite</exec_depend>
   <exec_depend condition="$ROS_VERSION == 1">rospy</exec_depend>
   <exec_depend condition="$ROS_VERSION == 2">rclpy</exec_depend>
