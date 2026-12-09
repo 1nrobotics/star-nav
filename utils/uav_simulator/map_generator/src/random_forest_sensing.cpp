@@ -172,7 +172,9 @@ int main(int argc, char** argv) {
   snr::init(argc, argv, "random_map_sensing");
   snr::Node n("~");
 
-  _all_map_pub = n.advertise<sensor_msgs::msg::PointCloud2>("/map_generator/global_cloud", 1);
+  // Latched, as the MuJoCo bridge sends its world: who subscribes for the
+  // last one (the console) gets it from either simulator
+  _all_map_pub = n.advertise<sensor_msgs::msg::PointCloud2>("/map_generator/global_cloud", 1, true);
 
   snr::param("init_state_x", _init_x, 0.0);
   snr::param("init_state_y", _init_y, 0.0);
