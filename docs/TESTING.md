@@ -62,6 +62,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
 | | `mujoco-frontier` | `mujoco_frontier_smoke.test`: the quadrotor maps the area round its start without waypoints | 40 s |
 | | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
+| | `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2` | The missions of `sim`, `mujoco` (`mujoco-depth-ros2`, `mujoco-lidar-ros2`) and `mujoco-frontier` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
 | `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
 | | `lite-unit` | `planner/lite/test/`: the lite planner without ROS (`test_core.py`: map, route, velocity; `test_node.py`: its node walking a simulated robot through rooms), then its messages under ROS 1 (`test_convert.py`) | 10 s |
 | | `lite-ros2` | `planner/lite/test/ros2_mission.sh` in a ROS 2 container: the lite planner built with colcon; the same three tests with ROS 2's Python and messages; its layer on rclpy (`test_ros2_bus.py`); and the planner started alone from its launch file, which has to warn that it has no odometry and end cleanly on Ctrl-C | 20 s |
@@ -85,7 +86,9 @@ it; the container is on this computer's network (`--network host`) with
 `ROS_LOCALHOST_ONLY=1`. The container needs `python3-zmq`: with the plain
 image the script installs it with apt in each run, which needs the network.
 
-`build-ros2`, `lite3-ros2`, `t1-ros2` and `frontier-ros2` need Docker only:
+`build-ros2` and the missions under ROS 2 (`sim-ros2`, `mujoco-ros2`,
+`mujoco-frontier-ros2`; `lite3-ros2`, `t1-ros2`, `frontier-ros2`) need
+Docker only:
 `scripts/ros2/run.sh` builds their image (`star-nav-ros2:humble`, from
 `scripts/ros2/Dockerfile`) the first time, which needs the network.
 
@@ -169,23 +172,34 @@ The quadrotor in MuJoCo is also checked against the simulator's obstacles
 
 ### The missions under ROS 2
 
-`lite3-ros2`, `t1-ros2` and `frontier-ros2` run the test files of `lite3`,
-`t1` and `frontier` (`lite3_smoke.test`, `t1_smoke.test`,
-`frontier_smoke.test`) under ROS 2 Humble: the same launch files, the same
-nodes built from the same sources, the same test programs, the same limits.
+A step whose name ends in `-ros2` runs the test file of the step without
+that ending under ROS 2 Humble: the same launch files, the same nodes built
+from the same sources, the same test programs, the same limits.
+
+| Type | Steps | Test file |
+|---|---|---|
+| `aerial` | `sim-ros2` | `sim_smoke.test` |
+| | `mujoco-ros2`: `mujoco-depth-ros2`, `mujoco-lidar-ros2` | `mujoco_smoke.test`, and with `sensor:=lidar` |
+| | `mujoco-frontier-ros2` | `mujoco_frontier_smoke.test` |
+| `legged` | `lite3-ros2` | `lite3_smoke.test` |
+| | `t1-ros2` | `t1_smoke.test` |
+| | `frontier-ros2` | `frontier_smoke.test` |
+
 What a step must show is what its ROS 1 step must show
 ([The waypoint mission](#the-waypoint-mission),
-[Frontier exploration](#frontier-exploration)).
+[Frontier exploration](#frontier-exploration)), the map's checks of the
+quadrotor in MuJoCo among them.
 
 | Part | How it runs |
 |---|---|
 | Build | `build-ros2`, once in a run of the script; a `-ros2` mission whose build failed is `FAIL` |
-| Simulator | On this computer, new for each run, with the arguments the test's launch file gives it (`python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup <file.test>`) |
-| Nodes and test | In the container, on this computer's network with `ROS_LOCALHOST_ONLY=1`, in ROS domain 47 (`ROS_DOMAIN_ID` for another one): `python3 -m star_nav_ros.rostest star_nav_bringup <file.test> start_sim:=false` |
+| Simulator | On this computer, new for each run, with the arguments the test's launch file gives it (`python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup <file.test>`). `sim-ros2` starts none: the lightweight simulator is nodes of the launch file, in the container |
+| Nodes and test | In the container, on this computer's network with `ROS_LOCALHOST_ONLY=1`, in ROS domain 47 (`ROS_DOMAIN_ID` for another one): `python3 -m star_nav_ros.rostest star_nav_bringup <file.test> start_sim:=false` (`sim-ros2`: without `start_sim`) |
 | Result | The test program's exit status. A test that takes longer than its `time-limit` has failed; so has one whose nodes ended before it did |
 | The robot's fall | In the simulator's log, `<step>.sim.log` |
 
-The quadrotor's missions run under ROS 1 only.
+The console's missions (`console-sim`, `console-lite3`) run under ROS 1
+only.
 
 ### The lite planner under ROS 2
 
@@ -286,7 +300,8 @@ sign they leave, so that a failed step can be told apart from a new fault.
 
 | Type | Steps | Fault | Sign in the log | How often | State |
 |---|---|---|---|---|---|
-| `aerial` | `sim` | The lightweight simulator's forest has a ring next to the quadrotor's start: EGO cannot plan out of it | `ERROR! the drone is in obstacle. This should not happen.` within a second of the first goal, and every waypoint times out with the quadrotor about 0.2 m from its start | 1 of 4 runs on 2026-12-07 (not a measured rate); the forest is new on every run, and `rostest star_nav_bringup sim_smoke.test map_seed:=1328909892` repeats it | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
+| `aerial` | `sim`, `sim-ros2` | The lightweight simulator's forest has a ring next to the quadrotor's start: EGO cannot plan out of it | `ERROR! the drone is in obstacle. This should not happen.` within a second of the first goal, and every waypoint times out with the quadrotor about 0.2 m from its start | 1 of 4 runs on 2026-12-07 (not a measured rate); the forest is new on every run, and `rostest star_nav_bringup sim_smoke.test map_seed:=1328909892` repeats it | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
+| `aerial` | `sim`, `sim-ros2` | In some of the lightweight simulator's forests EGO does not get past an obstacle next to the route | After a waypoint, `First 3 control points in obstacles! return false` many times a second (25 000 lines in a run), and the later waypoints time out with the quadrotor less than a metre from one of them | 1 of 6 new forests on 2026-12-09 (not a measured rate); `map_seed:=1061743488` repeats it, with the build before the ROS 2 port too | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
 | `legged` | `t1` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission) | Open; [HUMANOID.md](HUMANOID.md#limitations) |
 | `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; or, down on the steps themselves, `world:walk/step0(...) / lite3/TORSO...` and `lite3 fell at t=...`; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28). 1 of 11 (2026-12-02), on the steps | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
 

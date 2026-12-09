@@ -20,6 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
+| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the lightweight simulator, MuJoCo with either sensor, frontier exploration; three runs each ([below](#measured), [ROS2.md](ROS2.md)). Not the console, not RViz |
 | Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)). In MuJoCo the camera's image (`camera_rate:=10`) was checked by hand; the rest not tested there |
 | Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
@@ -86,13 +87,29 @@ from the trigger to `FINISH`):
 | The same, 5 more runs, after the explorer stopped taking a turn on the spot for standing still | 5 passed |
 | 24 m x 24 m (`exploration_width:=21 exploration_height:=21`), one run | 43 frontiers, 99.7 % of the area known, 64 s, 82 m flown, home within 0.18 m, 0 contacts |
 
+Under ROS 2 Humble (2026-12-09; in a container, the MuJoCo simulator on
+the computer itself; the first run of each by hand, the others by
+`run_local_tests.sh`; the limits are those of ROS 1):
+
+| Check | Result |
+|---|---|
+| `sim_smoke.test` (lightweight simulator), 3 runs in new forests | 3 passed: 12/12 waypoints |
+| `mujoco_smoke.test` (depth camera), 3 runs | 3 passed: 12/12 waypoints, 0 contacts; 46 850 to 49 136 occupied voxels, none away from an obstacle; 7 of 10, 8 of 11 and 9 of 11 pillars near the quadrotor in the map (no limit with the camera, which looks ahead only) |
+| `mujoco_smoke.test sensor:=lidar`, 3 runs | 3 passed: 12/12 waypoints, 0 contacts; of 200 000 to 208 000 lidar points none farther than 2 cm from a surface; 159 942 to 162 663 occupied voxels, none away from an obstacle; 11 of 11 pillars |
+| `mujoco_frontier_smoke.test`, 3 runs | 3 passed: 6 to 7 frontiers, 99.6 to 99.7 % of the area known, 25 to 26 s, 28 to 31 m flown, home within 0.05 to 0.09 m, 0 contacts |
+| The steps under ROS 1 with the same sources (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 1 run | passed |
+
+Three runs each show that the missions run under ROS 2, not how often
+they fail there.
+
 ## Tests
 
 The `aerial` group of `scripts/run_local_tests.sh`: EGO's map unit tests,
 the mission in the lightweight simulator, the mission in MuJoCo with the
 depth camera and with the lidar, and frontier exploration in MuJoCo
 (`mujoco_frontier_smoke.test`), and the operator's console in the lightweight
-simulator (`console_sim_smoke.test`). What each must show, and how a failure that
+simulator (`console_sim_smoke.test`); then the missions again under ROS 2
+(`sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2`). What each must show, and how a failure that
 does not happen every time is judged: [TESTING.md](TESTING.md).
 
 ## Planner faults
@@ -155,6 +172,20 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   new forests passed). Not fixed: the rings need the same check as the
   pillars.
 
+- **A forest EGO does not get through** (the lightweight simulator only).
+  In the forest of seed 1061743488 the quadrotor reaches waypoints 0 and 1
+  and stops: `First 3 control points in obstacles! return false` 25 000
+  times, and the other ten waypoints time out (waypoint 2 with the
+  quadrotor 0.77 m from it). One run each with the build before the ROS 2
+  port, with the ported build under ROS 1 and under ROS 2 (2026-12-09,
+  `sim_smoke.test map_seed:=1061743488`): the same in all three, so it is
+  not of the port. In the forest of seed 1681358006 the mission failed in
+  some runs and passed in others (before the port 1 of 4 passed, after it
+  2 of 4): `Suddenly discovered obstacles. emergency stop!`, then waypoint
+  2 timed out. The cause was not looked for in either: whether an obstacle
+  stands too near the route (the forest's fault, as the ring above) or EGO
+  should have found a way round is not known.
+
 ## Limitations
 
 - **Local planner only.** A goal behind a wall may leave the quadrotor
@@ -169,3 +200,5 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   missions check contacts.
 - **Tested in the pillar forest only**, not in the house.
 - **Simulator pose.** No odometry or SLAM is in the loop on `main`.
+- **Under ROS 2**: in a container only, three runs of each mission; the
+  console and RViz are ROS 1 only ([ROS2.md](ROS2.md#not-done)).

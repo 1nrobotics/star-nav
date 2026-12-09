@@ -13,14 +13,20 @@ done and what is not done.
 | `legged`: the lite planner (`planner:=lite`) | yes | yes: `lite3-lite-ros2` |
 | `legged`: frontier exploration (`explore:=frontier`) | yes | yes: `frontier-ros2` |
 | The MuJoCo simulator's bridge (`mujoco_bridge`) | yes | yes |
-| `aerial`: the quadrotor with EGO-Planner (`planner/ego/`), its lightweight simulator (`utils/uav_simulator/`), `utils/pose_utils` | yes | no |
+| `aerial`: the quadrotor with EGO-Planner (`planner/ego/`), in its lightweight simulator (`utils/uav_simulator/`) and in MuJoCo, with the depth camera and with the lidar | yes | yes: `sim-ros2`, `mujoco-ros2` |
+| `aerial`: frontier exploration (`explore:=frontier`) | yes | yes: `mujoco-frontier-ros2` |
 | The operator's console (`star_nav_console`) | yes | no |
 | RViz: the configurations and the panel (`utils/rviz_gcs_plugin`) | yes | no: start with `use_rviz:=false` (the default) |
 
-Under ROS 2, `colcon` builds eight packages: `star_nav_ros`,
-`quadrotor_msgs`, `star_nav_lite`, `exploration_manager`, `local_planner`,
-`terrain_analysis`, `mujoco_bridge` and `star_nav_bringup`
-(`--packages-up-to star_nav_bringup`). The others have no ROS 2 build yet.
+Under ROS 2, `colcon` builds 18 packages (`--packages-up-to
+star_nav_bringup`): `star_nav_ros`, `quadrotor_msgs`, `star_nav_lite`,
+`exploration_manager`, `mujoco_bridge` and `star_nav_bringup`; for the
+walking robots `local_planner` and `terrain_analysis`; for the quadrotor
+EGO's five (`traj_utils`, `plan_env`, `path_searching`, `bspline_opt`,
+`ego_planner`), `pose_utils` and the lightweight simulator's four
+(`map_generator`, `poscmd_2_odom`, `local_sensing_node`,
+`odom_visualization`). `star_nav_console` and `rviz_gcs_plugin` have no
+ROS 2 build yet.
 
 The MuJoCo simulator (`mujoco_sim/`) has no ROS in it and is the same
 program under both.
@@ -54,10 +60,27 @@ STAR_NAV_ROS2_DOCKER="-v ${HOME}/.cache/star_nav/cmu_paths:/cmu_paths:ro -e STAR
 arguments are those of the ROS 1 launch files: `planner:=lite`,
 `explore:=frontier`, `world:=forest`.
 
+The quadrotor. Its lightweight simulator is ROS nodes, so nothing runs on
+this computer but the container; in MuJoCo it is as for the walking robots,
+without the CMU paths:
+
+```bash
+# the lightweight simulator: one terminal, then the trigger as above
+./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_sim.launch.py
+# MuJoCo: the simulator on this computer, the nodes in the container, then the trigger
+./star_nav_bringup/scripts/mujoco_sim.sh --seed 1 --map-size 50.0 50.0 --start 0 0 1.0 --sensor depth
+./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_mujoco.launch.py start_sim:=false
+```
+
+With `sensor:=lidar` for the launch file, give the simulator `--sensor
+lidar`. What a launch file would start the simulator with:
+`./scripts/ros2/run.sh python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup mujoco_smoke.test sensor:=lidar`.
+
 The tests:
 
 ```bash
-./scripts/run_local_tests.sh build-ros2 lite3-ros2 t1-ros2 frontier-ros2
+./scripts/run_local_tests.sh build-ros2 lite3-ros2 t1-ros2 frontier-ros2          # legged
+./scripts/run_local_tests.sh build-ros2 sim-ros2 mujoco-ros2 mujoco-frontier-ros2  # aerial
 ```
 
 On a computer with ROS 2 Humble (Ubuntu 22.04), the packages the Dockerfile
@@ -72,7 +95,7 @@ a launch file or a test for the other ROS.
 
 | What | Where | How |
 |---|---|---|
-| C++ nodes | `utils/star_nav_ros` (namespace `snr`) | A header with the calls the nodes make of ROS: `snr::init`, `snr::Node` with `advertise`, `subscribe`, `timer`; `snr::param`; `snr::now`; `SNR_INFO`. Two files with the same names, `ros2/include/star_nav_ros/ros.h` on rclcpp and `ros1/include/star_nav_ros/ros.h` on roscpp; the build gives a node the one of the ROS it is built for |
+| C++ nodes | `utils/star_nav_ros` (namespace `snr`) | A header with the calls the nodes make of ROS: `snr::init`, `snr::Node` with `advertise`, `subscribe`, `timer`; `snr::param`; `snr::now`; `SNR_INFO`. Two files with the same names, `ros2/include/star_nav_ros/ros.h` on rclcpp and `ros1/include/star_nav_ros/ros.h` on roscpp; the build gives a node the one of the ROS it is built for. Beside it, in the same two versions: `sync.h` (two topics taken as pairs, for EGO's map: depth image and pose) and `tf.h` (a transform sent to `/tf`) |
 | Messages in C++ | `utils/star_nav_ros/ros1/include` | A node names a message as ROS 2 does (`nav_msgs::msg::Odometry`, `<nav_msgs/msg/odometry.hpp>`). Under ROS 1 a small header gives that name to the ROS 1 type; `ros1/make_shims.py` writes those headers |
 | Python nodes and tests | `planner/lite/star_nav_lite/rosio` | The bus: `bus.param`, `subscribe(kind, topic, callback)`, `advertise(kind, topic)`, `timer`, `log`, `spin`. A node gets and gives plain values (`Odom`, `Pose`, `Cloud`, `Map`, ...), not messages; `ros1.py` is rospy, `ros2.py` is rclpy |
 | Build | each package's `CMakeLists.txt` and `package.xml` | One `CMakeLists.txt` with an ament half and a catkin half (`$ENV{ROS_VERSION}`); `package.xml` format 3 with `condition="$ROS_VERSION == 1"` or `== 2` on what differs |
@@ -111,23 +134,39 @@ parameters.
 
 A change to a file both run is tested under both: for the walking robots,
 `common legged` covers it (`lite3` and `lite3-ros2`, `t1` and `t1-ros2`,
-`frontier` and `frontier-ros2`, `lite3-lite` and `lite3-lite-ros2`).
+`frontier` and `frontier-ros2`, `lite3-lite` and `lite3-lite-ros2`), for
+the quadrotor `common aerial` (`sim` and `sim-ros2`, `mujoco` and
+`mujoco-ros2`, `mujoco-frontier` and `mujoco-frontier-ros2`).
+
+What did change under ROS 1, in the code and not in its use:
+
+- A subscription made through the layer asks for `tcpNoDelay`. Before, a
+  few of the nodes' subscriptions did and most did not.
+- `traj_utils/DataDisp` and `quadrotor_msgs/PositionCommand` name their
+  header `std_msgs/Header` (ROS 2 does not know the bare `Header`). The
+  messages are the same on the wire.
+- `odom_visualization` sends its transform with tf2, not with tf.
+- The nodes that moved to the layer are built as C++17.
 
 ## Results
 
-Each line is one run unless it says otherwise; none of these is a repeat
-measurement.
+Each line is one run unless it says otherwise. Three runs show that a
+mission runs, not how often it fails.
 
 | Step | Under | Result |
 |---|---|---|
 | `lite3_smoke.test` (Lite3, house, CMU planner), 2026-12-09 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, 159 s; every process ended cleanly |
 | `t1_smoke.test` (T1, house, CMU planner), 2026-12-09 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, peak height 0.88 m, 184 s |
 | `frontier_smoke.test` (Lite3, house, no waypoints), 2026-12-09 | ROS 2 Humble | Passed: 18 frontiers, 98.6 % of the house seen, 81 s, back within 0.23 m of the start, 0 contacts |
+| `sim_smoke.test` (quadrotor, lightweight simulator), 2026-12-09, three runs in new forests | ROS 2 Humble | All passed: 12/12 waypoints, 59 to 60 s |
+| `mujoco_smoke.test` (quadrotor, MuJoCo, depth camera), 2026-12-09, three runs | ROS 2 Humble | All passed: 12/12 waypoints, 0 contacts, 60 to 61 s; the map: no occupied voxel away from an obstacle |
+| `mujoco_smoke.test sensor:=lidar`, 2026-12-09, three runs | ROS 2 Humble | All passed: 12/12 waypoints, 0 contacts, 61 to 63 s; no lidar point farther than 2 cm from a surface, no occupied voxel away from an obstacle, 11 of 11 pillars near the quadrotor in the map |
+| `mujoco_frontier_smoke.test` (quadrotor, MuJoCo, no waypoints), 2026-12-09, three runs | ROS 2 Humble | All passed: 6 to 7 frontiers, 99.6 to 99.7 % of the area known, 25 to 26 s, home within 0.05 to 0.09 m, 0 contacts |
+| The quadrotor's steps under ROS 1 after the port (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 2026-12-09 | ROS 1 Noetic | Passed, one run |
+| `sim_smoke.test map_seed:=1061743488`, a forest in which EGO does not get on ([QUADROTOR.md](QUADROTOR.md#planner-faults)), one run each | the build before the port, ROS 1 Noetic, ROS 2 Humble | Failed the same way in all three: waypoints 0 and 1 reached, the other ten timed out |
 
 ## Not done
 
-- **The quadrotor**: EGO-Planner and the lightweight simulator are ROS 1
-  only.
 - **The console** (`star_nav_console`): ROS 1 only.
 - **RViz**: no ROS 2 configuration; the panel that starts the mission is a
   ROS 1 plugin. Under ROS 2 the mission is started with

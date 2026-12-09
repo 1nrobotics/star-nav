@@ -28,6 +28,9 @@
 #            area around its start without waypoints
 #   console-sim  console_sim_smoke.test: the quadrotor flown through the
 #            console, lightweight simulator
+#   sim-ros2, mujoco-ros2, mujoco-frontier-ros2  the missions of sim, mujoco
+#            (mujoco-depth-ros2, then mujoco-lidar-ros2) and mujoco-frontier
+#            under ROS 2, as the walking robots' below
 # legged: the Lite3 and the T1, walking with the CMU planner (and, by name,
 # with the lite planner)
 #   cmu-unit unit tests of our nodes round the CMU planner (the turn guard)
@@ -78,12 +81,12 @@ python="${MUJOCO_SIM_PYTHON:-${repo}/mujoco_sim/.venv/bin/python}"
 mkdir -p "${logs}"
 
 common=(lint build launch pytest console-unit ros-unit build-ros2)
-aerial=(unit sim mujoco mujoco-frontier console-sim)
+aerial=(unit sim mujoco mujoco-frontier console-sim sim-ros2 mujoco-ros2 mujoco-frontier-ros2)
 legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3
   lite3-ros2 t1-ros2 frontier-ros2)
 ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
-# What is built under ROS 2: the packages star_nav_bringup needs. The others
-# build with catkin only
+# What is built under ROS 2: star_nav_bringup and the packages it names,
+# which are all that fly or walk a robot. The others build with catkin only
 ros2_packages=(--packages-up-to star_nav_bringup)
 
 repeat=1
@@ -117,6 +120,7 @@ fi
 group_of() {
   case "$1" in
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
+    sim-ros2|mujoco-ros2|mujoco-depth-ros2|mujoco-lidar-ros2|mujoco-frontier-ros2) echo aerial ;;
     cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
       echo legged ;;
     lite3-ros2|t1-ros2|frontier-ros2) echo legged ;;
@@ -318,12 +322,21 @@ ros2_build() {
 # start; it runs here and is new for each run. The nodes and the test run in
 # the ROS 2 container, on this computer's network, in a ROS domain of their
 # own (47, unless ROS_DOMAIN_ID is set): ROS 2 nodes that run here for
-# another reason do not reach the test
+# another reason do not reach the test.
+# ROS2_SIM=nodes: the test's simulator is ROS nodes of its launch file (the
+# lightweight simulator), and nothing is started here
 ros2_smoke() {
-  local name="$1" i j log sim sim_args passed=0 falls=0 fall note
+  local name="$1" i j log sim="" sim_args passed=0 falls=0 fall note
+  local here="${ROS2_SIM:-here}" given=(start_sim:=false) docker_args="--name star_nav_${name}_$$"
   shift
   ros2_build "${name}" || return
-  if ! sim_args="$("${repo}/scripts/ros2/run.sh" python3 -m star_nav_ros.rostest \
+  # The CMU planner's paths, where they are (Docker would make the folder)
+  if [[ -d "${cmu_paths}" ]]; then
+    docker_args+=" -v ${cmu_paths}:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths"
+  fi
+  if [[ "${here}" == nodes ]]; then
+    given=()
+  elif ! sim_args="$("${repo}/scripts/ros2/run.sh" python3 -m star_nav_ros.rostest \
       --args-of mujoco_sim.sh star_nav_bringup "$@" 2>"${logs}/${name}.log")"; then
     record "${name}" FAIL "(${logs}/${name}.log)"
     return
@@ -336,19 +349,21 @@ ros2_smoke() {
     else
       echo "== ${name}: star_nav_ros.rostest star_nav_bringup $* (ROS 2)"
     fi
-    # shellcheck disable=SC2086
-    "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" ${sim_args} >"${log%.log}.sim.log" 2>&1 &
-    sim=$!
-    for ((j = 0; j < 150; j++)); do
-      if grep -q "ZeroMQ:" "${log%.log}.sim.log" || ! kill -0 "${sim}" 2>/dev/null; then break; fi
-      sleep 0.2
-    done
-    if ! grep -q "ZeroMQ:" "${log%.log}.sim.log"; then
+    if [[ "${here}" != nodes ]]; then
+      # shellcheck disable=SC2086
+      "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" ${sim_args} >"${log%.log}.sim.log" 2>&1 &
+      sim=$!
+      for ((j = 0; j < 150; j++)); do
+        if grep -q "ZeroMQ:" "${log%.log}.sim.log" || ! kill -0 "${sim}" 2>/dev/null; then break; fi
+        sleep 0.2
+      done
+    fi
+    if [[ "${here}" != nodes ]] && ! grep -q "ZeroMQ:" "${log%.log}.sim.log"; then
       echo "The simulator did not start (is another one running?):"
       tail -n 5 "${log%.log}.sim.log"
-    elif STAR_NAV_ROS2_DOCKER="--name star_nav_${name}_$$ -v ${cmu_paths}:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths" \
+    elif STAR_NAV_ROS2_DOCKER="${docker_args}" \
         ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-47}" timeout 1500 "${repo}/scripts/ros2/run.sh" \
-        python3 -m star_nav_ros.rostest star_nav_bringup "$@" start_sim:=false >"${log}" 2>&1; then
+        python3 -m star_nav_ros.rostest star_nav_bringup "$@" "${given[@]}" >"${log}" 2>&1; then
       passed=$((passed + 1))
     else
       tail -n 30 "${log}"
@@ -357,8 +372,10 @@ ros2_smoke() {
       if [[ -n "${fall}" ]]; then falls=$((falls + 1)); fi
     fi
     docker rm -f "star_nav_${name}_$$" >/dev/null 2>&1
-    kill "${sim}" 2>/dev/null
-    wait "${sim}" 2>/dev/null
+    if [[ -n "${sim}" ]]; then
+      kill "${sim}" 2>/dev/null
+      wait "${sim}" 2>/dev/null
+    fi
   done
   if [[ ${repeat} -gt 1 ]]; then
     note="${passed}/${repeat} passed"
@@ -453,6 +470,22 @@ for step in "${steps[@]}"; do
       ;;
     sim)
       smoke sim sim_smoke.test
+      ;;
+    sim-ros2)
+      ROS2_SIM=nodes ros2_smoke sim-ros2 sim_smoke.test
+      ;;
+    mujoco-ros2)
+      ros2_smoke mujoco-depth-ros2 mujoco_smoke.test
+      ros2_smoke mujoco-lidar-ros2 mujoco_smoke.test sensor:=lidar
+      ;;
+    mujoco-depth-ros2)
+      ros2_smoke mujoco-depth-ros2 mujoco_smoke.test
+      ;;
+    mujoco-lidar-ros2)
+      ros2_smoke mujoco-lidar-ros2 mujoco_smoke.test sensor:=lidar
+      ;;
+    mujoco-frontier-ros2)
+      ros2_smoke mujoco-frontier-ros2 mujoco_frontier_smoke.test
       ;;
     console-sim)
       if grpc_ready console-sim; then

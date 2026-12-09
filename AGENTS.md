@@ -66,7 +66,9 @@ procedure and what each step must show to pass.
 - `aerial` (the quadrotor, EGO-Planner): `rostest star_nav_bringup
   sim_smoke.test` and `rostest star_nav_bringup mujoco_smoke.test`, with the
   depth camera and with `sensor:=lidar`, `mujoco_frontier_smoke.test` and
-  `rostest star_nav_console console_sim_smoke.test` must pass.
+  `rostest star_nav_console console_sim_smoke.test` must pass; and, under
+  ROS 2, the same test files run by `python3 -m star_nav_ros.rostest` (the
+  steps `sim-ros2`, `mujoco-ros2` and `mujoco-frontier-ros2`).
 - `legged` (Lite3 and T1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py`, `lite3_smoke.test`,
   `t1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
