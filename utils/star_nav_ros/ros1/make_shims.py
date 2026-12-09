@@ -18,7 +18,8 @@ import re
 MESSAGES = """
 geometry_msgs/Point geometry_msgs/PointStamped geometry_msgs/PolygonStamped
 geometry_msgs/Pose geometry_msgs/PoseStamped geometry_msgs/PoseWithCovarianceStamped
-geometry_msgs/Quaternion geometry_msgs/Twist geometry_msgs/TwistStamped geometry_msgs/Vector3
+geometry_msgs/Quaternion geometry_msgs/TransformStamped geometry_msgs/Twist geometry_msgs/TwistStamped
+geometry_msgs/Vector3
 nav_msgs/OccupancyGrid nav_msgs/Odometry nav_msgs/Path
 quadrotor_msgs/PositionCommand
 rosgraph_msgs/Clock
