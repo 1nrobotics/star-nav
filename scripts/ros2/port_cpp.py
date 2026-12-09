@@ -33,8 +33,8 @@ RENAMES = [
     (r"\bROS_(DEBUG|INFO|WARN|ERROR|FATAL)(_STREAM|_ONCE|_THROTTLE|_STREAM_THROTTLE|_STREAM_ONCE)?\b", r"SNR_\1\2"),
     (r"\bros::Time::now\(\)", "snr::now()"),
     (r"\bros::Time\(\)\.fromSec\(", "snr::Time("),
-    (r"\bros::Publisher\s+(\w+)\s*=\s*", r"auto \1 = "),
-    (r"\bros::Subscriber\s+(\w+)\s*=\s*", r"auto \1 = "),
+    (r"\bros::Publisher\s+(\w+)\s*=", r"auto \1 ="),
+    (r"\bros::Subscriber\s+(\w+)\s*=", r"auto \1 ="),
     (r"\bros::NodeHandle\s+(\w+)\s*=\s*ros::NodeHandle\(\"~\"\);", r'snr::Node \1("~");'),
     (r"\bros::NodeHandle\s+(\w+)\(\"~\"\);", r'snr::Node \1("~");'),
     (r"\bros::NodeHandle\s+(\w+);", r"snr::Node \1;"),
@@ -44,6 +44,8 @@ RENAMES = [
      "#include <tf2/LinearMath/Matrix3x3.h>\n#include <tf2/LinearMath/Quaternion.h>"),
     (r"\btf::(Matrix3x3|Quaternion|Vector3)\b", r"tf2::\1"),
     (r"\bros::WallTime::now\(\)\.toSec\(\)", "snr::wall_seconds()"),
+    (r"\bros::Duration\(([^()]+)\)\.sleep\(\)", r"snr::sleep_clock(\1)"),
+    (r"\.getNumSubscribers\(\)", ".subscribers()"),
     (r"\bros::Time\b", "snr::Time"),
     (r"\bros::Duration\b", "snr::Duration"),
     (r"\bros::Subscriber\b", "snr::Subscriber"),
@@ -73,15 +75,21 @@ LEFT = [
 
 def by_reference(text):
     """A function that takes `const M::ConstPtr& x` takes `const M& x`, and
-    its body says x.field for x->field and x for *x."""
-    pattern = re.compile(r"\(const\s+([\w:]+?)(?:::ConstPtr|ConstPtr)\s*&\s*(\w+)\s*([,)])")
+    its body says x.field for x->field and x for *x. The same for the other
+    ways a message's pointer is taken: `const M::Ptr& x`, and by value."""
+    packages = "|".join(MESSAGES)
+    # Any type's ConstPtr by reference; a message's pointer in any form
+    # (GridMap::Ptr is a class's own pointer, and stays)
+    pattern = re.compile(
+        r"([(,]\s*)(?:const\s+([\w:]+?)(?:::ConstPtr|ConstPtr)\s*&"
+        r"|(?:const\s+)?((?:%s)::[\w:]+?)(?:::ConstPtr|ConstPtr|::Ptr|Ptr)\s*&?)\s*(\w+)(?=\s*[,)])" % packages)
     at = 0
     while True:
         match = pattern.search(text, at)
         if not match:
             return text
-        kind, name, after = match.group(1), match.group(2), match.group(3)
-        head = "(const %s& %s%s" % (kind, name, after)
+        kind, name = match.group(2) or match.group(3), match.group(4)
+        head = "%sconst %s& %s" % (match.group(1), kind, name)
         text = text[:match.start()] + head + text[match.end():]
         at = match.start() + len(head)
         open_at = text.find("{", at)
@@ -107,7 +115,7 @@ def port(text):
 
     packages = "|".join(MESSAGES)
     text = re.sub(r"#include\s*[<\"](%s)/([A-Z]\w*)\.h[>\"]" % packages, include, text)
-    text = re.sub(r"\b(%s)::(?!msg::)(?!PointCloud2\w+)([A-Z]\w*)" % packages, r"\1::msg::\2", text)
+    text = re.sub(r"\b(%s)::(?!msg::)(?!PointCloud2(?:Iterator|ConstIterator|Modifier))([A-Z]\w*)" % packages, r"\1::msg::\2", text)
     for pattern, to in RENAMES:
         text = re.sub(pattern, to, text)
     return by_reference(text)
