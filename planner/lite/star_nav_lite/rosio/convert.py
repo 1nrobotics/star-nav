@@ -1,10 +1,11 @@
 """Messages to plain values and back, for ROS 1 and ROS 2 alike.
 
 The message packages (geometry_msgs, nav_msgs, rosgraph_msgs, sensor_msgs,
-std_msgs, tf2_msgs) have the same names and fields under both, so one piece
-of code builds and reads them. Three things differ and are dealt with here: the names of the time
-stamp's fields, what a byte array is given as, and that ROS 2 takes only
-Python's own int and float in a field.
+std_msgs, tf2_msgs, visualization_msgs) have the same names and fields under
+both, so one piece of code builds and reads them. Three things differ and
+are dealt with here: the names of the time stamp's fields, what a byte array
+is given as, and that ROS 2 takes only Python's own int and float in a
+field.
 """
 
 import array
@@ -12,7 +13,11 @@ import math
 
 import numpy as np
 
-from star_nav_lite.rosio import Cloud, Frame, Map, Odom, Point, Pose, Route, Velocity
+from star_nav_lite.rosio import (Cloud, Frame, Line, Map, Odom, Point, Pose, Route, Shape,
+                                 Shapes, Velocity)
+
+# visualization_msgs/Marker's type of each kind of Shape
+_MARKER = {"box": 1, "sphere": 2, "cylinder": 3, "line": 4, "boxes": 6}
 
 
 def msg_class(kind):
@@ -24,6 +29,15 @@ def msg_class(kind):
     if kind == "tf":
         from tf2_msgs.msg import TFMessage
         return TFMessage
+    if kind == "log":
+        try:
+            from rcl_interfaces.msg import Log  # ROS 2
+        except ImportError:
+            from rosgraph_msgs.msg import Log
+        return Log
+    if kind == "shapes":
+        from visualization_msgs.msg import MarkerArray
+        return MarkerArray
     return {"odom": nav.Odometry, "pose": geometry.PoseStamped, "cloud": sensor.PointCloud2,
             "velocity": geometry.TwistStamped, "twist": geometry.Twist, "path": nav.Path,
             "grid": nav.OccupancyGrid, "bool": std.Bool, "string": std.String,
@@ -123,6 +137,26 @@ def from_msg(kind, msg):
     if kind == "terrain":
         return Cloud(_time(msg.header), msg.header.frame_id,
                      _cloud_points(msg, ("x", "y", "z", "intensity")))
+    if kind == "log":
+        # Levels 1, 2, 4, 8, 16 (ROS 1) and 10 to 50 (ROS 2); a node's name
+        # is "/ns/name" (ROS 1) and "ns.name" (ROS 2)
+        level = {1: "debug", 2: "info", 4: "warn", 8: "error", 16: "fatal", 10: "debug",
+                 20: "info", 30: "warn", 40: "error", 50: "fatal"}.get(msg.level, "info")
+        name = msg.name if msg.name.startswith("/") else "/" + msg.name.replace(".", "/")
+        stamp = msg.header.stamp if hasattr(msg, "header") else msg.stamp
+        return Line(_seconds(stamp), name, level, msg.msg)
+    if kind == "shapes":
+        kinds = {number: name for name, number in _MARKER.items()}
+        shapes, t, frame = [], 0.0, ""
+        for m in msg.markers:
+            if m.action != 0 or m.type not in kinds:  # 0: ADD
+                continue
+            if not shapes:
+                t, frame = _time(m.header), m.header.frame_id
+            shapes.append(Shape(kinds[m.type], m.ns, _xyz(m.pose.position), _xyz(m.scale),
+                                (m.color.r, m.color.g, m.color.b, m.color.a),
+                                np.array([_xyz(p) for p in m.points]).reshape(-1, 3)))
+        return Shapes(t, frame, shapes)
     if kind == "tf":
         t = msg.transforms[0]
         return Frame(_time(t.header), t.header.frame_id, t.child_frame_id,
@@ -190,6 +224,21 @@ def to_msg(kind, value):
     elif kind == "point":
         _header(msg.header, value.t, value.frame)
         _set_xyz(msg.point, value.pos)
+    elif kind == "shapes":
+        from geometry_msgs.msg import Point as PointMsg
+        from visualization_msgs.msg import Marker
+        msg.markers.append(Marker(action=Marker.DELETEALL))
+        count = {}
+        for shape in value.shapes:
+            m = Marker(type=_MARKER[shape.kind], ns=shape.name, id=count.get(shape.name, 0))
+            count[shape.name] = m.id + 1
+            _header(m.header, value.t, value.frame)
+            _set_pose(m.pose, shape.pos, (1.0, 0.0, 0.0, 0.0))
+            _set_xyz(m.scale, shape.size)
+            m.color.r, m.color.g, m.color.b, m.color.a = (float(c) for c in shape.color)
+            for p in np.asarray(shape.points, float).reshape(-1, 3):
+                m.points.append(PointMsg(x=float(p[0]), y=float(p[1]), z=float(p[2])))
+            msg.markers.append(m)
     elif kind == "tf":
         from geometry_msgs.msg import TransformStamped
         t = TransformStamped()

@@ -14,6 +14,10 @@ and nothing more:
   bus.log(text, level)                     info, warn or error
   bus.argv()                               the command line without ROS's part
   bus.ok(), bus.spin(until=None)
+  bus.wait(seconds)                        lets this long pass (this
+                                           computer's clock) with the node at
+                                           work: for a test, which goes on
+                                           afterwards
   bus.threads                              whether the node may start threads
                                            of its own (not in a test)
 
@@ -38,6 +42,11 @@ a plain value, the same under both ROS versions.
   count      std_msgs/UInt32               int
   tf         tf2_msgs/TFMessage            Frame (one transform; send it on
                                            /tf)
+  log        rosgraph_msgs/Log (ROS 1),    Line (subscribe to /rosout; not
+             rcl_interfaces/Log (ROS 2)    sent)
+  shapes     visualization_msgs/           Shapes: what RViz is to draw, in
+             MarkerArray                   place of what the topic showed
+                                           before
 
 convert.py turns one into the other for both ROS versions (the message
 packages have the same names and fields in both; the time stamp's two fields
@@ -62,6 +71,14 @@ Map = collections.namedtuple("Map", "t frame origin res cells")
 Point = collections.namedtuple("Point", "t frame pos")
 # Where the frame "child" is in "frame"
 Frame = collections.namedtuple("Frame", "t frame child pos quat")
+# What a node logged. name: the node's, as ROS 1 writes it (/lite_nav);
+# level: debug, info, warn, error or fatal
+Line = collections.namedtuple("Line", "t name level text")
+# Shapes to draw. kind: sphere, cylinder or box at pos, of size (x, y, z);
+# boxes: one box of that size at each of points; line: through points,
+# size[0] wide. name: the group it is shown in; color: r, g, b, a (0 to 1)
+Shape = collections.namedtuple("Shape", "kind name pos size color points")
+Shapes = collections.namedtuple("Shapes", "t frame shapes")
 
 
 def yaw_of(quat):

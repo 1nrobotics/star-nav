@@ -73,5 +73,8 @@ class LocalBus:
     def ok(self):
         return True
 
+    def wait(self, seconds):
+        self.hub.run(seconds)
+
     def spin(self, until=None):
         pass

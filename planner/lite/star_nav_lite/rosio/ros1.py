@@ -47,6 +47,10 @@ class Ros1Bus:
     def ok(self):
         return not rospy.is_shutdown()
 
+    def wait(self, seconds):
+        """rospy's threads are at work meanwhile."""
+        time.sleep(seconds)
+
     def spin(self, until=None):
         """Until ROS shuts down, or until() is true."""
         while not rospy.is_shutdown() and not (until and until()):

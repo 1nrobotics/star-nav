@@ -3,6 +3,7 @@
 import signal
 import sys
 import threading
+import time
 
 import rclpy
 import rclpy.utilities
@@ -43,6 +44,8 @@ class Ros2Bus:
 
     def param(self, name, default):
         if not self.node.has_parameter(name):
+            if default is None or (isinstance(default, (list, tuple)) and not default):
+                return default  # nothing to declare: it has no type
             self.node.declare_parameter(name, default)
         return self.node.get_parameter(name).value
 
@@ -90,6 +93,15 @@ class Ros2Bus:
 
     def ok(self):
         return rclpy.ok() and not self._stop
+
+    def wait(self, seconds):
+        """The node's callbacks run meanwhile; ROS stays up afterwards."""
+        end = time.monotonic() + seconds
+        try:
+            while self.ok() and time.monotonic() < end:
+                rclpy.spin_once(self.node, timeout_sec=max(end - time.monotonic(), 0.0))
+        except ExternalShutdownException:
+            self._stop = True
 
     def spin(self, until=None):
         """Until ROS shuts down, a signal asks to stop, or until() is true."""

@@ -141,6 +141,41 @@ class ConvertTest(unittest.TestCase):
         np.testing.assert_allclose(back.pos, frame.pos)
         np.testing.assert_allclose(back.quat, frame.quat)
 
+    def test_shapes_to_draw(self):
+        shapes = rosio.Shapes(2.5, "world", [
+            rosio.Shape("sphere", "frontiers", (1.0, 2.0, 0.3), (0.2, 0.2, 0.2),
+                        (1.0, 0.25, 0.85, 0.7), []),
+            rosio.Shape("sphere", "frontiers", (3.0, 2.0, 0.3), (0.2, 0.2, 0.2),
+                        (1.0, 0.25, 0.85, 0.7), []),
+            rosio.Shape("boxes", "cells", (0.0, 0.0, 0.0), (0.1, 0.1, 0.02),
+                        (1.0, 0.6, 0.0, 0.9), np.array([[1.0, 1.0, 0.02], [1.1, 1.0, 0.02]]))])
+        msg = convert.to_msg("shapes", shapes)
+        # What was drawn before goes; a group's shapes are numbered
+        self.assertEqual(msg.markers[0].action, type(msg.markers[0]).DELETEALL)
+        self.assertEqual([(m.ns, m.id) for m in msg.markers[1:]],
+                         [("frontiers", 0), ("frontiers", 1), ("cells", 0)])
+        back = convert.from_msg("shapes", msg)
+        self.assertEqual((back.t, back.frame, len(back.shapes)), (2.5, "world", 3))
+        self.assertEqual([s.kind for s in back.shapes], ["sphere", "sphere", "boxes"])
+        np.testing.assert_allclose(back.shapes[1].pos, (3.0, 2.0, 0.3))
+        np.testing.assert_allclose(back.shapes[0].color, (1.0, 0.25, 0.85, 0.7), atol=1e-6)
+        np.testing.assert_allclose(back.shapes[2].size, (0.1, 0.1, 0.02))
+        np.testing.assert_allclose(back.shapes[2].points, shapes.shapes[2].points)
+        self.assertEqual(back.shapes[0].points.shape, (0, 3))
+
+    def test_a_line_of_a_nodes_log(self):
+        # /rosout: a message of its own in each ROS version
+        msg = convert.msg_class("log")()
+        msg.msg = "TIMEOUT at waypoint 3"
+        if ROS == "1":
+            msg.name, msg.level = "/exploration_node", 4
+            msg.header.stamp.secs = 7
+        else:
+            msg.name, msg.level = "exploration_node", 30
+            msg.stamp.sec = 7
+        self.assertEqual(convert.from_msg("log", msg),
+                         rosio.Line(7.0, "/exploration_node", "warn", "TIMEOUT at waypoint 3"))
+
 
 if __name__ == "__main__":
     unittest.main()
