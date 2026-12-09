@@ -32,6 +32,12 @@ a plain value, the same under both ROS versions.
   bool       std_msgs/Bool                 bool
   string     std_msgs/String               str
   clock      rosgraph_msgs/Clock           seconds
+  point      geometry_msgs/PointStamped    Point
+  terrain    sensor_msgs/PointCloud2       Cloud with points (n, 4): x, y, z
+                                           and intensity
+  count      std_msgs/UInt32               int
+  tf         tf2_msgs/TFMessage            Frame (one transform; send it on
+                                           /tf)
 
 convert.py turns one into the other for both ROS versions (the message
 packages have the same names and fields in both; the time stamp's two fields
@@ -53,6 +59,9 @@ Velocity = collections.namedtuple("Velocity", "t forward sideways turn")
 Route = collections.namedtuple("Route", "t frame points")
 # origin: x, y of the corner; cells: (cells along x, cells along y) int8
 Map = collections.namedtuple("Map", "t frame origin res cells")
+Point = collections.namedtuple("Point", "t frame pos")
+# Where the frame "child" is in "frame"
+Frame = collections.namedtuple("Frame", "t frame child pos quat")
 
 
 def yaw_of(quat):

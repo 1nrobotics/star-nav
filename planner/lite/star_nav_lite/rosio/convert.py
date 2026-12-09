@@ -1,9 +1,8 @@
 """Messages to plain values and back, for ROS 1 and ROS 2 alike.
 
 The message packages (geometry_msgs, nav_msgs, rosgraph_msgs, sensor_msgs,
-std_msgs) have
-the same names and fields under both, so one piece of code builds and reads
-them. Three things differ and are dealt with here: the names of the time
+std_msgs, tf2_msgs) have the same names and fields under both, so one piece
+of code builds and reads them. Three things differ and are dealt with here: the names of the time
 stamp's fields, what a byte array is given as, and that ROS 2 takes only
 Python's own int and float in a field.
 """
@@ -13,7 +12,7 @@ import math
 
 import numpy as np
 
-from star_nav_lite.rosio import Cloud, Map, Odom, Pose, Route, Velocity
+from star_nav_lite.rosio import Cloud, Frame, Map, Odom, Point, Pose, Route, Velocity
 
 
 def msg_class(kind):
@@ -22,10 +21,14 @@ def msg_class(kind):
     import rosgraph_msgs.msg as rosgraph
     import sensor_msgs.msg as sensor
     import std_msgs.msg as std
+    if kind == "tf":
+        from tf2_msgs.msg import TFMessage
+        return TFMessage
     return {"odom": nav.Odometry, "pose": geometry.PoseStamped, "cloud": sensor.PointCloud2,
             "velocity": geometry.TwistStamped, "twist": geometry.Twist, "path": nav.Path,
             "grid": nav.OccupancyGrid, "bool": std.Bool, "string": std.String,
-            "clock": rosgraph.Clock}[kind]
+            "clock": rosgraph.Clock, "point": geometry.PointStamped,
+            "terrain": sensor.PointCloud2, "count": std.UInt32}[kind]
 
 
 # -- time stamps: secs and nsecs (ROS 1), sec and nanosec (ROS 2) ----------
@@ -77,14 +80,15 @@ def _quat(o):
 
 # -- message -> value --------------------------------------------------------
 
-def _cloud_points(msg):
-    """The x, y, z of a PointCloud2 as (n, 3) float32, without the points
-    where one of them is not finite."""
+def _cloud_points(msg, names=("x", "y", "z")):
+    """The float32 fields ``names`` of a PointCloud2 as (n, len(names))
+    float32, without the points where one of them is not finite."""
     off = {f.name: f.offset for f in msg.fields}
-    dt = np.dtype({"names": ["x", "y", "z"], "formats": [">f4" if msg.is_bigendian else "<f4"] * 3,
-                   "offsets": [off["x"], off["y"], off["z"]], "itemsize": msg.point_step})
+    dt = np.dtype({"names": list(names),
+                   "formats": [">f4" if msg.is_bigendian else "<f4"] * len(names),
+                   "offsets": [off[n] for n in names], "itemsize": msg.point_step})
     a = np.frombuffer(msg.data, dt, count=msg.width * msg.height)
-    pts = np.stack([a["x"], a["y"], a["z"]], 1).astype(np.float32)
+    pts = np.stack([a[n] for n in names], 1).astype(np.float32)
     return pts[np.isfinite(pts).all(1)]
 
 
@@ -110,10 +114,19 @@ def from_msg(kind, msg):
         cells = np.array(msg.data, np.int8).reshape(msg.info.height, msg.info.width).T
         o = msg.info.origin.position
         return Map(_time(msg.header), msg.header.frame_id, (o.x, o.y), msg.info.resolution, cells)
-    if kind in ("bool", "string"):
+    if kind in ("bool", "string", "count"):
         return msg.data
     if kind == "clock":
         return _seconds(msg.clock)
+    if kind == "point":
+        return Point(_time(msg.header), msg.header.frame_id, _xyz(msg.point))
+    if kind == "terrain":
+        return Cloud(_time(msg.header), msg.header.frame_id,
+                     _cloud_points(msg, ("x", "y", "z", "intensity")))
+    if kind == "tf":
+        t = msg.transforms[0]
+        return Frame(_time(t.header), t.header.frame_id, t.child_frame_id,
+                     _xyz(t.transform.translation), _quat(t.transform.rotation))
     raise KeyError(kind)
 
 
@@ -129,15 +142,17 @@ def to_msg(kind, value):
     elif kind == "pose":
         _header(msg.header, value.t, value.frame)
         _set_pose(msg.pose, value.pos, value.quat)
-    elif kind == "cloud":
+    elif kind in ("cloud", "terrain"):
         from sensor_msgs.msg import PointField
-        pts = np.ascontiguousarray(value.points, "<f4").reshape(-1, 3)
+        names = ("x", "y", "z") if kind == "cloud" else ("x", "y", "z", "intensity")
+        step = 4 * len(names)
+        pts = np.ascontiguousarray(value.points, "<f4").reshape(-1, len(names))
         _header(msg.header, value.t, value.frame)
         msg.height, msg.width = 1, len(pts)
         msg.fields = [PointField(name=n, offset=4 * i, datatype=PointField.FLOAT32, count=1)
-                      for i, n in enumerate("xyz")]
+                      for i, n in enumerate(names)]
         msg.is_bigendian, msg.is_dense = False, True
-        msg.point_step, msg.row_step = 12, 12 * len(pts)
+        msg.point_step, msg.row_step = step, step * len(pts)
         # ROS 1 writes a byte array from bytes; ROS 2 checks bytes one by one
         # and takes an array as it is
         msg.data = pts.tobytes() if _ros1(msg.header.stamp) else array.array("B", pts.tobytes())
@@ -170,6 +185,20 @@ def to_msg(kind, value):
         msg.data = str(value)
     elif kind == "clock":
         _set_stamp(msg.clock, value)
+    elif kind == "count":
+        msg.data = int(value)
+    elif kind == "point":
+        _header(msg.header, value.t, value.frame)
+        _set_xyz(msg.point, value.pos)
+    elif kind == "tf":
+        from geometry_msgs.msg import TransformStamped
+        t = TransformStamped()
+        _header(t.header, value.t, value.frame)
+        t.child_frame_id = value.child
+        _set_xyz(t.transform.translation, value.pos)
+        o = t.transform.rotation
+        o.w, o.x, o.y, o.z = (float(a) for a in value.quat)
+        msg.transforms = [t]
     else:
         raise KeyError(kind)
     return msg

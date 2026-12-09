@@ -111,6 +111,36 @@ class ConvertTest(unittest.TestCase):
         self.assertAlmostEqual(self.there_and_back("clock", np.float64(123.456)), 123.456,
                                places=6)
 
+    def test_a_point(self):
+        # The CMU planner's way point
+        back = self.there_and_back("point", rosio.Point(4.5, "world", (1.0, -2.0, 0.25)))
+        self.assertEqual((back.t, back.frame), (4.5, "world"))
+        np.testing.assert_allclose(back.pos, (1.0, -2.0, 0.25))
+
+    def test_a_terrain_map(self):
+        # x, y, z and the height above the ground in "intensity"; a point
+        # whose height is not a number is left out
+        pts = np.array([[0.0, 1.0, 2.0, 0.05], [3.0, 4.0, 5.0, 0.30],
+                        [6.0, 7.0, 8.0, np.nan]], np.float32)
+        back = self.there_and_back("terrain", rosio.Cloud(2.0, "world", pts))
+        self.assertEqual(back.points.shape, (2, 4))
+        np.testing.assert_allclose(back.points, pts[:2])
+        msg = convert.to_msg("terrain", rosio.Cloud(2.0, "world", pts))
+        self.assertEqual([f.name for f in msg.fields], ["x", "y", "z", "intensity"])
+        self.assertEqual((msg.point_step, msg.row_step, len(msg.data)), (16, 48, 48))
+        # and its x, y, z alone, as the lite planner reads a cloud
+        self.assertEqual(convert.from_msg("cloud", msg).points.shape, (3, 3))
+
+    def test_a_count(self):
+        self.assertEqual(self.there_and_back("count", np.int64(7)), 7)
+
+    def test_a_frame(self):
+        frame = rosio.Frame(8.5, "world", "vehicle", (1.0, 2.0, 0.3), rosio.quat_of(-1.2))
+        back = self.there_and_back("tf", frame)
+        self.assertEqual((back.t, back.frame, back.child), (8.5, "world", "vehicle"))
+        np.testing.assert_allclose(back.pos, frame.pos)
+        np.testing.assert_allclose(back.quat, frame.quat)
+
 
 if __name__ == "__main__":
     unittest.main()
