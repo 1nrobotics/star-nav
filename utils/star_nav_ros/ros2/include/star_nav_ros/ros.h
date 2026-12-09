@@ -271,13 +271,30 @@ inline void shutdown()
 // Callbacks, one at a time, until the node is shut down
 inline void spin()
 {
-    rclcpp::spin(node());
+    if (!rclcpp::ok()) return;
+    try
+    {
+        rclcpp::spin(node());
+    }
+    catch (const rclcpp::exceptions::RCLError&)
+    {
+        if (rclcpp::ok()) throw;
+    }
 }
 
-// The callbacks that are due, and back
+// The callbacks that are due, and back. After a Ctrl-C it does nothing, as
+// in roscpp: rclcpp throws when the signal came since the loop asked ok()
 inline void spin_some()
 {
-    rclcpp::spin_some(node());
+    if (!rclcpp::ok()) return;
+    try
+    {
+        rclcpp::spin_some(node());
+    }
+    catch (const rclcpp::exceptions::RCLError&)
+    {
+        if (rclcpp::ok()) throw;
+    }
 }
 
 // Now, on the node's clock
