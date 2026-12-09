@@ -1,5 +1,5 @@
 #include "bspline_opt/uniform_bspline.h"
-#include <ros/ros.h>
+#include <star_nav_ros/ros.h>
 
 namespace ego_planner
 {
