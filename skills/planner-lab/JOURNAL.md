@@ -940,3 +940,54 @@ skills/planner-lab/scripts/bench.py --name r5pt --robot t1 --test mission --worl
 ```
 and `r5pf`, `r5pc` as `r5f`, `r5c`; then the same four under ROS 2
 (`--ros2`), and the mission's 45 runs there.
+
+**Result of the third variant under ROS 1** (`r5p`, `r5pt`, `r5pf`, `r5pc`;
+`--jobs 5`, each bench with its own `old` runs):
+
+| ROS 1 | `old` | `count` |
+|---|---|---|
+| Lite3, mission, 20 runs each: passed; contacts | 20; 0 | 20; 0 |
+| Last leg: `route_s`; `way_s` | 8.3 (6.7 to 9.3), over 0 in 20; 0 | **0 in 20**; 0 |
+| Last leg: `robot_d`, m; `leg_s` | 0.200; 27.3 | 0.193 (p = 0.67); 27.4 |
+| Leg 7: `route_s`; `robot_s`; `leg_s` | 13.7; 8.4; 17.9 | 13.5; 8.3; 17.8 |
+| Mission: `time_s`; `track_m` | 145.1; 62.1 | 144.7; 62.0 |
+| T1, mission, 10 runs each: passed | 10 | 9; a fall going down the steps in 1 (77.0 s) |
+| T1, leg 7: through the corridor; `route_s` | 10 of 10; 16.8 | **10 of 10**; 16.0 to 17.0 in the nine |
+| T1, last leg: `route_s` | 8.9 (8.0 to 9.7), over 0 in 10 | **0 in 10** |
+| T1, passed runs: `time_s`; `track_m` | 180.0; 68.1 | 178.8; 67.8 |
+| Lite3, frontier, the house, 10 each: passed; `coverage`; `time_s` | 10; 0.986; 80.8 | 10; 0.986; 81.0 |
+| Lite3, frontier, houses 1 to 10, twice each: passed | 19; a fall in house 5 | 19; a fall in house 5 |
+
+The prediction held in every part. Two things the table does not settle:
+
+- **The T1's fall on the steps.** With a counting rule it fell in 1 of 10
+  runs twice (`r5t`, `r5pt`) and in 1 of the 4 recorded runs; with `old` in
+  0 of 20 in the same benches. 3 of 24 against 0 of 20 is no difference
+  (an exact test: p = 0.24), and against the 8 of 36 measured before this
+  round it is fewer. The T1 walks the corridor the same way with both
+  rules: it reaches the top of the steps at x = 1.46 m (1.41 to 1.60) with
+  `count` and 1.49 m (1.41 to 1.59) with `old`, and is 1.2 s on them with
+  either; the run that fell was at 1.46 m. Nothing here says the rule has
+  a part in the fall, and 24 runs cannot say it has none.
+- **House 5.** The Lite3 went down at the same place, (-1.1, -4.3), with
+  both rules in `r5pc` (and with `old` in `r5c`): 2 of 4 `old` runs and 1
+  of 4 `count` runs of that house. A fault of that house's, not looked
+  into here.
+
+**Under ROS 2**, the same four benches and the prediction unchanged (the
+rule is one file and one set of numbers for both), written before they
+ran. One run each of a generated house and of the T1's mission with
+`bench.py --ros2` passed first (`try3c`, `try3t`). `--jobs 4` there is not
+checked yet: `r5q1` has 3 missions one at a time for it.
+
+```bash
+B=skills/planner-lab/scripts/bench.py; O='{cmu_waypoint_router: {keep_unseen: false}}'
+$B --name r5q1 --ros2 --test mission --world house --repeat 3 --jobs 1 --variant count='{}'
+$B --name r5q --ros2 --test mission --world house --repeat 15 --jobs 4 --variant old="$O" --variant count='{}'
+$B --name r5qk --ros2 --test mission --world house --repeat 30 --jobs 4 --variant count='{}'
+$B --name r5qt --ros2 --robot t1 --test mission --world house --repeat 10 --jobs 4 --variant old="$O" --variant count='{}'
+$B --name r5qf --ros2 --test frontier --world house --repeat 10 --jobs 4 --variant old="$O" --variant count='{}'
+$B --name r5qc --ros2 --seeds 1-10 --repeat 2 --jobs 4 --variant old="$O" --variant count='{}'
+```
+`r5q` and `r5qk` together are the 45 missions of rule 4 (the fall was 1 of
+15 under ROS 2).
