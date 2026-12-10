@@ -218,13 +218,19 @@ MuJoCo simulator on the computer itself; the limits are those of ROS 1;
 | Check | Result |
 |---|---|
 | `lite3_smoke.test` (house, CMU planner), 2 runs | 2 passed: 12/12 waypoints, 0 contacts, 144 s and 159 s |
+| The same in three runs of the whole test script (`lite3-ros2`, 2026-12-10) | 2 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m, the step took 145 s both times. In the second run the Lite3 fell at the corridor's steps on the mission's last leg, 148.8 s into the simulation, and waypoint 11 timed out ([Limitations](#limitations)) |
+| The same, 10 runs with the poses, the goals, the router's waypoints and its routes recorded (`STAR_NAV_TRACE`), after that fall | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. On the last leg the router's waypoint lay east of the corridor's west wall in 5 of them, for 0.7 to 2.0 s ([Limitations](#limitations)) |
+| The same 10 traced runs under ROS 1 | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. The waypoint lay there in 2 of them, one waypoint each |
+| Every `legged` step under ROS 1 next to its step under ROS 2, in the whole test script (2026-12-10) | [ROS2.md](ROS2.md#the-whole-script-ros-1-next-to-ros-2) has the numbers, step by step |
 | `frontier_smoke.test` (house, no waypoints), 2 runs | 2 passed: 18 frontiers both times, 98.6 % of the house seen, home within 0.23 m and 0.24 m, 0 contacts |
 | `console_lite3_smoke.test` (the console, with the camera), 5 runs | 5 passed: turned and walked by hand, the route along the corridor, 10 camera images in 1.0 s, the mission started and stopped, 0 contacts |
 | `lite3_smoke.test planner:=lite` (the lite planner from `exploration_lite3.launch`), 1 run | passed: 12/12 waypoints, 0 contacts, 156 s |
 | The steps under ROS 1 with the same sources (`cmu-unit`, `lite-unit`, `lite3`, `lite3-lite`, `frontier`, `console-lite3`), 1 run (2026-12-10) | passed |
 
-Two runs show that a mission runs under ROS 2, not how often it fails
-there: the turn guard's 335 runs and the house's 65 are under ROS 1.
+These runs show that the missions run under ROS 2. Of how often one fails
+there they say little: `lite3_smoke.test` failed once in 15 runs there, with a fall, and in no run under ROS 1
+(the cause is in a file both ROS run, [Limitations](#limitations)); the
+turn guard's 335 runs and the house's 65 are under ROS 1.
 
 ## A turn next to an obstacle
 
@@ -500,10 +506,65 @@ mission unless the row says otherwise.
   test), it fell on the steps themselves, next to the corridor's east wall,
   about 61 s into the mission on its way to a southern frontier: the hind
   legs touched the wall, the torso the upper step, and the simulator
-  reported the fall; the 10 runs after it passed. The mission takes the
-  corridor the other way, up the ramp and down the steps: 65 of 65 runs
-  without a fault. `explore.py --no-terrain` measures a change in houses
-  without the corridor.
+  reported the fall; the 10 runs after it passed. The mission's waypoints
+  take the corridor the other way, up the ramp and down the steps: 65 of 65
+  runs without a fault on 2026-11-30. Its last leg can end at these steps
+  all the same (the next item). `explore.py --no-terrain` measures a change
+  in houses without the corridor.
+- **The waypoint router forgets a wall it does not see, and the mission's
+  last leg starts towards the corridor's steps.** The router keeps the
+  terrain map's obstacles in a grid. With every terrain map it clears each
+  cell within 3.5 m of the robot (`refresh_radius`) that has no obstacle
+  point in that map, also the cells the lidar cannot see from where the
+  robot stands. By the time the Lite3 is at waypoint 10, in the north-west
+  room, the corridor's west wall (x = 0.6 m) is cleared south of
+  y = 1.0 m. The strip that leads home, between that wall and the wall at
+  x = -0.6 m, is 1.0 m wide in the grid, less than twice the router's
+  `clearance` (0.55 m), so every cell of it costs; through the cleared
+  wall, a route by the corridor's north end and up its steps is cheaper.
+  The last leg's first route went that way in each of the 20 runs recorded
+  on 2026-12-10 (10 under ROS 1, 10 under ROS 2, `STAR_NAV_TRACE`), for
+  6.6 to 11.1 s; the router's grid, written out twice a second in 5 of the
+  runs under ROS 1, shows the cleared wall. The route runs down the strip
+  from about 10 s into the leg, when the Lite3 passes the end of the wall
+  at x = -0.6 m and the lidar sees the corridor's wall again. By then the
+  Lite3 walks
+  east at 0.6 m/s: in 20 of 20 runs it walked past the strip to the
+  corridor's mouth (x 1.03 to 1.17 m, y 1.89 to 2.05 m; the steps begin at
+  y = 1.2 m), stopped, turned for about 4 s and walked back into the
+  strip. The leg took 26 to 31 s.
+
+  In one run it did not turn back: `lite3-ros2` in the whole test script
+  (2026-12-10, under ROS 2). It walked into the corridor and up the steps,
+  its thighs touched both steps from 147.0 s of the simulation on, and it
+  fell at 148.8 s at the foot of them (its body at y = 1.31 m): the fall on
+  the steps taken upwards of the item above. Waypoint 11 timed out and the
+  test failed. That is 1 of the 15 runs of `lite3_smoke.test` under ROS 2
+  (2026-12-09 and 2026-12-10).
+  No run under ROS 1 has shown it (65 on 2026-11-30, the 10 traced ones and
+  the whole script's). In the traced runs the router's waypoint lay east of
+  the corridor's west wall, 9.3 to 11.3 s into the leg, in 5 of 10 under
+  ROS 2 (for 0.7 to 2.0 s, as far south as y = 1.25 m, the foot of the
+  steps) and in 2 of 10 under ROS 1 (one waypoint each, y = 1.85 m). Ten
+  runs each do not tell 5 from 2 (an exact test: p = 0.17), and why the
+  route would come right later under ROS 2 was not measured. The rule is
+  in `cmu_waypoint_router.py`, one file for both, and the port did not
+  change it.
+
+  A rule that clears a cell only when the terrain map has a point in it
+  now, ground or obstacle, was run next to the router's in 3 of the
+  recorded runs, on the same terrain maps (it gave no waypoint, the robot
+  followed the router): the walls stayed whole (about 1095 obstacle cells
+  at the mission's end, next to about 870), no route of the last leg went
+  into the corridor, and it found a route whenever the router did. Its
+  routes differed by more than 1 m from the router's at two goals: at
+  goal 7 it was up to 4.1 m longer, where the router's route went through
+  a wall it had cleared, and at goal 12 it was 1.2 to 1.4 m shorter. It is
+  not in the code. As a change of the router it needs its own runs with
+  both robots, with frontier exploration and under both ROS
+  ([skills/planner-lab](../skills/planner-lab/SKILL.md)): what happens to
+  obstacle cells the terrain map never covers again, and to a wall cell
+  with ground points only, was not looked at.
 - **Static worlds only.** The terrain analysis is set up for a world that
   does not change (`clearDyObs` false).
 - **Ground-truth pose.** No odometry or SLAM is in the loop.
@@ -526,6 +587,9 @@ mission unless the row says otherwise.
 2. **Gait limits**: tie the planner's obstacle height to the gait's
    measured limit.
 3. **Dynamic worlds**: let the terrain analysis clear what has moved.
+   **The waypoint router's memory**: clear a cell only where the terrain
+   map has a point now, so that a wall out of the lidar's sight stays
+   ([Limitations](#limitations) has the rule tried on recorded runs).
 4. **Terrain-aware gait**: a policy that sees the terrain (height scan) for
    higher steps.
 5. **Hardware**: a Lite3 hardware branch (`hardware/*`) once the above

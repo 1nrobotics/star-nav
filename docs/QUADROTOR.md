@@ -100,6 +100,8 @@ the computer itself; the first run of each by hand, the others by
 | The steps under ROS 1 with the same sources (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 1 run | passed |
 | `console_sim_smoke.test` (the console, lightweight simulator), 4 runs | 4 passed: flown by hand 4.2 m in 3 s (the limit: more than 1.5 m), the route's two waypoints, the mission started and stopped |
 | The whole `aerial` group once more, under ROS 1 and ROS 2, with the console ported (2026-12-10) | 11 of 11 steps passed |
+| Every `aerial` step under ROS 1 next to its step under ROS 2, in three runs of the whole test script (2026-12-10) | In the third all 12 passed; [ROS2.md](ROS2.md#the-whole-script-ros-1-next-to-ros-2) has the numbers, step by step. In the first `sim` (ROS 1) failed at waypoint 2, the fault [a speed left over when a trajectory ends](#planner-faults), fixed before the second; the other 11 passed. In the second all 12 passed |
+| `mujoco-lidar` (ROS 1) in the second of those runs | Passed (12/12 waypoints, 0 contacts), with a peak height of 3.42 m; the flight height is 1.0 m, and the peak was 1.03 to 1.17 m in the 11 other runs of `mujoco_smoke.test` in the three whole runs. EGO printed `Solver error. Return = -1008` once, 10.1 s into the simulation, on getting waypoint 1; the waypoints' times were as in the other runs. No check limits the height, and where the quadrotor rose and why was not looked for |
 
 Three runs each show that the missions run under ROS 2, not how often
 they fail there.
@@ -161,6 +163,31 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   start, each 0.00 m flown before, were flown; the two forests passed twice
   each and 10 of 10 runs passed in new ones.
 
+- **A speed left over when a trajectory ends** (`traj_server.cpp`). The
+  trajectory server sent nothing once a trajectory's time was over, so its
+  last command was the trajectory's last sample, speed included. EGO's
+  trajectories need not end at rest, nor at the goal (the optimiser weighs
+  the end, it does not fix it). At the mission's first corner the quadrotor
+  gets waypoint 2 while flying at 1.75 m/s, 0.8 m from it: EGO's trajectory
+  was 0.47 s long and ended 0.57 m from the waypoint at 0.86 m/s. Its time
+  over, EGO took the goal as done and waited for the next. The lightweight
+  simulator's odometry is the last command: the position stood, the speed
+  stayed 0.86 m/s for 30 s, the mission's rule for a robot that has stopped
+  short (slower than 0.1 m/s for 3 s within 1.5 m) never applied, and
+  waypoint 2 timed out, EGO printing nothing meanwhile. In most forests the
+  quadrotor passes just inside waypoint 2's 0.5 m (0.46 to 0.50 m in every
+  run looked at); in the forest of seed 1810335892 it mostly does not:
+  `sim` failed in the whole script (2026-12-10), then
+  `sim_smoke.test map_seed:=1810335892` failed in 4 of 7 more runs under
+  ROS 1, in 3 of 4 with the build before the ROS 2 port and in 5 of 7
+  under ROS 2. It is not of the port: the line is from 2025-10-15. The
+  server now sends one command at rest at the trajectory's end, then
+  nothing, as before (a flight controller takes the end of the commands as
+  the end of the planner's control). With it, 16 of 16 runs in that forest
+  passed (8 under ROS 1, 8 under ROS 2); in 13 of them the case came up,
+  and waypoint 2 counted as reached 0.55 to 0.59 m short, 3 s later. EGO
+  still stops short of a goal it gets that way; the mission accepts it.
+
 **Open**
 
 - **A ring at the start** (`utils/uav_simulator/map_generator`, the
@@ -186,7 +213,12 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   2 of 4): `Suddenly discovered obstacles. emergency stop!`, then waypoint
   2 timed out. The cause was not looked for in either: whether an obstacle
   stands too near the route (the forest's fault, as the ring above) or EGO
-  should have found a way round is not known.
+  should have found a way round is not known. In the forest of seed
+  1810335892 waypoint 5 stands next to an obstacle: every run stops 0.52 to
+  0.67 m short of it, which the mission accepts, and in 1 of 35 runs
+  (under ROS 2, 2026-12-10) the quadrotor did not get on from there:
+  waypoints 6 to 9 timed out, with 76 000 lines of the same message and
+  77 000 of `the drone is in obstacle`.
 
 ## Limitations
 

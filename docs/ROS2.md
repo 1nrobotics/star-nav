@@ -11,7 +11,7 @@ layer is in the whole.
 | Part | ROS 1 Noetic | ROS 2 Humble |
 |---|---|---|
 | `legged`: Lite3 and T1 with the CMU planner (`terrain_analysis`, `local_planner`, the turn guard, the waypoint router, the exploration manager) | yes | yes: `lite3-ros2`, `t1-ros2` |
-| `legged`: the lite planner (`planner:=lite`) | yes | yes: `lite3-lite-ros2` |
+| `legged`: the lite planner (`planner:=lite`) | yes | yes: `lite3-lite-smoke-ros2`, `lite3-lite-ros2` |
 | `legged`: frontier exploration (`explore:=frontier`) | yes | yes: `frontier-ros2` |
 | The MuJoCo simulator's bridge (`mujoco_bridge`) | yes | yes |
 | `aerial`: the quadrotor with EGO-Planner (`planner/ego/`), in its lightweight simulator (`utils/uav_simulator/`) and in MuJoCo, with the depth camera and with the lidar | yes | yes: `sim-ros2`, `mujoco-ros2` |
@@ -154,11 +154,13 @@ parameters.
 
 A change to a file both run is tested under both: for the walking robots,
 `common legged` covers it (`lite3` and `lite3-ros2`, `t1` and `t1-ros2`,
-`frontier` and `frontier-ros2`, `lite3-lite` and `lite3-lite-ros2`), for
-the quadrotor `common aerial` (`sim` and `sim-ros2`, `mujoco` and
+`frontier` and `frontier-ros2`, `lite3-lite` and `lite3-lite-smoke-ros2`),
+for the quadrotor `common aerial` (`sim` and `sim-ros2`, `mujoco` and
 `mujoco-ros2`, `mujoco-frontier` and `mujoco-frontier-ros2`); the console
 is in both (`console-lite3` and `console-lite3-ros2`, `console-sim` and
-`console-sim-ros2`).
+`console-sim-ros2`). The unit tests have a step under each ROS too:
+[TESTING.md](TESTING.md#ros-1-and-ros-2-step-by-step) has the list, step by
+step.
 
 What did change under ROS 1, in the code and not in its use:
 
@@ -197,8 +199,57 @@ a mission runs, not how often it fails.
 | The console from its own `ros2 launch`, next to the Lite3's navigation from another, by hand, 2026-12-10 | ROS 2 Humble | It knew the robot from the other launch's parameters (legged, lite3, cmu, 0.6 m/s); the page was served; a turn by hand (0.5 rad/s, 4 s: 1.5 rad); the mission started (4 waypoints in 25 s) and stopped; the map had cells |
 | `lite3_smoke.test planner:=lite` (Lite3, house, the lite planner from the launch files every robot uses), 2026-12-10 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, 156 s |
 | The whole test script (32 steps, ROS 1 and ROS 2), 2026-12-10, 36 min | both | 31 passed, among them every step under ROS 2. `t1` (ROS 1) failed: the T1 fell on the house's steps 78 s into the mission, the fault of [TESTING.md](TESTING.md#failures-that-do-not-happen-every-time). Then `--repeat 10 t1`: 8 passed, 2 with the same fall ([HUMANOID.md](HUMANOID.md#measured)) |
+| The whole test script with every step under both (38 results), three runs on 2026-12-10, 34 to 36 min each | both | First run: 37 passed; `sim` (ROS 1, `aerial`) failed, waypoint 2 timed out: a speed left over at a trajectory's end, the same under ROS 2 and with the build before the port, fixed ([QUADROTOR.md](QUADROTOR.md#planner-faults)). Second run, with the fix: 37 passed; `lite3-ros2` (ROS 2, `legged`) failed, the Lite3 fell at the corridor's steps on the last leg: the waypoint router's rule, in a file both run, open ([QUADRUPED.md](QUADRUPED.md#limitations)); 10 of 10 runs of that mission under ROS 2 and 10 of 10 under ROS 1 passed after it. Third run: 38 of 38 passed ([below](#the-whole-script-ros-1-next-to-ros-2)) |
 | The quadrotor's steps under ROS 1 after the port (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 2026-12-09 | ROS 1 Noetic | Passed, one run |
 | `sim_smoke.test map_seed:=1061743488`, a forest in which EGO does not get on ([QUADROTOR.md](QUADROTOR.md#planner-faults)), one run each | the build before the port, ROS 1 Noetic, ROS 2 Humble | Failed the same way in all three: waypoints 0 and 1 reached, the other ten timed out |
+
+### The whole script, ROS 1 next to ROS 2
+
+The third run of 2026-12-10 (34 min; 38 results, all passed), each test
+under ROS 1 Noetic on the computer and under ROS 2 Humble in the container,
+from the same sources. The seconds are the step's time on the clock, the
+start of the simulator and of the nodes included.
+
+| Test (step under ROS 1 / under ROS 2) | ROS 1 Noetic | ROS 2 Humble |
+|---|---|---|
+| The workspace builds (`build` / `build-ros2`) | passed (catkin) | passed (colcon, 19 packages) |
+| `test_planner_interface.py` (`launch` / `launch-ros2`) | 11 tests passed | 11 tests passed |
+| `test_console.py` (`console-unit` / `console-unit-ros2`) | 49 tests passed | 49 tests passed, 1 of them skipped (it needs Node.js, which the container does not have) |
+| EGO's map unit tests (`unit` / `unit-ros2`) | passed: the ray caster's 3 cases, the grid map's 7 | passed: the same 3 and 7 |
+| `sim_smoke.test` (`sim` / `sim-ros2`); a new random forest in each run | 12/12 waypoints, 62 s | 12/12 waypoints, 64 s |
+| `mujoco_smoke.test`, depth camera (`mujoco-depth` / `mujoco-depth-ros2`) | 12/12, 0 contacts, peak height 1.03 m, 66 s | 12/12, 0 contacts, peak height 1.12 m, 64 s |
+| `mujoco_smoke.test sensor:=lidar` (`mujoco-lidar` / `mujoco-lidar-ros2`) | 12/12, 0 contacts, peak height 1.09 m, 65 s | 12/12, 0 contacts, peak height 1.07 m, 65 s |
+| `mujoco_frontier_smoke.test` (`mujoco-frontier` / `mujoco-frontier-ros2`) | 7 frontiers, 99.7 % of the area known (141.6 m2 free), 26 s and 30.2 m flown, home within 0.08 m, 0 contacts; 37 s | 7 frontiers, 99.6 % (141.5 m2), 25 s and 28.8 m, home within 0.10 m, 0 contacts; 36 s |
+| `console_sim_smoke.test` (`console-sim` / `console-sim-ros2`) | flown by hand 4.19 m, the route, the mission started and stopped; 27 s | flown by hand 4.17 m, the route, started and stopped; 29 s |
+| `test_turn_guard.py` (`cmu-unit` / `cmu-unit-ros2`) | 17 tests passed | 17 tests passed |
+| The lite planner's unit tests (`lite-unit` / `lite-ros2`) | 29 + 14 + 19 tests passed | the same 29 + 14 + 19 passed, and 7 that need ROS 2 |
+| `lite3_smoke.test`, Lite3, CMU planner (`lite3` / `lite3-ros2`) | 12/12 waypoints, 0 contacts, peak torso z 0.54 m, 147 s | 12/12, 0 contacts, 0.54 m, 145 s |
+| `lite3_smoke.test planner:=lite` (`lite3-lite` / `lite3-lite-smoke-ros2`) | 12/12, 0 contacts, 0.54 m, 160 s | 12/12, 0 contacts, 0.54 m, 161 s |
+| `t1_smoke.test`, T1, CMU planner (`t1` / `t1-ros2`) | 12/12, 0 contacts, peak trunk z 0.87 m, 182 s | 12/12, 0 contacts, 0.88 m, 184 s |
+| `test_frontier_map.py` (`frontier-unit` / `frontier-unit-ros2`) | 10 tests passed | 10 tests passed |
+| `frontier_smoke.test`, Lite3 (`frontier` / `frontier-ros2`) | 17 frontiers, 98.6 % of the house seen (107.9 m2), 75 s and 35.6 m walked, home within 0.24 m, 0 contacts; 87 s | 17 frontiers, 98.6 % (107.9 m2), 78 s and 36.1 m, home within 0.26 m, 0 contacts; 89 s |
+| `console_lite3_smoke.test` (`console-lite3` / `console-lite3-ros2`) | turned and walked by hand, the route, 10 camera images (320 x 240) in 1.0 s, started and stopped, 0 contacts; 36 s | the same; 39 s |
+| `ros2_mission.sh --mission`, the lite planner's nodes from their own ROS 2 launch (`lite3-lite-ros2`) | no such step | 49 checks at the start, 12 waypoints, 8 checks at the end, no contact; 245 s |
+| `lint`, `pytest` (99 tests of the simulator), `ros-unit` (4 tests that hold the ROS 2 launch reader to roslaunch's own reading) | run once, passed | |
+
+What the table does and does not show:
+
+- Every test that runs under ROS 1 ran under ROS 2 too, from the same
+  file, and passed under both with the same limits. The missions' numbers
+  are close under the two. Where they differ more (in the three runs the
+  Lite3's frontier mission took 75 to 79 s under ROS 1 and 77 to 99 s
+  under ROS 2), three runs do not tell a difference between the two from
+  the difference between one run and the next.
+- One run each is not a rate. In the two runs before it one step failed
+  each time, once under ROS 1 and once under ROS 2 (the row above); the
+  cause of both is in code that both run.
+- `sim` and `sim-ros2` fly different forests: the lightweight simulator
+  draws a new one in each run.
+- ROS 2 runs in a container, ROS 1 on the computer. This computer has no
+  gRPC for its own Python: `console-sim` and `console-lite3` ran with one
+  unpacked into a scratch folder, and are skipped without it.
+- How much processor time each takes was measured for the lite planner
+  only ([QUADRUPED.md](QUADRUPED.md#ros-1-and-ros-2-compared)).
 
 ## Not done
 
