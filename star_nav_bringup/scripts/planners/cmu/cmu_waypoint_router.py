@@ -213,7 +213,7 @@ class RouterNode:
         self.send_frame = bus.advertise("tf", "/tf")
         bus.subscribe("pose", "goal", self.on_goal)
         bus.subscribe("odom", "odom", self.on_odom, sensor=True)
-        bus.subscribe("terrain", "terrain_map", self.on_terrain, sensor=True)
+        bus.subscribe("terrain", "terrain_map", self.on_terrain, newest=True)
         bus.timer(1.0 / param("rate", 4.0), self.replan)
 
     def on_goal(self, goal):

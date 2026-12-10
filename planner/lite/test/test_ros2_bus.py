@@ -13,6 +13,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import numpy as np
+
 ROS2 = os.environ.get("ROS_VERSION") == "2"
 if ROS2:
     import rclpy
@@ -73,6 +75,32 @@ class Ros2BusTest(unittest.TestCase):
         self.bus.subscribe("bool", "sensor_topic", got.append, sensor=True)
         send = self.bus.advertise("bool", "sensor_topic")
         self.assertTrue(self.turn(lambda: (send(True), got)[1]))
+
+    def test_a_newest_subscriber_gets_megabytes_whole(self):
+        # A terrain map is 1 to 4 MB and goes in pieces: best effort lost 15
+        # of 16 in a mission, and the router and the turn guard worked from
+        # a map seconds old
+        got = []
+        self.bus.subscribe("terrain", "big_topic", got.append, newest=True)
+        send = self.bus.advertise("terrain", "big_topic")
+        points = np.zeros((200000, 4), np.float32)
+        points[:, 3] = np.arange(len(points)) % 7
+        sent = [0]
+
+        def turn():
+            sent[0] += 1
+            send(rosio.Cloud(float(sent[0]), "map", points))
+            return len(got) >= 5
+        self.assertTrue(self.turn(turn, seconds=20.0))
+        # Depth 1 may skip one while this process is busy; none is lost on the way
+        self.assertLessEqual(sent[0], 2 * len(got) + 2)
+        self.assertEqual(got[-1].points.shape, points.shape)
+        self.assertTrue((got[-1].points[:, 3] == points[:, 3]).all())
+        # In one process nothing is lost either way: what it asked for
+        mine = self.bus.node.get_subscriptions_info_by_topic(
+            self.bus.node.resolve_topic_name("big_topic"))
+        self.assertEqual([s.qos_profile.reliability for s in mine],
+                         [rclpy.qos.ReliabilityPolicy.RELIABLE])
 
     def test_a_timer_and_the_time(self):
         calls = []

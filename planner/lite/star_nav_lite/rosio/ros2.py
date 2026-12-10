@@ -70,13 +70,19 @@ class Ros2Bus:
     def now(self):
         return self.node.get_clock().now().nanoseconds * 1e-9
 
-    def subscribe(self, kind, topic, callback, sensor=False, latched=False):
+    def subscribe(self, kind, topic, callback, sensor=False, latched=False, newest=False):
         """sensor: only the newest message counts (odometry, scans). Best
         effort, which takes from reliable and best-effort publishers both.
         latched: the last message of a latched topic, sent before this
-        subscribed; takes nothing from a publisher that is not latched."""
+        subscribed; takes nothing from a publisher that is not latched.
+        newest: only the newest message counts, and it has to arrive: a
+        topic that a node of ours sends reliably (a terrain map). A message
+        of megabytes travels in pieces, and best effort drops all of it when
+        one piece is lost: of the terrain maps of a Lite3 mission (1.3 to
+        3.7 MB, ten a second) one in 16 reached a best-effort subscriber and
+        every one a reliable one."""
         qos = (QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT) if sensor
-               else QoSProfile(depth=10))
+               else QoSProfile(depth=1 if newest else 10))
         if latched:
             qos.durability = DurabilityPolicy.TRANSIENT_LOCAL
         self._keep.append(self.node.create_subscription(

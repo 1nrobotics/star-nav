@@ -135,6 +135,18 @@ What differs between the two, and what the layers do about it:
   empty list out (the node's default holds) and refuses other mixtures.
 - **Sensor topics** are subscribed best-effort (`sensor=True`,
   `snr::Qos::Sensor`), which takes from both kinds of publisher.
+- **A large topic of our own nodes** of which only the newest message
+  counts is subscribed reliably with depth 1 (`newest=True` on the bus):
+  the terrain map, 1.3 to 3.7 MB ten times a second, in the waypoint
+  router and the turn guard. A message of megabytes travels in pieces and
+  best effort drops it when one is lost: of the terrain maps of a Lite3
+  mission about one in 16 reached a best-effort subscriber, with up to 9 s
+  between two, and every one a reliable one (2026-12-11). Until then both
+  nodes worked from a map up to seconds old under ROS 2, and not under
+  ROS 1, whose subscriber is TCP with a queue of one
+  ([QUADRUPED.md](QUADRUPED.md#the-routers-memory-of-walls)). The scans
+  that the lite planner, the frontier explorer and the console take with
+  `sensor=True` were not measured for this.
 - **Callbacks in Python**: rospy runs them in threads, the ROS 2 bus runs
   them in `spin()` and `wait()` only. A node on the bus waits with
   `bus.wait()`, never with `time.sleep()`. A thread of the node's own (the
