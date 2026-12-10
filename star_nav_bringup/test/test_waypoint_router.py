@@ -72,6 +72,45 @@ class RouterTest(unittest.TestCase):
         router.update(w, (0.0, 0.0), np.vstack([w, floor(0.0, 2.0, -1.0, 1.0)]))
         self.assertTrue(self.cells(router, w).all())
 
+    def test_a_few_maps_do_not_make_floor_an_obstacle(self):
+        """The terrain map has points that are floor from one place and an
+        obstacle from the next: a cell that was floor needs floor_maps + 1
+        maps in a row."""
+        router = self.router()
+        cell, ground = [[1.05, 0.05]], floor(0.0, 2.0, -1.0, 1.0)
+        for _ in range(8):
+            router.update(np.zeros((0, 2)), (0.0, 0.0), ground)
+        for _ in range(5):
+            router.update(cell, (0.0, 0.0), ground)
+        self.assertFalse(router.occ.any())
+        router.update(cell, (0.0, 0.0), ground)
+        self.assertTrue(self.cells(router, cell).all())
+        self.assertEqual(router.occ.sum(), 1)
+
+    def test_a_wall_takes_obstacle_maps_floor_maps_to_go(self):
+        """One map with floor points in a wall's cells does not open it."""
+        router = self.router()
+        w, ground = wall(1.0, -1.0, 1.0), floor(0.0, 2.0, -1.0, 1.0)
+        for _ in range(30):
+            router.update(w, (0.0, 0.0), np.vstack([w, ground]))
+        for _ in range(9):
+            router.update(np.zeros((0, 2)), (0.0, 0.0), ground)
+        self.assertTrue(self.cells(router, w).all())
+        router.update(np.zeros((0, 2)), (0.0, 0.0), ground)
+        self.assertFalse(router.occ.any())
+
+    def test_with_counts_of_0_and_1_the_last_map_decides(self):
+        router = cmu_waypoint_router.Router(size_x=20.0, size_y=20.0, floor_maps=0, obstacle_maps=1)
+        cell, ground = [[1.05, 0.05]], floor(0.0, 2.0, -1.0, 1.0)
+        for _ in range(8):
+            router.update(np.zeros((0, 2)), (0.0, 0.0), ground)
+        router.update(cell, (0.0, 0.0), ground)
+        self.assertTrue(self.cells(router, cell).all())
+        for _ in range(8):
+            router.update(cell, (0.0, 0.0), ground)
+        router.update(np.zeros((0, 2)), (0.0, 0.0), ground)
+        self.assertFalse(router.occ.any())
+
     def test_far_cells_are_remembered_whatever_the_map_has(self):
         """Farther than refresh_radius nothing is cleared, as before."""
         router = self.router()

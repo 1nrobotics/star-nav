@@ -748,3 +748,81 @@ skills/planner-lab/scripts/bench.py --name r5t --robot t1 --test mission --world
 skills/planner-lab/scripts/legs.py /tmp/star_nav_tests/lab/r5m --base old --goal -1 \
     --box 0.6,-3.2,2.4,1.8
 ```
+
+**Result of the first variant** (`keep`: the last map that has a point in a
+cell decides it). One trial run under ROS 2 (the first of `bench.py --ros2`)
+and `r5m`, 20 runs of each rule under ROS 1:
+
+| `r5m`, ROS 1, 20 runs each | `old` | `keep` |
+|---|---|---|
+| Passed | 20 | **0**: `never got high enough`, peak torso z 0.35 m |
+| Last leg: `route_s` | 8.4 (6.7 to 13.0), over 0 in 20 | 0.05, over 0 in 1 (1.0 s) |
+| Last leg: `way_s` | over 0 in 5 (up to 0.3) | over 0 in 1 (0.3) |
+| Last leg: `robot_d`, m | 0.194 (0 to 0.268) | 0.201 (0.117 to 0.248) |
+| Last leg: `leg_s` | 27.2 (26.1 to 31.5) | 27.3 (26.0 to 28.6) |
+| Leg 7 (the corridor): `route_s`; `robot_s` | 13.5; 8.4 | 0; 0 |
+| Leg 7: `leg_s`; `leg_m` | 17.9; 8.85 | 23.7; 11.41 |
+| Mission: `time_s`; `track_m` | 144.9; 62.1 | 149.6; 64.6 |
+
+- The route of the last leg stayed out of the corridor (p < 0.0001 over
+  the runs): that part of the prediction held. In one run a route crossed
+  it for a second, through the west wall at y = 0.75 m: one terrain map
+  with a floor point in a wall's cell clears the cell under this rule.
+- `robot_d` did not move (p = 0.85) and `leg_s` did not: **that part of
+  the prediction was wrong.** The waypoint is in the strip from the leg's
+  start and the Lite3 walks to the corridor's mouth all the same. The walk
+  is the local planner's: it comes round the end of the wall at
+  x = -0.6 m at 0.6 m/s and turns wide.
+- **The variant fails rule 3 with every run.** On leg 7 the mission goes
+  through the corridor, up the ramp and down the steps, and the test
+  checks that the Lite3 was up there. With `keep` the route went round
+  the corridor in 20 of 20 runs (2.6 m and 5.7 s longer). In the trial
+  run under ROS 2 it went through.
+- In one `old` run (run 18) the Lite3 was in the corridor on the last leg
+  for 6 s, 0.08 m inside its north end, and walked out again: the fault's
+  place, seen under ROS 1 for the first time.
+
+Why the route went round (one run of each rule with every terrain map
+recorded as cells, and the rules computed on them): on leg 1, passing the
+corridor's north end 3.5 to 4.5 m away, the terrain map has points on the
+platform next to both walls that are 0.17 to 0.21 m "above the ground":
+the platform's height, in cells whose ground the terrain analysis takes
+from the floor outside the wall. The same cells are floor in other maps
+(one of them: an obstacle in 12 maps, floor in 294; another: 103 and 226).
+When the Lite3 walks on, the last map that covers them has them as
+obstacles; with `keep` they stay, the walkway is 1.0 m wide in the grid
+instead of 1.6 m, and the route round the corridor is cheaper. The old
+rule cleared them by accident: on leg 5 the Lite3 passes 2.5 m east of
+them, the corridor's wall hides them, and it clears what it does not see.
+So the forgetting that lets a route through a wall is also what removed
+the terrain map's wrong points; the cost named before the runs ("an
+obstacle cell that the map never covers again stays") is this, and it
+decides the variant.
+
+**Second variant** (`count`): a cell is not decided by one map. Each map
+with an obstacle point in a cell adds 1 to the cell's count, each map with
+floor points only (near the robot) takes 1 off, between -`floor_maps` and
++`obstacle_maps`; the cell is an obstacle while the count is above 0. A
+cell no map covers keeps its count. With 0 and 1 this is `keep`. With 5
+and 10 (maps come at 10 Hz): a cell that was floor needs 6 maps in a row
+to become an obstacle, a wall seen for a second needs 10 floor maps to go.
+Computed on the two recorded runs, counts from 5 and 10 to 20 and 20 gave
+the old rule's route at leg 7 in every second and no route through the
+corridor on the last leg; 1 and 3, and 2 and 5, did not at leg 7.
+
+**Prediction for `count`** (5 and 10; written before any run with it):
+
+- Passed: every run, the Lite3 on the platform on leg 7 (`route_s` 12.5 to
+  14.5 s and `robot_s` 8.0 to 8.8 s there, as `old`).
+- Last leg: `route_s` 0 and `way_s` 0 in every run, under ROS 1 and ROS 2;
+  `robot_s` 0 in every run. `robot_d` and `leg_s` as `old` (0.12 to
+  0.27 m, 26 to 29 s): the walk to the mouth stays.
+- Mission `time_s` and `track_m` within `old`'s spread.
+- Wrong if a run fails with `never got high enough`, or a route of the
+  last leg leads through the corridor for a second or more.
+
+```bash
+skills/planner-lab/scripts/bench.py --name r5n --test mission --world house --repeat 20 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
+```
+(the other benches as listed above, with `count` in place of `keep`).
