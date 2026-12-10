@@ -77,9 +77,9 @@ What the ROS 2 side does that rospy did by itself, all in `rosio/ros2.py`:
   (from a reliable publisher and from a driver's sensor-data publisher
   alike). A node that needs the newest message of a large topic of our own
   nodes asks for it reliably (`newest=True`; the CMU backend's terrain
-  map, [docs/ROS2.md](../../docs/ROS2.md)). `~state`, `~map` and `route` are latched (transient local): who
-  subscribes later gets the last one, when it subscribes transient local
-  too.
+  map, [docs/ROS2.md](../../docs/ROS2.md)). `~state`, `~map` and `route`
+  are latched (transient local): who subscribes later gets the last one,
+  when it subscribes transient local too.
 - **Parameters** given in a launch file or on the command line keep their
   type; the others are declared with their defaults when asked for.
 - **Ctrl-C and SIGTERM** end the node's loop, and it exits with 0 (`ros2

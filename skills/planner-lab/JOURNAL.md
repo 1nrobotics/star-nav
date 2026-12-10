@@ -1145,3 +1145,80 @@ if the rule before still walks into the corridor.
 ```bash
 $B --name r5r --ros2 --test mission --world house --repeat 12 --jobs 1 --variant old="$O" --variant count='{}'
 ```
+
+**Result of `r5r`** (ROS 2, one at a time, 12 each, the terrain map
+subscribed with `newest=True`): the prediction held in every part.
+
+| ROS 2, one at a time | `old` | `count` |
+|---|---|---|
+| Passed; contacts; falls | 12; 0; 0 | 12; 0; 0 |
+| The guard's first changed command at the mouth | within 0.25 s in 12 of 12 | within 0.25 s in 12 of 12 |
+| Last leg: `route_s`; `robot_s` | 8.0 (6.7 to 10.0), over 0 in 12; 0 | **0 in 12**; 0 |
+| Last leg: `way_s` | over 0 in 2 (0.2 s, 0.3 s) | 0 |
+| Last leg: `leg_s`; `robot_d`, m | 26.7; 0.205 | 27.2 (p = 0.08); 0.193 (p = 0.44) |
+| The guard's room at the mouth, m | 0.420 (0.39 to 0.48) | 0.402 (0.38 to 0.43), p = 0.050 |
+| Nearest to the wall on the last leg, m | 0.147 (0.128 to 0.172) | 0.139 (0.111 to 0.160), p = 0.31 |
+| Mission: `time_s`; `track_m` | 146.1; 62.3 | 149.1; 62.7 |
+
+These are the numbers of ROS 1 (`r5p`: `route_s` 8.3 and 0, the room 0.414
+and 0.402, the nearest 0.146 and 0.140, 145.1 and 144.7 s). With the
+terrain map arriving, the rule before keeps its route through the corridor
+(the forgetting is the rule's) and loses what the transport added: the
+waypoint in the corridor in 2 of 12 runs for 0.3 s at most, not in 5 of 10
+for up to 2.0 s, and no run in the corridor (3 of 12 in `r5qj`, 2 of them
+falls). The count's contact at the wall's end is gone with the late guard.
+
+What the table leaves: **the count turns at the mouth with 1 to 2 cm less
+room.** 0.018 m here, inside the 0.02 m of the prediction and at its edge
+(p = 0.050); 0.012 m under ROS 1; both benches together 0.403 next to
+0.416 m (32 runs each, p = 0.023). The nearest pass on the last leg
+follows (0.139 next to 0.146 m, p = 0.18), none under 0.10 m in 32 runs of
+either rule. A cost of the rule, small and real: with the route down the
+strip from the start, the Lite3 arrives at the mouth a little further
+south-west (x 0.96, y 2.04 next to 0.97, 2.06). It is the walk into the
+turn of round 4, which the guard does not change.
+
+The mission's time, 149.1 next to 146.1 s, is the runs that take the long
+way at another goal (155 to 159 s: 5 of 12 with `count`, 3 of 12 with
+`old`); the others take 141 to 146 s with either. `r5s` has 12 more each.
+
+`turns.py` now says how soon the guard acted (below, "Skill"): `r5r` 26
+turns asked for with less than 0.50 m, all changed within 0.25 s; `r5qj`
+29, of which 4 later (0.3 to 1.7 s) and 3 not at all; `r5p` (ROS 1) 40 of
+40 in time.
+
+**The benches under ROS 2 again**, on the transport that delivers the map.
+Those of `r5q` to `r5qc` stay in the journal as runs of the port as it was;
+no number of theirs goes into the verdict. Prediction, before the runs
+(the rule and its numbers are those of ROS 1, so the prediction is the
+third variant's, with what `r5r` adds):
+
+- `r5s`, the Lite3's mission four at a time, 12 each: every part of
+  `r5r`'s table within what its runs differ by: all pass, no contact, the
+  guard in time in every run, `route_s` over 0 in 12 of 12 with `old` and
+  0 in 12 of 12 with `count`, the room at the mouth within 0.02 m of
+  `r5r`'s for each rule, `time_s` within 5 s. That is the check of
+  `--jobs 4` on this transport; if a part fails, the runs for rule 4 are
+  made one at a time.
+- `r5sk`, 24 more with `count`: none touches, none falls, `route_s` 0 and
+  the guard in time in all. With `r5r` and `r5s` they are 48 missions
+  with the change under ROS 2, for the 45 of rule 4.
+- `r5st`, the T1's mission, 10 each: leg 7 through the corridor in every
+  run and `route_s` of the last leg 0 with `count`, over 0 with `old`;
+  falls going down the steps not more than 3 of 10 with either (the known
+  fault: 8 of 36 under ROS 1), and no other failure.
+- `r5sf`, frontier exploration in the house, 10 each, and `r5sc`, houses
+  1 to 10 twice: passed runs, `coverage` and `time_s` within `old`'s
+  spread; a failure only where `old` fails too or in house 5.
+- Wrong if a run of either robot goes round the corridor on leg 7, a
+  route of the last leg leads through the corridor for a second or more
+  with `count`, a run with `count` touches at the wall's end, or the guard
+  is late in a run.
+
+```bash
+$B --name r5s --ros2 --test mission --world house --repeat 12 --jobs 4 --variant old="$O" --variant count='{}'
+$B --name r5sk --ros2 --test mission --world house --repeat 24 --jobs 4 --variant count='{}'
+$B --name r5st --ros2 --robot t1 --test mission --world house --repeat 10 --jobs 4 --variant old="$O" --variant count='{}'
+$B --name r5sf --ros2 --test frontier --world house --repeat 10 --jobs 4 --variant old="$O" --variant count='{}'
+$B --name r5sc --ros2 --seeds 1-10 --repeat 2 --jobs 4 --variant old="$O" --variant count='{}'
+```
