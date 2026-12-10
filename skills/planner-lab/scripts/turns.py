@@ -20,6 +20,12 @@ the places where turns began with less than ``--room``, with the number of
 runs that turned there. A fault at a place is a rate of the runs that were
 there, not of all runs.
 
+Where a node changes the command before a turn (cmu_turn_guard.py), the
+last line of a variant says how soon: of the turns asked for with less than
+``--room``, in how many the first changed command came within ``--late``
+seconds, later, or not at all. A guard that is late in some runs and never
+in others does not get what it decides from (its terrain map) in time.
+
 Reads the runs' folders (run.log from a simulator started with --near, and
 trace.jsonl). A table goes to stderr, one line of JSON to stdout.
 """
@@ -69,6 +75,34 @@ def turns_of(run, slack):
     return out
 
 
+def waits(run, room, gap=0.5):
+    """How long each turn asked for with less than ``room`` waited for the
+    first changed command: [seconds, or None when none came]. A turn here is
+    the time the planner asked for one or the command was changed, pauses
+    of ``gap`` seconds bridged (a changed command can hide what was asked)."""
+    folder = run.get("folder", "")
+    log = os.path.join(folder, "run.log")
+    trace = lab.Trace(os.path.join(folder, "trace.jsonl"))
+    if not trace or not os.path.isfile(log):
+        return []
+    obstacles = lab.parse_log(lab.read(log))["obstacles"]
+    out, begun, last, changed = [], None, None, None
+    for p in trace.poses + [None]:
+        if p is not None and (trace.turning(p) or "sv" in p):
+            if begun is not None and p["t"] - last > gap:
+                out.append((begun, changed))
+                begun = None
+            if begun is None:
+                begun, changed = p, None
+            if changed is None and "sv" in p:
+                changed = p["t"] - begun["t"]
+            last = p["t"]
+    if begun is not None:
+        out.append((begun, changed))
+    return [None if c is None else round(c, 2) for b, c in out
+            if obstacles and trace.turning(b) and lab.room(obstacles, (b["x"], b["y"])) < room]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("bench", nargs="+", help="a bench's folder (or its runs.jsonl)")
@@ -78,6 +112,8 @@ def main():
                     help="how far the robot reaches in a turn (default: %(default)s m, the Lite3)")
     ap.add_argument("--close", type=float, default=0.10, metavar="M",
                     help="a pass nearer than this is close (default: %(default)s m)")
+    ap.add_argument("--late", type=float, default=0.25, metavar="S",
+                    help="a changed command later than this after the turn was asked is late")
     ap.add_argument("--variant", action="append", help="only these variants")
     ap.add_argument("--list", action="store_true",
                     help="name the turns that came within --close, the nearest first")
@@ -117,6 +153,11 @@ def main():
             "median": round(lab.quantile(can, 0.5), 2) if can else None,
             "most": max(can) if can else None}
         entry["guarded"] = sum(u["guarded"] > 0 for u in turns)
+        waited = [w for r in runs if r["variant"] == name for w in waits(r, args.room)]
+        late = sorted(w for w in waited if w is not None and w > args.late)
+        entry["changed"] = {"turns": len(waited), "late": late,
+                            "in_time": sum(w is not None and w <= args.late for w in waited),
+                            "never": sum(w is None for w in waited)}
         places = collections.defaultdict(list)
         for u in short:  # the same half metre of a world is the same place
             places[(u["world"], round(u["at"][0] * 2) / 2, round(u["at"][1] * 2) / 2)].append(u)
@@ -152,7 +193,12 @@ def main():
                   "was there for %d (median %s m, longest %s m)" % (
                       s["turns"], args.room, s["can"], s["median"], s["most"]), file=show)
         if e["guarded"]:
-            print("    the command was changed in %d turns" % e["guarded"], file=show)
+            c = e["changed"]
+            print("    the command was changed in %d turns; of %d asked for with less than %.2f m, "
+                  "within %.2f s in %d, later in %d%s, not at all in %d" % (
+                      e["guarded"], c["turns"], args.room, args.late, c["in_time"], len(c["late"]),
+                      " (%s s)" % ", ".join("%.1f" % w for w in c["late"]) if c["late"] else "",
+                      c["never"]), file=show)
         for a in e["places"][:8] if args.list else []:
             print("    %s, round (%.1f, %.1f): %d turns with %.2f to %.2f m of room, in %d of %d "
                   "runs; nearest %s" % (
