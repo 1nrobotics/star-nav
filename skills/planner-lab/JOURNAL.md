@@ -629,3 +629,122 @@ Not solved, the next rounds' questions:
    off, first on the line or named with `compare.py --base`: step 7 says
    so.
 
+
+## Round 5 — 2026-12-10 — the router's memory of walls it does not see
+
+**Robot**: Lite3 (`legged`, the CMU planner). The T1 uses the same router:
+it is run for rule 3.
+
+**Fault**: the row `lite3`, `lite3-ros2` of
+[docs/TESTING.md](../../docs/TESTING.md#failures-that-do-not-happen-every-time).
+On the waypoint mission's last leg in the fixed house (goal 12, from the
+north-west room home) the Lite3 walks into the corridor's north end and
+falls going up its steps. In the log: `Contact at t=...:
+world:walk/step0(...) / lite3/FL_THIGH...` about 147 s into the
+simulation, `lite3 fell at t=...`, `TIMEOUT: Waypoint 11 timeout`. Seen in
+1 of 15 runs of `lite3_smoke.test` under ROS 2; in none under ROS 1 (65
+runs on 2026-11-30, 10 traced ones and three of the whole script on
+2026-12-10).
+
+**What was known before the round**
+([docs/QUADRUPED.md](../../docs/QUADRUPED.md#limitations), from 20 traced
+runs, 10 under each ROS): with every terrain map the router clears each
+cell within 3.5 m of the robot that has no obstacle point in that map,
+also the cells the lidar cannot see. At goal 11 the corridor's west wall
+(x = 0.6 m) is cleared south of y = 1.0 m, and the first route home goes
+through it, by the corridor's north end and up its steps, until the lidar
+sees the wall again, about 10 s into the leg. A rule that clears a cell
+only where the terrain map has a point (floor or obstacle), computed next
+to the router's on 3 recorded runs, kept the walls and gave no route into
+the corridor.
+
+**Question**: with that rule in the router, does the last leg's route stay
+out of the corridor, does the Lite3 with it, and does it cost anything on
+the other legs, in frontier exploration or for the T1, under ROS 1 and
+under ROS 2?
+
+**Measure**: on the last leg, with the corridor between its walls as the
+region (`legs.py --goal -1 --box 0.6,-3.2,2.4,1.8`, new in this round):
+
+- `robot_d`, the smallest distance from the Lite3's centre to the region.
+  The fall is at its end: the steps are in the region, and the run that
+  fell lay at (1.20, 1.31), 0.5 m inside it.
+- `route_s`, the seconds the route led through the region, and `way_s`,
+  the seconds the waypoint lay in it: what the change acts through.
+
+Checked on the 20 traces recorded before the round, with the code before
+the change (`legs.py` on them):
+
+| Last leg | ROS 1, 10 runs | ROS 2, 10 runs |
+|---|---|---|
+| `route_s` | 8.0 (7.0 to 9.0), over 0 in 10 | 10.0 (8.0 to 12.0), over 0 in 10 |
+| `way_s` | 0 in 10 | 0.4 (0 to 1.5), over 0 in 5 |
+| `robot_d`, m | 0.195 (0.148 to 0.248) | 0.162 (0.086 to 0.218) |
+| `leg_s`; `leg_m` | 27.1 (26.2 to 28.0); 10.06 | 28.1 (26.7 to 31.3); 10.18 |
+
+Every run has the measures and they spread. Under ROS 2 the route leads
+through the corridor 1.9 s longer (rank test over the runs, p = 0.002),
+and only there the waypoint gets into it (p = 0.015): what was a count of
+5 against 2 on the robot's page is a difference in a number every run has.
+The run that fell has no trace (it was the whole test script's).
+
+**Change**: `Router.update` gets all the terrain map's points and clears,
+within `refresh_radius`, only the cells that have one. The node's
+parameter `keep_unseen` (default true) turns it on; `keep_unseen: false`
+is the code before, so both run from one build and the base is the variant
+`old`.
+
+**Prediction** (written before a result with the change was seen, while
+one trial run of `bench.py --ros2` was under way, and committed before the
+benches):
+
+- `route_s` and `way_s` of the last leg: 0 in every run, under ROS 1 and
+  ROS 2 (from 7 to 12 s and 0 to 1.5 s).
+- `robot_d` of the last leg: over 0.40 m in every run (from 0.09 to
+  0.25 m): the route down the strip is 0.6 m from the corridor's wall, and
+  a Lite3 that is sent there from the leg's start does not walk on to the
+  corridor's mouth. `leg_s` from 27 to 28 s to under 24 s: no walk to the
+  mouth and back, no turn of 4 s there.
+- Wrong if a route of the last leg leads through the region in any run.
+  If `route_s` is 0 and `robot_d` stays under 0.25 m, the route was not
+  why the Lite3 walks to the mouth: the walk is the local planner's, and
+  the change takes away the wrong waypoint only.
+
+Costs, and how they would show:
+
+- A wall that is kept is a route that is longer where the old route cut
+  through it (on the recorded runs: up to 4.1 m at goal 7). The Lite3 did
+  not walk through the wall then either, so the mission's `time_s` and
+  `track_m` should stay within what the base's runs differ by (136 to
+  156 s, 61.4 to 64.7 m in the 20 traces).
+- An obstacle cell that the map never covers again stays for good: a
+  point seen once on a leg of the robot, on a step's edge or through a
+  door. It would show as seconds without a route (`no_route_s`, 0 in all
+  20 traces), as a frontier given up (`problems`) or as coverage lost in
+  frontier exploration, and as a longer `track_m`.
+- The T1's lidar sits higher and its terrain map differs: the same
+  numbers for its mission.
+
+**Runs** (the commands; results below them when they are made):
+
+```bash
+# The mission in the fixed house, both rules in turn, under ROS 1 and ROS 2
+skills/planner-lab/scripts/bench.py --name r5m --test mission --world house --repeat 20 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant keep='{}'
+skills/planner-lab/scripts/bench.py --name r5m2 --ros2 --test mission --world house --repeat 15 \
+    --jobs 4 --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant keep='{}'
+# Rule 4: 1 fall in 15 runs under ROS 2 needs 45 without one; 30 more with the change
+skills/planner-lab/scripts/bench.py --name r5m2k --ros2 --test mission --world house --repeat 30 \
+    --jobs 4 --variant keep='{}'
+# Rule 3: frontier exploration (fixed house, generated houses 1 to 10), and the T1
+skills/planner-lab/scripts/bench.py --name r5f --test frontier --world house --repeat 10 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant keep='{}'
+skills/planner-lab/scripts/bench.py --name r5f2 --ros2 --test frontier --world house --repeat 5 \
+    --jobs 4 --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant keep='{}'
+skills/planner-lab/scripts/bench.py --name r5c --seeds 1-10 --repeat 2 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant keep='{}'
+skills/planner-lab/scripts/bench.py --name r5t --robot t1 --test mission --world house --repeat 10 \
+    --jobs 5 --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant keep='{}'
+skills/planner-lab/scripts/legs.py /tmp/star_nav_tests/lab/r5m --base old --goal -1 \
+    --box 0.6,-3.2,2.4,1.8
+```

@@ -28,6 +28,11 @@ Exit code 0: all runs were made; 2: nothing could run.
 --jobs N runs N simulators side by side, each on its own ports. Check once
 on a machine that N at a time gives the same numbers as one at a time
 (SKILL.md, "Before a round").
+
+--ros2 makes each run under ROS 2 Humble (ros2_test.sh: the simulator here,
+the nodes and the test in the container of scripts/ros2/run.sh, built
+before), from the same test file. A bench is under one ROS: give the one
+under the other its own --name.
 """
 
 import argparse
@@ -81,8 +86,10 @@ def command(args, seed, slot, folder):
         sim_args += ["--state-port", str(ports[0]), "--cmd-port", str(ports[1])]
         params = {"mujoco_bridge": {"state_address": "tcp://127.0.0.1:%d" % ports[0],
                                     "cmd_address": "tcp://127.0.0.1:%d" % ports[1]}}
-    cmd = ["rostest", "star_nav_bringup", TESTS[args.test].format(robot=args.robot),
-           "world:=" + args.world, "sim_args:=" + " ".join(sim_args)]
+    start = ([os.path.join(HERE, "ros2_test.sh"), folder, str(slot)] if args.ros2
+             else ["rostest", "star_nav_bringup"])
+    cmd = start + [TESTS[args.test].format(robot=args.robot),
+                   "world:=" + args.world, "sim_args:=" + " ".join(sim_args)]
     plan = None
     if args.test == "frontier":
         cmd.append("robot:=" + args.robot)
@@ -95,6 +102,21 @@ def command(args, seed, slot, folder):
            "ROS_TEST_RESULTS_DIR": os.path.join(folder, "results"),
            "STAR_NAV_TRACE": os.path.join(folder, "trace.jsonl")}
     return cmd, env, params, plan
+
+
+def ros2_ready(robot):
+    """Why nothing can run under ROS 2, or None."""
+    cache = os.path.expanduser("~/.cache/star_nav")
+    ws = os.environ.get("STAR_NAV_ROS2_WS", os.path.join(
+        cache, "ros2_" + os.environ.get("STAR_NAV_ROS_DISTRO", "humble")))
+    if shutil.which("docker") is None:
+        return "docker not found: the runs under ROS 2 are in a container (docs/ROS2.md)"
+    if not os.path.isdir(os.path.join(ws, "install", "star_nav_bringup")):
+        return ("star_nav_bringup is not built under ROS 2: scripts/ros2/run.sh build "
+                "--packages-up-to star_nav_bringup")
+    if not os.path.isdir(os.path.join(cache, robot)):
+        return "%s is not downloaded: ./scripts/setup_mujoco_env.sh --%s" % (robot, robot)
+    return None
 
 
 def run(args, name, params, seed, turn, slot):
@@ -116,12 +138,13 @@ def run(args, name, params, seed, turn, slot):
             explore.stop(proc)
         args.running.discard(proc)
     out = {"variant": name, "world": args.world, "seed": seed, "run": turn, "robot": args.robot,
-           "test": args.test, "passed": code == 0, "slot": slot,
+           "test": args.test, "ros": 2 if args.ros2 else 1, "passed": code == 0, "slot": slot,
            "wall_s": round(time.time() - started)}
     if plan:
         out["house"] = explore.size(plan)
     text = lab.read(log)
-    out.update(explore.result(os.path.join(folder, "ros")))
+    # Under ROS 2 the test's line of numbers is in the run's own log
+    out.update(explore.result(folder if args.ros2 else os.path.join(folder, "ros")))
     sim, trace = lab.parse_log(text), lab.Trace(env["STAR_NAV_TRACE"])
     passes = lab.with_context(sim["passes"], trace)
     out["touched"] = bool(sim["contacts"]) or out.get("contacts") not in (0, None)
@@ -187,6 +210,8 @@ def main():
                     help="generated houses to run: 1-10, or 3,7,9 (default: 1-5)")
     ap.add_argument("--robot", choices=("lite3", "t1"), default="lite3")
     ap.add_argument("--repeat", type=int, default=1, metavar="N", help="runs of each world")
+    ap.add_argument("--ros2", action="store_true",
+                    help="under ROS 2 Humble, in the container of scripts/ros2/run.sh")
     ap.add_argument("--jobs", type=int, default=1, metavar="N", help="runs side by side")
     ap.add_argument("--drop", type=int, default=0, metavar="N",
                     help="stop running a variant once N more of its runs than of the first "
@@ -213,7 +238,7 @@ def main():
     args.env = explore.ros_env()
     args.running = set()
     try:
-        why = explore.ready(args.robot, args.env) or (
+        why = (ros2_ready(args.robot) if args.ros2 else explore.ready(args.robot, args.env)) or (
             args.world == "rooms" and explore.house(args.seeds[0], args) and None)
     except (OSError, ValueError, RuntimeError) as e:
         why = "the generator did not run: %s" % e
@@ -226,7 +251,8 @@ def main():
     done = {(r["variant"], r["world"], r["seed"], r["run"]) for r in runs}
     with open(os.path.join(args.out, "bench.json"), "w") as f:
         json.dump({"argv": sys.argv[1:], "variants": dict(variants), "sim_args": args.sim_args,
-                   "near": args.near, "robot": args.robot, "test": args.test}, f, indent=1)
+                   "near": args.near, "robot": args.robot, "test": args.test,
+                   "ros": 2 if args.ros2 else 1}, f, indent=1)
 
     # Turn by turn and world by world, the variants one after the other, and
     # first each in its turn: no variant always runs first.
@@ -277,6 +303,7 @@ def main():
         raise
     print(json.dumps({
         "name": args.name, "test": args.test, "world": args.world, "robot": args.robot,
+        "ros": 2 if args.ros2 else 1,
         "sim_args": args.sim_args, "out": args.out, "dropped": dropped,
         "variants": {name: summary([r for r in runs if r["variant"] == name])
                      for name, _ in variants}}))
