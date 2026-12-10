@@ -263,9 +263,9 @@ chosen with `planner:=<name>`. The simulator side of a new robot is in
   in [TESTING.md](TESTING.md).
 - The lite planner has its own tests, which need no simulator
   (`planner/lite/test/`: the steps `lite-unit` and, under ROS 2,
-  `lite-ros2`), and its mission under ROS 2 (`lite3-lite-ros2`): the
-  backend is the same code under both, so a change to it is tested under
-  both.
+  `lite-ros2`), and its mission under ROS 2 (`lite3-lite-ros2`, and
+  `lite3-lite-smoke-ros2` from the launch files here): the backend is the
+  same code under both, so a change to it is tested under both.
 
 ## Limits and next steps
 

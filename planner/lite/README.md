@@ -184,7 +184,9 @@ planner/lite/test/ros2_mission.sh --mission    # and the Lite3 in the house (sim
 (`test/sim2d.py`) on the in-process bus: whole missions in a few seconds,
 with the same node code that runs under ROS. In `scripts/run_local_tests.sh`
 these are the steps `lite-unit`, `lite-ros2`, `lite3-lite` and
-`lite3-lite-ros2` ([docs/TESTING.md](../../docs/TESTING.md)).
+`lite3-lite-ros2`; `lite3-lite-smoke-ros2` is the mission of `lite3-lite`
+under ROS 2, from the launch files every robot uses
+([docs/TESTING.md](../../docs/TESTING.md)).
 
 ## Limits
 

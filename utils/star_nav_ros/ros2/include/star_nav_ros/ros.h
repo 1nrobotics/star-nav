@@ -444,6 +444,23 @@ bool get_param(const std::string& name, T& value)
     return n.get_node_parameters_interface()->get_parameter_overrides().count(detail::param_name(name)) > 0;
 }
 
+// Gives the node's parameter a value, for what reads it afterwards (a test
+// that makes its object more than once)
+template <class T>
+void set_param(const std::string& given, const T& value)
+{
+    rclcpp::Node& n = detail::need();
+    const std::string name = detail::param_name(given);
+    if (n.has_parameter(name))
+    {
+        n.set_parameter(rclcpp::Parameter(name, detail::value_of(value)));
+        return;
+    }
+    rcl_interfaces::msg::ParameterDescriptor any;
+    any.dynamic_typing = true;
+    n.declare_parameter(name, detail::value_of(value), any);
+}
+
 // -- Topics and timers ------------------------------------------------------
 
 template <class M>

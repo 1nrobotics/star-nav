@@ -1,6 +1,7 @@
 // Tests for GridMap's map update: incremental inflation, hit counting per
-// scan, point-cloud ray casting and the sliding map. Needs a ROS master
-// (test_grid_map.test); the callbacks are called directly, without spinning.
+// scan, point-cloud ray casting and the sliding map. Under ROS 1 it needs a
+// master (test_grid_map.test), under ROS 2 nothing; the callbacks are called
+// directly, without spinning.
 #include <gtest/gtest.h>
 
 #include <random>
@@ -83,31 +84,30 @@ int test_count = 0;
 std::unique_ptr<GridMap> makeMap(bool raycasting, int max_hits, bool sliding = false) {
   // The map reads the node's own parameters (snr::param): set there, before
   // each map is made. Its topics are under a name of its own.
-  ros::NodeHandle nh("~");
-  nh.setParam("grid_map/resolution", 0.1);
-  nh.setParam("grid_map/map_size_x", 10.0);
-  nh.setParam("grid_map/map_size_y", 10.0);
-  nh.setParam("grid_map/map_size_z", 3.0);
-  nh.setParam("grid_map/ground_height", -0.5);
-  nh.setParam("grid_map/local_update_range_x", 5.5);
-  nh.setParam("grid_map/local_update_range_y", 5.5);
-  nh.setParam("grid_map/local_update_range_z", 3.0);
-  nh.setParam("grid_map/obstacles_inflation", 0.099);
-  nh.setParam("grid_map/skip_pixel", 2);
-  nh.setParam("grid_map/p_hit", 0.65);
-  nh.setParam("grid_map/p_miss", 0.35);
-  nh.setParam("grid_map/p_min", 0.12);
-  nh.setParam("grid_map/p_max", 0.90);
-  nh.setParam("grid_map/p_occ", 0.80);
-  nh.setParam("grid_map/min_ray_length", 0.1);
-  nh.setParam("grid_map/max_ray_length", 4.5);
-  nh.setParam("grid_map/local_map_margin", 10);
-  nh.setParam("grid_map/enable_pointcloud_raycasting", raycasting);
-  nh.setParam("grid_map/max_hits_per_update", max_hits);
-  nh.setParam("grid_map/sliding_map", sliding);
-  nh.setParam("grid_map/sliding_size_x", 6.0);
-  nh.setParam("grid_map/sliding_size_y", 6.0);
-  nh.setParam("grid_map/sliding_threshold", 0.5);
+  snr::set_param("grid_map/resolution", 0.1);
+  snr::set_param("grid_map/map_size_x", 10.0);
+  snr::set_param("grid_map/map_size_y", 10.0);
+  snr::set_param("grid_map/map_size_z", 3.0);
+  snr::set_param("grid_map/ground_height", -0.5);
+  snr::set_param("grid_map/local_update_range_x", 5.5);
+  snr::set_param("grid_map/local_update_range_y", 5.5);
+  snr::set_param("grid_map/local_update_range_z", 3.0);
+  snr::set_param("grid_map/obstacles_inflation", 0.099);
+  snr::set_param("grid_map/skip_pixel", 2);
+  snr::set_param("grid_map/p_hit", 0.65);
+  snr::set_param("grid_map/p_miss", 0.35);
+  snr::set_param("grid_map/p_min", 0.12);
+  snr::set_param("grid_map/p_max", 0.90);
+  snr::set_param("grid_map/p_occ", 0.80);
+  snr::set_param("grid_map/min_ray_length", 0.1);
+  snr::set_param("grid_map/max_ray_length", 4.5);
+  snr::set_param("grid_map/local_map_margin", 10);
+  snr::set_param("grid_map/enable_pointcloud_raycasting", raycasting);
+  snr::set_param("grid_map/max_hits_per_update", max_hits);
+  snr::set_param("grid_map/sliding_map", sliding);
+  snr::set_param("grid_map/sliding_size_x", 6.0);
+  snr::set_param("grid_map/sliding_size_y", 6.0);
+  snr::set_param("grid_map/sliding_threshold", 0.5);
   std::unique_ptr<GridMap> map(new GridMap);
   map->initMap(snr::Node("~/map" + std::to_string(test_count++)));
   return map;

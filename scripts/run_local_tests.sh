@@ -19,6 +19,8 @@
 #   ros-unit the reader of the ROS 1 launch files that ROS 2 starts them
 #            with (utils/star_nav_ros), held to roslaunch's own result
 #   build-ros2  colcon build under ROS 2, in a container (scripts/ros2/run.sh)
+#   launch-ros2, console-unit-ros2  the tests of launch and console-unit
+#            under ROS 2: the same files, in that container
 # aerial: the quadrotor, flying with EGO-Planner
 #   unit     EGO's map unit tests (plan_env)
 #   sim      sim_smoke.test: lightweight simulator
@@ -32,6 +34,7 @@
 #            missions of sim, mujoco (mujoco-depth-ros2, then
 #            mujoco-lidar-ros2), mujoco-frontier and console-sim under
 #            ROS 2, as the walking robots' below
+#   unit-ros2  the tests of unit under ROS 2 (colcon test)
 # legged: the Lite3 and the T1, walking with the CMU planner (and, by name,
 # with the lite planner)
 #   cmu-unit unit tests of our nodes round the CMU planner (the turn guard)
@@ -54,7 +57,11 @@
 #            of lite3, t1, frontier and console-lite3 under ROS 2: the same
 #            .test files, run by
 #            star_nav_ros.rostest; the simulator here, the nodes and the
-#            test in the container of build-ros2
+#            test in the container of build-ros2. frontier-ros2 runs the
+#            frontier map unit tests there first
+#   lite3-lite-smoke-ros2  the mission of lite3-lite under ROS 2 in the same
+#            way (lite3-lite-ros2 above is the lite planner's own test)
+#   cmu-unit-ros2  the tests of cmu-unit under ROS 2
 #
 # --repeat N runs each mission test N times and counts the passes, to measure
 # a failure that does not happen in every run. The other steps run once.
@@ -82,11 +89,11 @@ cmu_paths="${STAR_NAV_CMU_PATHS_DIR:-${cache}/cmu_paths}"
 python="${MUJOCO_SIM_PYTHON:-${repo}/mujoco_sim/.venv/bin/python}"
 mkdir -p "${logs}"
 
-common=(lint build launch pytest console-unit ros-unit build-ros2)
-aerial=(unit sim mujoco mujoco-frontier console-sim sim-ros2 mujoco-ros2 mujoco-frontier-ros2
-  console-sim-ros2)
+common=(lint build launch pytest console-unit ros-unit build-ros2 launch-ros2 console-unit-ros2)
+aerial=(unit sim mujoco mujoco-frontier console-sim unit-ros2 sim-ros2 mujoco-ros2
+  mujoco-frontier-ros2 console-sim-ros2)
 legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3
-  lite3-ros2 t1-ros2 frontier-ros2 console-lite3-ros2)
+  cmu-unit-ros2 lite3-ros2 lite3-lite-smoke-ros2 t1-ros2 frontier-ros2 console-lite3-ros2)
 ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
 # What is built under ROS 2: star_nav_bringup, the console and the packages
 # they name,
@@ -125,10 +132,11 @@ group_of() {
   case "$1" in
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
     sim-ros2|mujoco-ros2|mujoco-depth-ros2|mujoco-lidar-ros2|mujoco-frontier-ros2) echo aerial ;;
-    console-sim-ros2) echo aerial ;;
+    console-sim-ros2|unit-ros2) echo aerial ;;
     cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
       echo legged ;;
     lite3-ros2|t1-ros2|frontier-ros2|console-lite3-ros2) echo legged ;;
+    cmu-unit-ros2|lite3-lite-smoke-ros2) echo legged ;;
     *) echo common ;;
   esac
 }
@@ -322,6 +330,15 @@ ros2_build() {
   fi
 }
 
+# ros2_run <name> <command...>: a command in the ROS 2 container, in the
+# built workspace (/ws; the repository is /ws/src/star-nav there)
+ros2_run() {
+  local name="$1"
+  shift
+  ros2_build "${name}" || return
+  run "${name}" "${repo}/scripts/ros2/run.sh" "$@"
+}
+
 # ros2_smoke <name> <test file> [args...]: a mission test under ROS 2,
 # ${repeat} times. The simulator is the one the test's launch file would
 # start; it runs here and is new for each run. The nodes and the test run in
@@ -465,12 +482,32 @@ for step in "${steps[@]}"; do
     build-ros2)
       if ros2_build build-ros2; then record build-ros2 PASS; fi
       ;;
+    launch-ros2)
+      ros2_run launch-ros2 python3 -B /ws/src/star-nav/star_nav_bringup/test/test_planner_interface.py
+      ;;
+    console-unit-ros2)
+      # The image has gRPC for Python and no Node: the test of the page's
+      # codec is skipped there
+      ros2_run console-unit-ros2 python3 -B /ws/src/star-nav/star_nav_console/test/test_console.py
+      ;;
+    unit-ros2)
+      ros2_run unit-ros2 bash -c "colcon test --packages-select plan_env --event-handlers console_direct+ && colcon test-result --test-result-base build/plan_env --verbose"
+      ;;
+    cmu-unit-ros2)
+      ros2_run cmu-unit-ros2 python3 -B /ws/src/star-nav/star_nav_bringup/test/test_turn_guard.py
+      ;;
+    lite3-lite-smoke-ros2)
+      if downloaded lite3-lite-smoke-ros2 lite3 lite; then
+        ros2_smoke lite3-lite-smoke-ros2 lite3_smoke.test planner:=lite
+      fi
+      ;;
     lite3-ros2|t1-ros2)
       if downloaded "${step}" "${step%-ros2}"; then
         ros2_smoke "${step}" "${step%-ros2}_smoke.test"
       fi
       ;;
     frontier-ros2)
+      ros2_run frontier-unit-ros2 python3 -B /ws/src/star-nav/star_nav_bringup/test/test_frontier_map.py
       if downloaded frontier-ros2 lite3; then
         ros2_smoke frontier-ros2 frontier_smoke.test
       fi

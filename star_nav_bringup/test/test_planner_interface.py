@@ -3,13 +3,15 @@
 
     python3 -B star_nav_bringup/test/test_planner_interface.py
 
-Loads each robot's launch file the way roslaunch does and checks which
+Loads each robot's launch file the way roslaunch does (under ROS 2: with
+what starts the launch files there, star_nav_ros.roslaunch) and checks which
 planner it would start, that the planner is wired to the robot's topics,
 that it is given the robot's sizes (config/robots/<robot>.yaml, written from
 the robot's module in the simulator), and that a walking robot uses nothing
 of the quadrotor's simulator and RViz panel (utils/uav_simulator,
 utils/rviz_gcs_plugin).
-Needs the ROS environment (roslaunch, the workspace's packages).
+Needs the ROS environment (roslaunch or star_nav_ros, the workspace's
+packages).
 """
 
 import glob
@@ -18,8 +20,14 @@ import os
 import re
 import unittest
 
-import roslaunch.config
 import yaml
+
+ROS2 = os.environ.get("ROS_VERSION") == "2"
+if ROS2:
+    from ament_index_python.packages import get_package_share_directory
+    from star_nav_ros import roslaunch as reader
+else:
+    import roslaunch.config
 
 LAUNCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "launch")
 EGO = {"drone_0_ego_planner_node", "drone_0_traj_server"}
@@ -58,6 +66,8 @@ LITE_SETTINGS = lite_settings()
 
 
 def load(path, args):
+    if ROS2:
+        return reader.read(path, dict(a.split(":=", 1) for a in args))
     return roslaunch.config.load_config_default([(path, list(args))], None, verbose=False)
 
 
@@ -67,10 +77,10 @@ class Launch:
     def __init__(self, robot, *args):
         cfg = load(os.path.join(LAUNCH, "exploration_%s.launch" % robot), args)
         self.nodes = {n.name: n for n in cfg.nodes}
-        self.params = {k: p.value for k, p in cfg.params.items()}
+        self.params = dict(cfg.params) if ROS2 else {k: p.value for k, p in cfg.params.items()}
 
     def remaps(self, node):
-        return dict(self.nodes[node].remap_args)
+        return dict(self.nodes[node].remaps if ROS2 else self.nodes[node].remap_args)
 
     def under(self, ns):
         """The parameters below a namespace, by their names in it."""
@@ -289,6 +299,15 @@ class WalkingRobotsTest(unittest.TestCase):
     utils/rviz_gcs_plugin."""
 
     PACKAGES = set().union(*(packages_in(folder) for folder in QUADROTOR_ONLY))
+    # Where their files are. Under ROS 2 a launch file's $(find) gives the
+    # installed folder (the RViz panel is not built there, and has none)
+    FOLDERS = list(QUADROTOR_ONLY)
+    if ROS2:
+        for package in sorted(PACKAGES):
+            try:
+                FOLDERS.append(get_package_share_directory(package))
+            except LookupError:
+                pass
 
     # In an RViz config: a panel or display of those packages, and the topics
     # of the marker node. (Topic names like /map_generator/global_cloud are
@@ -305,7 +324,7 @@ class WalkingRobotsTest(unittest.TestCase):
             for word in (node.args or "").split():
                 path = os.path.realpath(word)
                 found |= {"argument %s of %s" % (word, node.name)
-                          for folder in QUADROTOR_ONLY
+                          for folder in self.FOLDERS
                           if path.startswith(os.path.realpath(folder) + os.sep)}
                 if word.endswith(".rviz") and os.path.isfile(word):
                     with open(word) as f:

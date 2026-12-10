@@ -258,6 +258,15 @@ bool get_param(const std::string& name, T& value)
     return detail::own()->getParam(name, value);
 }
 
+// Gives the node's parameter a value, for what reads it afterwards (a test
+// that makes its object more than once)
+template <class T>
+void set_param(const std::string& name, const T& value)
+{
+    detail::need();
+    detail::own()->setParam(name, value);
+}
+
 // -- Topics and timers ------------------------------------------------------
 
 template <class M>
