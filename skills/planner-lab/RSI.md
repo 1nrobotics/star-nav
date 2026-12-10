@@ -43,7 +43,8 @@ rounds did not use is removed (SKILL.md stays under 300 lines).
 ## What it has done so far
 
 Four rounds on one fault, the Lite3's turn next to an obstacle (`legged`),
-all on 2026-11-30:
+all on 2026-11-30, and a fifth on another, the waypoint router's memory of
+walls, on 2026-12-10 and 2026-12-11, under ROS 1 and ROS 2:
 
 | Round | Runs | Prediction | Changes to the skill | The one that mattered later |
 |---|---|---|---|---|
@@ -51,13 +52,18 @@ all on 2026-11-30:
 | 2 | 90 | Held for one variant, failed for the other | 6 | `compare.py` lists failed runs before the means. The table had shown a variant as better while 14 of its 30 runs failed |
 | 3 | 90 | Held for the guard; wrong for the guard without the wait | 5 | `turns.py`: the room a turn began with. It gave the rule the fix is built on (0.50 m of room: no close pass in 365 turns) |
 | 4 | 375 | Held | 5 | `down`, and counting the runs that were at the fault's place. They turned "1 failure in 230 runs" into "1 of 10 climbs of the steps" |
+| 5 | 599 | Failed for two variants of the rule (a route round the corridor), held for the third under ROS 1; under ROS 2 failed once, for a cause outside the rule | 6 | Not known yet. In the round: `legs.py`, the seconds a route led into a place, which every run has, where the fall was 1 run in 15; and counting the messages a node gets, which found the cause under ROS 2 |
 
 What this is evidence of, and what not: each change answered a real event,
 and several were used in the next round. It is not evidence that the skill
 gets better by a measure, because the skill has no measure of its own
-yet. One fault and one author are also not enough to say the procedure
-carries over to another fault. The next fault it is used on is its first
-real test.
+yet. Round 5 was the first use on another fault. The steps carried over:
+the measure in every run, the predictions written first (three of them
+failed and each failure named the next variant or the next cause). What
+they did not have was the cause under ROS 2, a transport that dropped the
+terrain map: it was found by counting messages after a failed prediction,
+and is a step of "Before a round" now. Two faults and one author are still
+not enough to say the procedure carries over.
 
 ## What is done by a person or an agent's judgement today
 

@@ -1222,3 +1222,142 @@ $B --name r5st --ros2 --robot t1 --test mission --world house --repeat 10 --jobs
 $B --name r5sf --ros2 --test frontier --world house --repeat 10 --jobs 4 --variant old="$O" --variant count='{}'
 $B --name r5sc --ros2 --seeds 1-10 --repeat 2 --jobs 4 --variant old="$O" --variant count='{}'
 ```
+
+**Result of the benches under ROS 2** (2026-12-11, `--jobs 4`, the terrain
+map subscribed with `newest=True`; each bench with its own `old` runs):
+
+| ROS 2 | `old` | `count` |
+|---|---|---|
+| Lite3, mission, `r5s`, 12 each: passed; contacts; falls | 12; 0; 0 | 12; 0; 0 |
+| Last leg: `route_s`; `way_s`; `robot_s` | 7.8 (6.7 to 9.0), over 0 in 12; 0; 0 | **0 in 12**; 0; 0 |
+| Last leg: `leg_s`; `robot_d`, m | 27.8; 0.168 | 27.6; 0.161 (p = 0.84) |
+| The guard's room at the mouth, m; nearest on the last leg, m | 0.413 (0.38 to 0.47); 0.147 | 0.398 (0.38 to 0.42), p = 0.57; 0.149 |
+| Mission: `time_s`; `track_m` | 146.7; 62.5 | 149.2; 63.0 |
+| The same, `r5sk`, 24 more | | 24 passed, no contact, no fall; `route_s` 0 and `way_s` 0 in 24; room 0.399 (0.36 to 0.43); nearest 0.142 (0.109 to 0.174); 148.4 s |
+| T1, mission, `r5st`, 10 each: passed | 9; a fall going down the steps (78.4 s) | 9; a fall going down the steps (76.2 s) |
+| T1, leg 7: through the corridor; `route_s` | 10 of 10; 16.0 to 18.5 in the nine | **10 of 10**; 15.8 to 17.7 in the nine |
+| T1, last leg: `route_s` | 7.8, over 0 in the nine that got there | **0 in 10** (p = 0.0002) |
+| T1, passed runs: `time_s`; `track_m` | 180.2; 68.3 | 179.8; 68.0 |
+| Lite3, frontier, the house, `r5sf`, 10 each: passed; `coverage`; `time_s` | 10; 0.986; 82.9 | 10; 0.986; 82.1 |
+| Lite3, frontier, houses 1 to 10 twice, `r5sc`: passed; `coverage`; `time_s` | 19, a fall in house 5; 0.989; 70.4 | 20; 0.997; 70.9 |
+
+The prediction held for the three mission benches in every part, and for
+the two of exploration in what it said of passed runs, `coverage` and
+`time_s`. One clause failed by its letter, the last one below.
+
+- **`--jobs 4` on this transport** gives `r5r`'s numbers (`r5s` next to
+  `r5r`: `route_s` 7.8 and 0 next to 8.0 and 0; the room 0.413 and 0.398
+  next to 0.420 and 0.402; `time_s` 146.7 and 149.2 next to 146.1 and
+  149.1), so `r5sk` counts for rule 4.
+- **Rule 4**: 48 missions with the count under ROS 2 (`r5r` 12, `r5s` 12,
+  `r5sk` 24), no fall, no contact, the last leg's route never through the
+  corridor, the guard's first changed command within 0.25 s in each of the
+  53 turns asked for with less than 0.48 m. In one run of `r5sk` (21) the
+  Lite3's centre was 4 to 8 mm inside the box's north edge for 0.2 s at
+  the mouth, 0.17 m from the wall, the guard already turning it: the walk
+  to the mouth, which the count does not change.
+- **The room at the mouth** is the same finding again: 0.398 next to
+  0.413 m in `r5s`; the three benches of this rule together (ROS 1 and
+  ROS 2, 44 runs each) 0.401 next to 0.415 m (p = 0.017), the nearest
+  pass 0.142 next to 0.147 m (p = 0.35), none under 0.10 m.
+- **The mission's time** with `count` is 2 to 3 s more in `r5r` and `r5s`
+  and 0.4 s less in `r5p`. It is legs 4 and 5: in some runs the Lite3
+  takes 15 s for leg 4, not 0.1 s, or 12 s more for leg 5 (why was not
+  looked into). One of the two was long in 18 of 68 runs with `count` and
+  9 of 44 with `old` over `r5p`, `r5r`, `r5s`, `r5sk` (an exact test:
+  p = 0.38); the other ten legs took 121.6 s next to 121.2 s (p = 0.15).
+  These runs show no difference in time between the rules.
+- **The T1** fell going down the steps once with each rule, its body at
+  (2.04, 0.92) and (1.80, 0.56): the known fault, now seen under ROS 2 on
+  the transport that delivers the map as well (`r5qt` had 2 of 10 with
+  `old`). Over this round with a counting rule 4 of 44 runs, with `old` 3
+  of 40; the 15 of 15 under ROS 2 before the round were chance.
+- **House 5** went down with `old` again, at the same place ((-1.1, -4.3),
+  the torso on that house's step 25.3 s in). Over the round: `old` 4 of 8
+  runs of that house, `count` 1 of 8.
+- **Turns on the spot in the houses**: 7.55 a run with `count`, 6.65 with
+  `old`, more in 9 of the 10 houses (sign test p = 0.021); `turn_s`,
+  `time_s`, `near_min` and `close` do not differ (p 0.34 to 0.75). Under
+  ROS 1 (`r5pc`) it was 6.95 next to 6.55, more in 5 houses and fewer in 3
+  (p = 0.73); both together +0.5 a run, more in 6 and fewer in 2
+  (p = 0.29). One measure of ten at p = 0.02 in one of two benches: put
+  down, not concluded from. If it is real it is a turn more in two runs,
+  at no cost in time or room that these runs show.
+- **The clause "the guard is late in a run"** was written for the mouth,
+  where the lateness was 0.7 to 1.7 s or no command at all, and holds
+  there. By its letter it failed: one turn in `r5sf` and one in `r5sc`
+  with `count` got its first changed command after 0.3 s, and one in
+  `r5sc` with `old` after 1.2 s. ROS 1 has the same in the same benches
+  (`r5pf`: one after 0.3 s with `count`; `r5pc`: 0.8 s with `count`, 0.3 s
+  and one never with `old`), 4 of 126 turns there and 3 of 136 here, so
+  it is not the transport. What it is was not looked into.
+
+**Verdict**, by the five rules of step 7:
+
+1. The measure moved: the last leg's route led through the corridor (for
+   7.8 to 8.9 s, a bench's mean) in 63 of 64 runs with `old` (the one: the
+   T1 that fell before the leg) and in 0 of 88 with `count`, both robots,
+   both ROS (`r5p`, `r5pt`, `r5r`, `r5s`, `r5sk`, `r5st`).
+2. The prediction of the third variant held under ROS 1; under ROS 2 it
+   failed once (`r5qj`), for a reason outside the rule (the terrain map
+   did not arrive), and held when that was repaired, but for the letter of
+   the clause above.
+3. Nothing else got worse that the runs can show: leg 7 through the
+   corridor in every run of both robots, exploration's `coverage` and
+   `time_s` unchanged, the T1's falls at the rate of `old`. Two small
+   things are worse or may be: the Lite3 turns at the mouth with 1 to 2 cm
+   less room (real, p = 0.017), and a turn more in the generated houses
+   under ROS 2 (not settled).
+4. The fall was 1 of 15 under ROS 2: 48 missions there without it (and
+   the 20 of `r5p` under ROS 1, where no run has shown it with either
+   rule).
+5. The whole test script: below.
+
+Kept: the count, 40 maps each way, in `cmu_waypoint_router.py`; and
+`newest=True` for the terrain map in the router and the turn guard, which
+is a repair of the port and not of the rule.
+
+**What the fault was, in the end**: two things in a row. The router's
+rule forgot the corridor's wall and sent the last leg's first route
+through the corridor in every run, under both ROS; the Lite3 walked to the
+corridor's mouth and the turn guard turned it back there. Under ROS 2 the
+guard got one terrain map in 16 and was late or silent in some runs, and
+then the Lite3 walked in and up the steps. Either repair alone removes the
+fall in these runs (`r5r` with `old`: 0 of 12); the route through a wall
+is wrong under both.
+
+**Open**
+
+- The walk to the corridor's mouth: with the route right from the start
+  the Lite3 still arrives there and turns with 0.40 m of room. Round 4's
+  "walk into a turn"; the CMU planner's path choice, not the router's.
+- The T1's fall going down the steps, 7 of 84 runs in this round.
+- House 5's step.
+- The other subscriptions to clouds with `sensor=True` (the lite planner,
+  the frontier explorer, the console) were not counted for loss; neither
+  was why four simulators at a time lost fewer terrain maps than one.
+
+**Skill**
+
+- `turns.py` prints how soon the turn guard's first changed command came.
+  The event: `r5qj` failed its prediction, and what was different in its
+  runs (the guard 0.7 to 1.7 s late, or silent, in 7 of 24) was found by
+  hand with three scratch scripts over a morning. The line was then
+  corrected on this round's data: a turn of less than 0.5 s that nothing
+  changed is not counted (a 0.1 s one in `r5sk` read "not at all"), and
+  the limit is 2 cm under `--room`, because the table measures to the
+  simulator's shapes and the guard to its points (turns at 0.49 m read
+  "not at all" in `r5sf`, 9 with `count`). With it: `r5p` 40 of 40 in
+  time, `r5r` 25 of 25, `r5s` 27 of 27, `r5sk` 28 of 28; `r5qj` 27, of
+  which 4 later and 2 not at all.
+- SKILL.md, "Before a round": the check of `--jobs` includes the round's
+  own measure and is made again under another ROS; and "a node decides
+  from what reaches it". The events: `r5q1` (3 runs one at a time) was
+  compared on `time_s` and `track_m` only and passed, while the fault's
+  rate differed; and the belief "one file, so ROS 2 can differ only by
+  chance" stood in docs/QUADRUPED.md for a day and was false.
+- SKILL.md names `--ros2` and `legs.py`, which the round used and the
+  guide did not have.
+- [FINDINGS.md](FINDINGS.md) is new: what the rounds established, moved
+  out of SKILL.md, which was at 299 of its 300 lines with three facts to
+  add. Step 8 writes there.
