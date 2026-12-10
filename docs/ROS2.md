@@ -3,7 +3,8 @@
 Star Nav builds and runs under ROS 1 Noetic and under ROS 2 Humble from the
 same files: one source for each node, one set of launch files, one set of
 tests. This page says what runs under ROS 2 today, how to run it, how it is
-done and what is not done.
+done and what is not done. [ARCHITECTURE.md](ARCHITECTURE.md) shows where this
+layer is in the whole.
 
 ## What runs
 

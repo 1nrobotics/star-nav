@@ -186,6 +186,7 @@ RViz does not yet: [ROS2.md](ROS2.md).
 
 ## Documentation
 
+- [Architecture: the layers, their topics, one source for ROS 1 and ROS 2](ARCHITECTURE.md)
 - [Simulation Guide](SIMULATION.md)
 - [Operator's console: web page and gRPC](CONSOLE.md)
 - [Testing: procedure and what a step must show](TESTING.md)
