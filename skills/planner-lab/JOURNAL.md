@@ -991,3 +991,157 @@ $B --name r5qc --ros2 --seeds 1-10 --repeat 2 --jobs 4 --variant old="$O" --vari
 ```
 `r5q` and `r5qk` together are the 45 missions of rule 4 (the fall was 1 of
 15 under ROS 2).
+
+**Result under ROS 2** (2026-12-11, `--jobs 4` but `r5q1`; each bench with
+its own `old` runs):
+
+| Bench | `old` | `count` |
+|---|---|---|
+| Lite3 mission, `r5q` (15 each) | 15 passed, no contact; last leg `route_s` 8.3 (7.5 to 10.2, over 0 in 15), `way_s` over 0 in 4 | 15 passed, no contact; `route_s` 0 in 15 |
+| The same, `r5qk` (30 more) | | 30 passed, no contact, no fall; `route_s` 0 in 30 |
+| The same one at a time, `r5q1` (3) | | 2 passed; in 1 the Lite3 touched the end of the corridor's west wall |
+| T1 mission, `r5qt` (10 each) | 8 passed; 2 falls going down the steps (75.0 s, 75.8 s) | 10 passed |
+| Frontier in the house, `r5qf` (10 each) | 10 passed, 98.6 % seen, 80.8 s | 10 passed, 98.6 %, 81.7 s |
+| Houses 1 to 10 twice, `r5qc` | 19 passed; down in house 5 | 20 passed |
+
+The prediction held in the five benches at `--jobs 4`, and rule 4 has its
+45 missions without the fall (0 of 45, and 0 of 48 with `r5q1`). The T1's
+falls on the steps do not follow the rule: with a count 3 of 34 runs under
+both ROS, with `old` 2 of 30 in the same benches, and these 2 are the first
+under ROS 2 (15 of 15 before). House 5 again went down with `old` only.
+
+**The run that touched** (`r5q1`, run 3) is not the fall: 129.7 s into the
+simulation, on the last leg, the Lite3 stood at the corridor's mouth
+(0.93, 1.89), turned round on the spot and its front right shank touched
+the end of the west wall at (0.65, 1.79). That is the turn of round 3: the
+guard stepped away first (`0.32 m of room at (0.97, 1.84)`), and not far
+enough. The walk to the mouth and this turn are in every run with either
+rule (the first prediction's wrong half), so each run has two numbers for
+it: the room the guard reports there and the nearest the simulator saw the
+Lite3 to that wall on the last leg (`Near at`).
+
+| Runs | Guard's room at the mouth (m) | Nearest to the wall (m) |
+|---|---|---|
+| `r5q` `old`, 15 | 0.409 (0.37 to 0.46) | 0.151 (0.098 to 0.183) |
+| `r5q` `count`, 15 | 0.396 (0.37 to 0.42), p = 0.09 | 0.139 (0.110 to 0.185), p = 0.03 |
+| `r5qk` `count`, 30 | 0.398 (0.36 to 0.43) | 0.146 (0.106 to 0.199) |
+| `r5p` `old`, 20 (ROS 1) | 0.414 (0.37 to 0.47) | 0.146 (0.112 to 0.183) |
+| `r5p` `count`, 20 (ROS 1) | 0.402 (0.38 to 0.44), p = 0.18 | 0.140 (0.104 to 0.164), p = 0.28 |
+| `r5q1` `count`, 3, one at a time | 0.38, 0.38, 0.32 | 0.144, 0.155, 0 |
+| 10 traced runs of 2026-12-10, ROS 2, the rule before, one at a time | 0.42 (0.33 to 0.50) | |
+
+With the count the Lite3 turns about 1 cm nearer the wall's end, in each
+bench (`r5n` and `r5m` too: 0.410 and 0.404 next to 0.417 and 0.420). And
+one at a time under ROS 2 the room spreads further down than four at a
+time, with the rule before as well (0.33 and 0.36 in yesterday's runs, of
+another build): `time_s`, `track_m` and `wall_s` of `r5q1` agree with
+`r5q`'s (148.7 s, 62.6 m, 153 s next to 147.5 s, 62.5 m, 152 s), `close`
+and the room do not, and 3 runs do not decide it. So the bench under
+ROS 2 at `--jobs 4` is not yet shown to stand for the test step, which
+runs one mission at a time, and rule 3 is open for this turn.
+
+**Question for `r5qj`**: one at a time under ROS 2, does the count touch
+the wall's end more often than the rule before, or leave less room there?
+12 runs each, the variants in turn. Prediction, before the runs: the
+count's room is lower by 0.02 m or less and neither rule has more than one
+contact. Wrong, and the rule is not accepted as it is, if the count's room
+is lower by more than 0.02 m with p < 0.05, or the count touches in two
+runs more than `old`.
+
+```bash
+$B --name r5qj --ros2 --test mission --world house --repeat 12 --jobs 1 --variant old="$O" --variant count='{}'
+```
+
+**Result of `r5qj`** (ROS 2, one at a time, 12 each): the prediction was
+wrong.
+
+| | `old` | `count` |
+|---|---|---|
+| Passed | 10 of 12 | 11 of 12 |
+| Fell on the corridor's steps, last leg | 2 (141.9 s, 151.4 s; `TIMEOUT: Waypoint 11`) | 0 |
+| In the corridor on the last leg (`robot_s` over 0) | 3 (46.0 s, 45.7 s, and 15.5 s in a run that came out and passed) | 0 |
+| Last leg `route_s`, `way_s` over 0 | 12 of 12, 7 of 12 | 0 of 12, 0 of 12 |
+| Touched the wall's end at the mouth | 0 | 1 (run 3: 144.4 s, front right shank at (0.65, 1.77), body (0.93, 1.87)) |
+| Guard's room at the mouth (m) | 0.429 (0.38 to 0.50), 8 steps away in 12 runs | 0.376 (0.33 to 0.41), 13 steps; p = 0.007 |
+| Nearest to the wall on the last leg (m) | 0.165 (0.103 to 0.238) | 0.115 (0 to 0.168; under 0.10 in 3); p = 0.057 |
+| `time_s`, `track_m` of the runs that passed | 151.0, 63.4 | 150.9, 63.2 |
+
+The count's room is lower by 0.053 m with p < 0.05: by what was written
+before the runs, the rule is not accepted as it is. What the runs say
+beside that: one at a time under ROS 2 the rule before falls in 2 of 12
+(3 of 27 with the whole script's 15), the count in 0 of 15 (0 of 60 with
+the benches four at a time), and the count touches the wall's end in 2 of
+15 (`r5q1` and this). One fault for another, at about the same rate.
+
+**Why one at a time differs: the turn guard is late.** Per run, from the
+trace: the time from the planner's first turn on the spot at the mouth
+(centre nearer than 0.5 m to the wall's end) to the guard's first changed
+command (`sv` in the trace).
+
+| Runs | Guard's first step later than 0.25 s |
+|---|---|
+| ROS 1, four at a time: `r5p`, `r5n` (80, both rules) | 0 |
+| ROS 2, four at a time: `r5q`, `r5qk` (60, both rules) | 0 |
+| ROS 2, one at a time, `count`: `r5qj`, `r5q1` (15) | 6: 0.3 s, 0.7 s, 0.8 s, 1.7 s, and in the two runs that touched 4.4 s and not in the 6 s looked at |
+| ROS 2, one at a time, `old`: `r5qj`, the 9 runs that turned at the mouth | 1 (not in 6 s) |
+
+The centre's distance to the wall's end when the turn is asked is the same
+in all of them (0.365 m one at a time, 0.366 and 0.373 m four at a time,
+with the count): the Lite3 does not arrive nearer one at a time, the guard
+lets the turn pass. In the run that touched, the turn was sent as asked for
+more than 2.4 s with the centre 0.29 to 0.35 m from the wall's end; the
+contact came 0.8 s into it.
+
+The guard lets a turn pass when it has no obstacle point within
+`turn_room`. Its points are the last terrain map it received. A listener
+in a second container, subscribed as the guard was (best effort, depth 1),
+during one mission under ROS 2 one at a time (`diag/d1`): **85 terrain
+maps in 139 s, of about 1390 sent**, with up to 9.0 s between two; a map is
+1.3 to 3.7 MB. In a second mission (`d2`) a reliable subscription next to
+it got every map (1287, never more than 0.10 s apart) and the best-effort
+one 544. A message of megabytes travels in pieces, and best effort drops
+the message when a piece is lost. So under ROS 2 the guard decided from a
+map up to seconds old, cut to 1.5 m round where the robot was then: at
+0.6 m/s the wall's end is not in it. And the router has the same
+subscription: under ROS 2 it counted about one map in 16, so 40 maps took
+a minute, not 4 s, and the rule before marked a wall it had cleared that
+much later (QUADRUPED.md had "why the route would come right later under
+ROS 2 was not measured": 5 of 10 runs with the waypoint in the corridor
+next to 2 of 10 under ROS 1). Under ROS 1 the subscription is TCP with a
+queue of one: every map the node has time for. Why four at a time loses
+fewer maps was not measured.
+
+Every bench of this round under ROS 2 was run on that transport: they
+compare the rules as the port had them, not as ROS 1 has them.
+
+**Change**: the bus has `newest=True` for a topic a node of ours sends, of
+which only the newest message counts and which has to arrive: under ROS 2
+reliable with depth 1, under ROS 1 what `sensor=True` is (a queue of one).
+The router and the turn guard subscribe to the terrain map with it.
+`sensor=True` stays best effort: a lidar's driver may send best effort,
+and a reliable subscriber gets nothing from it. With it, in one mission
+(`d3`): the guard takes 30 % of a core and the router 34 %, and the guard
+stepped away at (0.95, 2.08) with 0.42 m of room.
+
+**Question for `r5r`**: with the terrain map arriving, one at a time under
+ROS 2, are both rules what they are under ROS 1? 12 runs each, the
+variants in turn. Prediction, before the runs:
+
+- the guard's first step at the mouth comes within 0.25 s of the planner's
+  turn in every run of both rules (80 of 80 under ROS 1);
+- `count`: no contact, `route_s` 0 on the last leg in 12 of 12, and the
+  guard's room at the mouth within 0.02 m of `old`'s (ROS 1, `r5p`: 0.402
+  next to 0.414);
+- `old`: `route_s` over 0 in 12 of 12 (the forgetting is the rule's, not
+  the transport's), and the Lite3 not in the corridor in any run
+  (`robot_s` 0; under ROS 1 it never was). 12 runs without the fall are
+  weak evidence against a fault of 3 in 27: such a fault would leave 12
+  runs clean one time in four.
+
+Wrong if a step of the guard is later than 0.25 s, if the count touches
+or its room is lower than `old`'s by more than 0.02 m with p < 0.05, or
+if the rule before still walks into the corridor.
+
+```bash
+$B --name r5r --ros2 --test mission --world house --repeat 12 --jobs 1 --variant old="$O" --variant count='{}'
+```
