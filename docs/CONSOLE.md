@@ -169,8 +169,9 @@ gRPC for Python the two under ROS 1 say `SKIP`; the ROS 2 image has it.
   sets the height. Short vertical moves are not reliable (the planner's).
 - The camera's image is the simulator's rendering of the scene: no lens
   distortion, noise or exposure. It is not used by the planner.
-- Tested in simulation only: the quadrotor in the lightweight simulator, the
-  Lite3 in MuJoCo with the camera; the quadrotor's camera in MuJoCo was
+- Tested in simulation only, under ROS 1 and ROS 2 (there in a container):
+  the quadrotor in the lightweight simulator, the Lite3 in MuJoCo with the
+  camera; the quadrotor's camera in MuJoCo was
   checked by hand (10 images a second next to the depth camera). Not yet
   tested: the T1, the quadrotor's mission in MuJoCo through the console, a
   whole mission to its end.

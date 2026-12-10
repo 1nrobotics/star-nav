@@ -20,7 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
-| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the lightweight simulator, MuJoCo with either sensor, frontier exploration; three runs each ([below](#measured), [ROS2.md](ROS2.md)). Not the console, not RViz |
+| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the lightweight simulator, MuJoCo with either sensor, frontier exploration; three runs each ([below](#measured), [ROS2.md](ROS2.md)). The console too, in the lightweight simulator. Not RViz |
 | Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)). In MuJoCo the camera's image (`camera_rate:=10`) was checked by hand; the rest not tested there |
 | Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
@@ -98,6 +98,8 @@ the computer itself; the first run of each by hand, the others by
 | `mujoco_smoke.test sensor:=lidar`, 3 runs | 3 passed: 12/12 waypoints, 0 contacts; of 200 000 to 208 000 lidar points none farther than 2 cm from a surface; 159 942 to 162 663 occupied voxels, none away from an obstacle; 11 of 11 pillars |
 | `mujoco_frontier_smoke.test`, 3 runs | 3 passed: 6 to 7 frontiers, 99.6 to 99.7 % of the area known, 25 to 26 s, 28 to 31 m flown, home within 0.05 to 0.09 m, 0 contacts |
 | The steps under ROS 1 with the same sources (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 1 run | passed |
+| `console_sim_smoke.test` (the console, lightweight simulator), 4 runs | 4 passed: flown by hand 4.2 m in 3 s (the limit: more than 1.5 m), the route's two waypoints, the mission started and stopped |
+| The whole `aerial` group once more, under ROS 1 and ROS 2, with the console ported (2026-12-10) | 11 of 11 steps passed |
 
 Three runs each show that the missions run under ROS 2, not how often
 they fail there.
@@ -109,7 +111,7 @@ the mission in the lightweight simulator, the mission in MuJoCo with the
 depth camera and with the lidar, and frontier exploration in MuJoCo
 (`mujoco_frontier_smoke.test`), and the operator's console in the lightweight
 simulator (`console_sim_smoke.test`); then the missions again under ROS 2
-(`sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2`). What each must show, and how a failure that
+(`sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2`, `console-sim-ros2`). What each must show, and how a failure that
 does not happen every time is judged: [TESTING.md](TESTING.md).
 
 ## Planner faults
@@ -200,5 +202,5 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   missions check contacts.
 - **Tested in the pillar forest only**, not in the house.
 - **Simulator pose.** No odometry or SLAM is in the loop on `main`.
-- **Under ROS 2**: in a container only, three runs of each mission; the
-  console and RViz are ROS 1 only ([ROS2.md](ROS2.md#not-done)).
+- **Under ROS 2**: in a container only, a few runs of each mission; RViz
+  is ROS 1 only ([ROS2.md](ROS2.md#not-done)).

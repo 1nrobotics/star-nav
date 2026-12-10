@@ -36,7 +36,9 @@ program under both.
 On a computer without ROS 2 (this repository is developed on Ubuntu 20.04
 with ROS 1), the ROS 2 side runs in a container; the simulator runs on the
 computer itself, as under ROS 1. It needs Docker and, the first time, the
-network (the image is built from `scripts/ros2/Dockerfile`).
+network (the image is built from `scripts/ros2/Dockerfile`; after a change
+to that file, build it again: `docker build -t star-nav-ros2:humble
+scripts/ros2`).
 
 ```bash
 ./scripts/setup_mujoco_env.sh --lite3 --t1    # once: the simulator's environment and the robots
@@ -177,24 +179,36 @@ What did change under ROS 1, in the code and not in its use:
 
 ## Results
 
-Each line is one run unless it says otherwise. Three runs show that a
-mission runs, not how often it fails.
+Each line is one run unless it says otherwise. Two or three runs show that
+a mission runs, not how often it fails.
 
 | Step | Under | Result |
 |---|---|---|
-| `lite3_smoke.test` (Lite3, house, CMU planner), 2026-12-09 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, 159 s; every process ended cleanly |
-| `t1_smoke.test` (T1, house, CMU planner), 2026-12-09 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, peak height 0.88 m, 184 s |
-| `frontier_smoke.test` (Lite3, house, no waypoints), 2026-12-09 | ROS 2 Humble | Passed: 18 frontiers, 98.6 % of the house seen, 81 s, back within 0.23 m of the start, 0 contacts |
+| `lite3_smoke.test` (Lite3, house, CMU planner), 2026-12-09 and 2026-12-10, two runs | ROS 2 Humble | Both passed: 12/12 waypoints, 0 contacts, 159 s and 144 s; every process ended cleanly |
+| `t1_smoke.test` (T1, house, CMU planner), 2026-12-09 and 2026-12-10, two runs | ROS 2 Humble | Both passed: 12/12 waypoints, 0 contacts, peak height 0.88 m and 0.87 m, 184 s and 179 s. Two runs do not show how often the T1 falls on the steps there ([HUMANOID.md](HUMANOID.md#measured)) |
+| `frontier_smoke.test` (Lite3, house, no waypoints), 2026-12-09 and 2026-12-10, two runs | ROS 2 Humble | Both passed: 18 frontiers, 98.6 % of the house seen, 81 s and 104 s, back within 0.23 m and 0.24 m of the start, 0 contacts |
 | `sim_smoke.test` (quadrotor, lightweight simulator), 2026-12-09, three runs in new forests | ROS 2 Humble | All passed: 12/12 waypoints, 59 to 60 s |
 | `mujoco_smoke.test` (quadrotor, MuJoCo, depth camera), 2026-12-09, three runs | ROS 2 Humble | All passed: 12/12 waypoints, 0 contacts, 60 to 61 s; the map: no occupied voxel away from an obstacle |
 | `mujoco_smoke.test sensor:=lidar`, 2026-12-09, three runs | ROS 2 Humble | All passed: 12/12 waypoints, 0 contacts, 61 to 63 s; no lidar point farther than 2 cm from a surface, no occupied voxel away from an obstacle, 11 of 11 pillars near the quadrotor in the map |
 | `mujoco_frontier_smoke.test` (quadrotor, MuJoCo, no waypoints), 2026-12-09, three runs | ROS 2 Humble | All passed: 6 to 7 frontiers, 99.6 to 99.7 % of the area known, 25 to 26 s, home within 0.05 to 0.09 m, 0 contacts |
+| `console_sim_smoke.test` (the console flies the quadrotor in the lightweight simulator), 2026-12-09, four runs | ROS 2 Humble | All passed: flown by hand about 4.2 m in 3 s, the route, the mission started and stopped; the test took 27 s |
+| `console_lite3_smoke.test` (the console drives the Lite3 in the house, with the camera), 2026-12-09, four runs | ROS 2 Humble | All passed: turned and walked by hand, the route, 10 camera images (320 x 240, JPEG) in 1.0 s, the mission started and stopped, 0 contacts; the test took 33 to 34 s |
+| The console from its own `ros2 launch`, next to the Lite3's navigation from another, by hand, 2026-12-10 | ROS 2 Humble | It knew the robot from the other launch's parameters (legged, lite3, cmu, 0.6 m/s); the page was served; a turn by hand (0.5 rad/s, 4 s: 1.5 rad); the mission started (4 waypoints in 25 s) and stopped; the map had cells |
+| `lite3_smoke.test planner:=lite` (Lite3, house, the lite planner from the launch files every robot uses), 2026-12-10 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, 156 s |
+| The whole test script (32 steps, ROS 1 and ROS 2), 2026-12-10, 36 min | both | 31 passed, among them every step under ROS 2. `t1` (ROS 1) failed: the T1 fell on the house's steps 78 s into the mission, the fault of [TESTING.md](TESTING.md#failures-that-do-not-happen-every-time). Then `--repeat 10 t1`: 8 passed, 2 with the same fall ([HUMANOID.md](HUMANOID.md#measured)) |
 | The quadrotor's steps under ROS 1 after the port (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 2026-12-09 | ROS 1 Noetic | Passed, one run |
 | `sim_smoke.test map_seed:=1061743488`, a forest in which EGO does not get on ([QUADROTOR.md](QUADROTOR.md#planner-faults)), one run each | the build before the port, ROS 1 Noetic, ROS 2 Humble | Failed the same way in all three: waypoints 0 and 1 reached, the other ten timed out |
 
 ## Not done
 
-- **The console** (`star_nav_console`): ROS 1 only.
+- **The console under ROS 2** runs in the container only, with gRPC from
+  pip: with Ubuntu 22.04's own package (`python3-grpcio` 1.30.2) the
+  gateway did not return from making its server. Started by its own
+  `ros2 launch`, it runs on the computer's clock, not the simulator's (ROS 2
+  has no `/use_sim_time` for every node); the simulator runs in real time,
+  and nothing compares the console's stamps with another clock. That way of
+  starting it was tried by hand, with the Lite3; the tests start it in the
+  navigation's launch.
 - **RViz**: no ROS 2 configuration; the panel that starts the mission is a
   ROS 1 plugin. Under ROS 2 the mission is started with
   `scripts/trigger_exploration.sh`.

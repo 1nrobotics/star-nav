@@ -75,9 +75,10 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `lite3-ros2`, `t1-ros2`, `frontier-ros2`, `console-lite3-ros2` | The missions of `lite3`, `t1`, `frontier` and `console-lite3` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
-the lite planner's steps 2026-12-08); everything takes about 20 minutes
-there. A mission that fails takes longer: its waypoints time out one after
-the other (a `t1` in which the T1 fell: 7 min).
+the lite planner's steps 2026-12-08). With the steps under ROS 2 the whole
+script took 36 minutes there (2026-12-10), in a run in which the T1 fell: a
+mission that fails takes longer, its waypoints time out one after the other
+(that `t1`: 7 min, not 3).
 
 `lite-ros2` and `lite3-lite-ros2` need Docker and a ROS 2 image (`docker
 pull ros:humble-ros-base`; another one with `STAR_NAV_ROS2_IMAGE`).
@@ -307,7 +308,7 @@ sign they leave, so that a failed step can be told apart from a new fault.
 |---|---|---|---|---|---|
 | `aerial` | `sim`, `sim-ros2` | The lightweight simulator's forest has a ring next to the quadrotor's start: EGO cannot plan out of it | `ERROR! the drone is in obstacle. This should not happen.` within a second of the first goal, and every waypoint times out with the quadrotor about 0.2 m from its start | 1 of 4 runs on 2026-12-07 (not a measured rate); the forest is new on every run, and `rostest star_nav_bringup sim_smoke.test map_seed:=1328909892` repeats it | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
 | `aerial` | `sim`, `sim-ros2` | In some of the lightweight simulator's forests EGO does not get past an obstacle next to the route | After a waypoint, `First 3 control points in obstacles! return false` many times a second (25 000 lines in a run), and the later waypoints time out with the quadrotor less than a metre from one of them | 1 of 6 new forests on 2026-12-09 (not a measured rate); `map_seed:=1061743488` repeats it, with the build before the ROS 2 port too | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
-| `legged` | `t1` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission) | Open; [HUMANOID.md](HUMANOID.md#limitations) |
+| `legged` | `t1`, `t1-ros2` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission); 2 of 4 on 2026-12-07 and 2026-12-08; 3 of 11 on 2026-12-10 (1 of 1, then 2 of 10). Not seen in the 2 runs of `t1-ros2`, which has the same simulator and policy | Open; [HUMANOID.md](HUMANOID.md#limitations) |
 | `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; or, down on the steps themselves, `world:walk/step0(...) / lite3/TORSO...` and `lite3 fell at t=...`; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28). 1 of 11 (2026-12-02), on the steps | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
 
 **Judging a failed step**

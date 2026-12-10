@@ -15,12 +15,13 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 | A turn on the spot next to an obstacle | A turn guard steps away first; no contact with an obstacle in 335 runs ([below](#a-turn-next-to-an-obstacle)) |
 | Frontier exploration (`explore:=frontier`) | Working in the house |
 | The lite planner (`planner:=lite`) | A second planner, by name: one Python package that runs under ROS 1 and ROS 2. House: 12/12 waypoints, no contacts in 10 of 10 runs under ROS 1 and 19 of 19 under ROS 2 (Humble; two of them under Jazzy; 2026-12-08; [below](#the-lite-planner)). The same walk under both, for about twice the CPU under ROS 2 ([compared](#ros-1-and-ros-2-compared)). The default stays the CMU planner |
+| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the house with the CMU planner, frontier exploration, the console; two to five runs each ([below](#under-ros-2), [ROS2.md](ROS2.md)). Not RViz |
 | Depth camera | Not supported: the planner takes the lidar's scans |
 | Localisation | Simulator ground truth |
 | Steps above 8 cm | Not supported (blind policy) |
 | Hardware | None |
 | RViz (`use_rviz:=true`) | The robot and its track drawn from the odometry; no start panel (start the mission with the [console](CONSOLE.md) or `/exploration/trigger`). Nothing of the quadrotor's `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` is used: the `launch` step checks it, and the legged missions passed with both hidden from ROS (2026-12-02) |
-| Operator's console | Working in the house: mission, route, manual walking with the obstacle check, Stop, the front camera's image (`camera_rate:=10`) ([CONSOLE.md](CONSOLE.md)); `console_lite3_smoke.test` |
+| Operator's console | Working in the house: mission, route, manual walking with the obstacle check, Stop, the front camera's image (`camera_rate:=10`) ([CONSOLE.md](CONSOLE.md)); `console_lite3_smoke.test`, under ROS 1 and ROS 2 |
 | Tests | Local: `scripts/run_local_tests.sh legged` (needs the downloaded assets); what must hold: [TESTING.md](TESTING.md) |
 
 ## Architecture
@@ -208,6 +209,23 @@ runs with it are in
 The forest test no longer compares a map with the pillars: that check read
 EGO's map.
 
+### Under ROS 2
+
+ROS 2 Humble (2026-12-09 and 2026-12-10; the nodes in a container, the
+MuJoCo simulator on the computer itself; the limits are those of ROS 1;
+[ROS2.md](ROS2.md)):
+
+| Check | Result |
+|---|---|
+| `lite3_smoke.test` (house, CMU planner), 2 runs | 2 passed: 12/12 waypoints, 0 contacts, 144 s and 159 s |
+| `frontier_smoke.test` (house, no waypoints), 2 runs | 2 passed: 18 frontiers both times, 98.6 % of the house seen, home within 0.23 m and 0.24 m, 0 contacts |
+| `console_lite3_smoke.test` (the console, with the camera), 5 runs | 5 passed: turned and walked by hand, the route along the corridor, 10 camera images in 1.0 s, the mission started and stopped, 0 contacts |
+| `lite3_smoke.test planner:=lite` (the lite planner from `exploration_lite3.launch`), 1 run | passed: 12/12 waypoints, 0 contacts, 156 s |
+| The steps under ROS 1 with the same sources (`cmu-unit`, `lite-unit`, `lite3`, `lite3-lite`, `frontier`, `console-lite3`), 1 run (2026-12-10) | passed |
+
+Two runs show that a mission runs under ROS 2, not how often it fails
+there: the turn guard's 335 runs and the house's 65 are under ROS 1.
+
 ## A turn next to an obstacle
 
 The path follower turns the Lite3 round on the spot when its next point
@@ -345,10 +363,13 @@ What these runs do not show:
   do not show that the lite planner's own guard prevents it.
 - **Generated houses** (`world:=rooms`): not run. The Mid-360 pattern: one
   run, under ROS 2; `lidar:=mid360` under ROS 1 not run.
-- **Under ROS 2: the house and the Lite3 only.** The forest, frontier
-  exploration and the T1 were not run under ROS 2; there is no ROS 2
-  version of the mission's other nodes (waypoints, console), only of the
-  planner, its bridge and `lite_goto.py`.
+- **Under ROS 2: the house and the Lite3 only.** With the lite planner,
+  the forest, frontier exploration and the T1 were not run under ROS 2.
+  `lite3-lite-ros2` runs the planner with its own bridge and
+  `lite_goto.py`; the mission's other nodes (waypoints, console) run under
+  ROS 2 too ([ROS2.md](ROS2.md)), and `lite3_smoke.test planner:=lite`
+  passed there in its one run (2026-12-10: 12/12 waypoints, 0 contacts,
+  156 s), which no test step repeats.
 - **The comparison of ROS 1 and ROS 2**
   ([below](#ros-1-and-ros-2-compared)): three runs each, on one computer
   (i7-12700H under the `powersave` governor, which may raise every share),
