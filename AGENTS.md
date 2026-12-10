@@ -74,7 +74,8 @@ procedure and what each step must show to pass.
   `console-sim-ros2`) and EGO's map unit tests by `colcon test` (the step
   `unit-ros2`).
 - `legged` (Lite3 and T1, the CMU planner): `python3 -B
-  star_nav_bringup/test/test_turn_guard.py`, `lite3_smoke.test`,
+  star_nav_bringup/test/test_turn_guard.py` and `test_waypoint_router.py`
+  next to it, `lite3_smoke.test`,
   `t1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
   console_lite3_smoke.test` must pass; and, for the lite planner
   (`planner:=lite`), the tests in `planner/lite/test/`,
@@ -83,8 +84,9 @@ procedure and what each step must show to pass.
   `lite3-lite-ros2`); and, under ROS 2, the same test files run by
   `python3 -m star_nav_ros.rostest` (the steps `lite3-ros2`,
   `lite3-lite-smoke-ros2`, `t1-ros2`, `frontier-ros2` and
-  `console-lite3-ros2`) and `test_turn_guard.py` in the ROS 2 container (the
-  step `cmu-unit-ros2`).
+  `console-lite3-ros2`) and `test_turn_guard.py` and
+  `test_waypoint_router.py` in the ROS 2 container (the step
+  `cmu-unit-ros2`).
 - Lite planner changes (`planner/lite/`): keep ROS out of `grid.py`,
   `terrain.py` and `navigator.py`, and every ROS call behind
   `star_nav_lite/rosio/`, so that the same files run under ROS 1 and ROS 2.

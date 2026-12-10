@@ -65,7 +65,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
 | | `unit-ros2` | The tests of `unit` under ROS 2: the same two files, built by `colcon build` and run by `colcon test` | seconds |
 | | `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2`, `console-sim-ros2` | The missions of `sim`, `mujoco` (`mujoco-depth-ros2`, `mujoco-lidar-ros2`), `mujoco-frontier` and `console-sim` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
-| `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot | seconds |
+| `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot. `test_waypoint_router.py`: what the waypoint router's grid keeps and clears with a terrain map, and a route round a wall it no longer sees | seconds |
 | | `lite-unit` | `planner/lite/test/`: the lite planner without ROS (`test_core.py`: map, route, velocity; `test_node.py`: its node walking a simulated robot through rooms), then its messages under ROS 1 (`test_convert.py`) | 10 s |
 | | `lite-ros2` | `planner/lite/test/ros2_mission.sh` in a ROS 2 container: the lite planner built with colcon; the same three tests with ROS 2's Python and messages; its layer on rclpy (`test_ros2_bus.py`); and the planner started alone from its launch file, which has to warn that it has no odometry and end cleanly on Ctrl-C | 20 s |
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
@@ -158,7 +158,7 @@ file with the same limits:
 | `console-unit` | `console-unit-ros2` | `star_nav_console/test/test_console.py` |
 | `unit` | `unit-ros2` | `planner/ego/plan_env/test/test_raycast.cpp`, `test_grid_map.cpp` |
 | `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`, `console-sim` | the same name with `-ros2` | the same `.test` file |
-| `cmu-unit` | `cmu-unit-ros2` | `star_nav_bringup/test/test_turn_guard.py` |
+| `cmu-unit` | `cmu-unit-ros2` | `star_nav_bringup/test/test_turn_guard.py`, `test_waypoint_router.py` |
 | `lite-unit` | `lite-ros2` | `planner/lite/test/test_core.py`, `test_node.py`, `test_convert.py` (and, under ROS 2 only, `test_ros2_bus.py` and the planner started alone) |
 | `lite3`, `t1`, `frontier`, `console-lite3` | the same name with `-ros2` | the same `.test` file |
 | `frontier-unit` (in `frontier`) | `frontier-unit-ros2` (in `frontier-ros2`) | `star_nav_bringup/test/test_frontier_map.py` |

@@ -37,7 +37,8 @@
 #   unit-ros2  the tests of unit under ROS 2 (colcon test)
 # legged: the Lite3 and the T1, walking with the CMU planner (and, by name,
 # with the lite planner)
-#   cmu-unit unit tests of our nodes round the CMU planner (the turn guard)
+#   cmu-unit unit tests of our nodes round the CMU planner (the turn guard,
+#            the waypoint router's grid)
 #   lite-unit  unit tests of the lite planner (planner/lite/test): without
 #            ROS, then its messages under ROS 1
 #   lite-ros2  the lite planner built and tested under ROS 2, in a container
@@ -494,7 +495,7 @@ for step in "${steps[@]}"; do
       ros2_run unit-ros2 bash -c "colcon test --packages-select plan_env --event-handlers console_direct+ && colcon test-result --test-result-base build/plan_env --verbose"
       ;;
     cmu-unit-ros2)
-      ros2_run cmu-unit-ros2 python3 -B /ws/src/star-nav/star_nav_bringup/test/test_turn_guard.py
+      ros2_run cmu-unit-ros2 bash -c "python3 -B /ws/src/star-nav/star_nav_bringup/test/test_turn_guard.py && python3 -B /ws/src/star-nav/star_nav_bringup/test/test_waypoint_router.py"
       ;;
     lite3-lite-smoke-ros2)
       if downloaded lite3-lite-smoke-ros2 lite3 lite; then
@@ -564,7 +565,7 @@ for step in "${steps[@]}"; do
       ;;
     cmu-unit)
       if ros_setup; then
-        run cmu-unit python3 -B "${repo}/star_nav_bringup/test/test_turn_guard.py"
+        run cmu-unit bash -c "python3 -B '${repo}/star_nav_bringup/test/test_turn_guard.py' && python3 -B '${repo}/star_nav_bringup/test/test_waypoint_router.py'"
       else
         record cmu-unit FAIL "(ROS environment)"
       fi

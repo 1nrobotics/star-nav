@@ -8,8 +8,9 @@ node does, for the exploration manager's goals:
 
 * It keeps a 2D grid of the obstacles in CMU's terrain map (points higher
   than ``obstacle_height`` above the ground), which covers only the robot's
-  surroundings. Cells near the robot follow the terrain map; cells farther
-  away are remembered (static worlds only).
+  surroundings. A cell near the robot follows the terrain map where the map
+  has a point in it; a cell the map does not cover now (it is behind a wall,
+  or farther away) is remembered (static worlds only).
 * It searches the grid (A*) for a route from the robot to the goal, keeping
   ``robot_radius`` clear of obstacles and preferring ``clearance``. Cells
   never seen are free.
@@ -118,14 +119,28 @@ class Router(Grid):
         self.look_ahead = look_ahead
         self.refresh_radius = refresh_radius
 
-    def update(self, obstacles_xy, robot_xy):
-        """Obstacle points now in the terrain map around ``robot_xy``."""
-        centres = self.origin + (np.indices(self.shape).transpose(1, 2, 0) + 0.5) * self.res
-        near = np.hypot(centres[..., 0] - robot_xy[0], centres[..., 1] - robot_xy[1]) < self.refresh_radius
-        self.occ[near] = False
-        ij = np.floor((np.asarray(obstacles_xy, float).reshape(-1, 2) - self.origin) / self.res).astype(int)
+    def cells(self, points_xy):
+        """The cells of the points that lie in the grid, as an index."""
+        ij = np.floor((np.asarray(points_xy, float).reshape(-1, 2) - self.origin) / self.res).astype(int)
         ok = (ij[:, 0] >= 0) & (ij[:, 0] < self.shape[0]) & (ij[:, 1] >= 0) & (ij[:, 1] < self.shape[1])
-        self.occ[ij[ok, 0], ij[ok, 1]] = True
+        return ij[ok, 0], ij[ok, 1]
+
+    def update(self, obstacles_xy, robot_xy, seen_xy=None):
+        """Obstacle points now in the terrain map around ``robot_xy``.
+
+        A cell nearer than ``refresh_radius`` without an obstacle point is
+        cleared. With ``seen_xy``, all points of the terrain map, it is
+        cleared only when the map has a point in it: a cell the map does not
+        cover keeps what it had, so a wall that another wall hides stays.
+        """
+        centres = self.origin + (np.indices(self.shape).transpose(1, 2, 0) + 0.5) * self.res
+        clear = np.hypot(centres[..., 0] - robot_xy[0], centres[..., 1] - robot_xy[1]) < self.refresh_radius
+        if seen_xy is not None:
+            seen = np.zeros(self.shape, bool)
+            seen[self.cells(seen_xy)] = True
+            clear &= seen
+        self.occ[clear] = False
+        self.occ[self.cells(obstacles_xy)] = True
 
     def plan(self, robot_xy, goal_xy):
         """(waypoint, route): xy arrays; the goal and None without a route."""
@@ -164,6 +179,9 @@ class RouterNode:
             clearance=param("clearance", 0.5), look_ahead=param("look_ahead", 3.0),
             refresh_radius=param("refresh_radius", 3.5))
         self.obstacle_height = param("obstacle_height", 0.15)
+        # False: every cell near the robot follows the terrain map, also
+        # where the map has no point (the rule before; walls are forgotten)
+        self.keep_unseen = param("keep_unseen", True)
         self.vehicle_frame = param("vehicle_frame", "vehicle")
         self.pos = None
         self.goal = None
@@ -191,7 +209,8 @@ class RouterNode:
         if self.pos is None:
             return
         pts = cloud.points
-        self.router.update(pts[pts[:, 3] > self.obstacle_height, :2], self.pos)
+        self.router.update(pts[pts[:, 3] > self.obstacle_height, :2], self.pos,
+                           pts[:, :2] if self.keep_unseen else None)
 
     def replan(self):
         if self.pos is None or self.goal is None:
