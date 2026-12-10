@@ -15,6 +15,7 @@ double vel_gain[3] = {0, 0, 0};
 using ego_planner::UniformBspline;
 
 bool receive_traj_ = false;
+bool hover_sent_ = false; // the command at rest that ends the current trajectory
 vector<UniformBspline> traj_;
 double traj_duration_;
 snr::Time start_time_;
@@ -66,6 +67,7 @@ void bsplineCallback(const traj_utils::msg::Bspline& msg)
   traj_duration_ = traj_[0].getTimeSum();
 
   receive_traj_ = true;
+  hover_sent_ = false;
 }
 
 std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, snr::Time &time_now, snr::Time &time_last)
@@ -203,7 +205,15 @@ void cmdCallback()
     yaw_yawdot.second = 0;
 
     pos_f = pos;
-    return;
+
+    /* One command at rest, then silence: a trajectory's last sample still
+       carries a speed, and whoever follows the commands (the lightweight
+       simulator's odometry is the command) would keep it for ever. Silence
+       after it, because a flight controller takes the end of the commands
+       as the end of the planner's control. */
+    if (hover_sent_)
+      return;
+    hover_sent_ = true;
   }
   else
   {
