@@ -21,10 +21,12 @@ runs that turned there. A fault at a place is a rate of the runs that were
 there, not of all runs.
 
 Where a node changes the command before a turn (cmu_turn_guard.py), the
-last line of a variant says how soon: of the turns asked for with less than
-``--room``, in how many the first changed command came within ``--late``
-seconds, later, or not at all. A guard that is late in some runs and never
-in others does not get what it decides from (its terrain map) in time.
+last line of a variant says how soon: of the turns asked for with 2 cm
+less than ``--room`` or less (the node measures to the terrain map's
+points, this table to the simulator's shapes), in how many the first
+changed command came within ``--late`` seconds, later, or not at all. A
+guard that is late in some runs and never in others does not get what it
+decides from (its terrain map) in time.
 
 Reads the runs' folders (run.log from a simulator started with --near, and
 trace.jsonl). A table goes to stderr, one line of JSON to stdout.
@@ -79,7 +81,8 @@ def waits(run, room, gap=0.5):
     """How long each turn asked for with less than ``room`` waited for the
     first changed command: [seconds, or None when none came]. A turn here is
     the time the planner asked for one or the command was changed, pauses
-    of ``gap`` seconds bridged (a changed command can hide what was asked)."""
+    of ``gap`` seconds bridged (a changed command can hide what was asked);
+    one of less than ``gap`` seconds that nothing changed is not a turn."""
     folder = run.get("folder", "")
     log = os.path.join(folder, "run.log")
     trace = lab.Trace(os.path.join(folder, "trace.jsonl"))
@@ -90,7 +93,7 @@ def waits(run, room, gap=0.5):
     for p in trace.poses + [None]:
         if p is not None and (trace.turning(p) or "sv" in p):
             if begun is not None and p["t"] - last > gap:
-                out.append((begun, changed))
+                out.append((begun, last, changed))
                 begun = None
             if begun is None:
                 begun, changed = p, None
@@ -98,9 +101,10 @@ def waits(run, room, gap=0.5):
                 changed = p["t"] - begun["t"]
             last = p["t"]
     if begun is not None:
-        out.append((begun, changed))
-    return [None if c is None else round(c, 2) for b, c in out
-            if obstacles and trace.turning(b) and lab.room(obstacles, (b["x"], b["y"])) < room]
+        out.append((begun, last, changed))
+    return [None if c is None else round(c, 2) for b, end, c in out
+            if obstacles and trace.turning(b) and (c is not None or end - b["t"] >= gap)
+            and lab.room(obstacles, (b["x"], b["y"])) < room]
 
 
 def main():
@@ -153,7 +157,7 @@ def main():
             "median": round(lab.quantile(can, 0.5), 2) if can else None,
             "most": max(can) if can else None}
         entry["guarded"] = sum(u["guarded"] > 0 for u in turns)
-        waited = [w for r in runs if r["variant"] == name for w in waits(r, args.room)]
+        waited = [w for r in runs if r["variant"] == name for w in waits(r, args.room - 0.02)]
         late = sorted(w for w in waited if w is not None and w > args.late)
         entry["changed"] = {"turns": len(waited), "late": late,
                             "in_time": sum(w is not None and w <= args.late for w in waited),
@@ -196,7 +200,7 @@ def main():
             c = e["changed"]
             print("    the command was changed in %d turns; of %d asked for with less than %.2f m, "
                   "within %.2f s in %d, later in %d%s, not at all in %d" % (
-                      e["guarded"], c["turns"], args.room, args.late, c["in_time"], len(c["late"]),
+                      e["guarded"], c["turns"], args.room - 0.02, args.late, c["in_time"], len(c["late"]),
                       " (%s s)" % ", ".join("%.1f" % w for w in c["late"]) if c["late"] else "",
                       c["never"]), file=show)
         for a in e["places"][:8] if args.list else []:

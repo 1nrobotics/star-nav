@@ -16,9 +16,10 @@ runs their tests, and the parameter hook is in their launch file. Say which
 robot a result is for. Nothing here runs the quadrotor (`aerial`).
 
 Work in rounds. A round answers one question and has the eight steps
-below. [JOURNAL.md](JOURNAL.md) has every round so far: read its last
-entries before step 1, and write the new entry as the round goes, not at
-its end.
+below. [FINDINGS.md](FINDINGS.md) has what the rounds established and
+[JOURNAL.md](JOURNAL.md) every round so far: read the first and the
+journal's last entries before step 1, and write the new entry as the round
+goes, not at its end.
 
 Every command runs from the repository root and prints one line of JSON on
 stdout. They need what the `legged` test steps need
@@ -27,13 +28,17 @@ stdout. They need what the `legged` test steps need
 ## Before a round
 
 - `scripts/bench.py --jobs N` runs N simulators side by side. On a machine
-  where that has not been checked, run the same worlds with `--jobs 1` and
-  with `--jobs N` and compare `time_s`, `track_m`, `close` and `wall_s`:
-  they must agree within what runs of one world differ by. JOURNAL.md has
-  the check for the machines used so far.
+  or under a ROS where that has not been checked, run the same worlds with
+  `--jobs 1` and with `--jobs N` and compare `time_s`, `track_m`, `close`,
+  `wall_s` and the round's own measure: they must agree within what runs
+  of one world differ by. JOURNAL.md has the checks so far.
 - Nothing else may use the simulator's ports (5555, 5556 and every tenth
   above, one pair a job): no second bench, no test step, no `pytest` in
   `mujoco_sim/`.
+- A node decides from what reaches it. When a fault's rate differs between
+  ROS 1 and ROS 2, or between `--jobs`, count the messages the node gets
+  and how old they are before changing its rule (round 5: the turn guard
+  got one terrain map in 16).
 
 ## 1. State the fault
 
@@ -93,6 +98,7 @@ skills/planner-lab/scripts/bench.py --name base --seeds 1-10 --no-terrain --jobs
 | `--no-terrain`, `--clutter C` | Options of the generated houses. Without the corridor the falls on its steps stay out of a round that is not about them |
 | `--repeat N` | Runs of each world |
 | `--robot t1` | The T1 instead of the Lite3 |
+| `--ros2` | The nodes under ROS 2, in the container (build there first: [docs/ROS2.md](../../docs/ROS2.md)). A change to a file both ROS run is measured under both, each with its own base |
 | `--near M` | Log the passes nearer than this (0.3 m) |
 | `--drop N` | Stop running a variant once N more of its runs than of the first variant's failed or touched |
 
@@ -130,7 +136,14 @@ close passes by phase (turn, walk, stand), obstacle, part and goal age.
 with (the robot's centre to the nearest obstacle), how near it came, and
 how far away the room was. With `--list` it names the turns that came
 close (and how long after the turn began: 0 is a robot that arrived that
-near) and the places where turns had too little room.
+near) and the places where turns had too little room. Its last line says
+how soon the turn guard changed the command: late or never in some runs
+means it does not get its terrain map in time.
+
+For a place the robot should not be sent to (a staircase, a dead end),
+`legs.py DIR --box X0,Y0,X1,Y1 --goal N` has, for each run's leg, the
+seconds the route and the waypoint lay in the place and how near the robot
+came, and a rank test between variants over the runs of one world.
 
 Write the mechanism as a chain of events with times, each link something a
 log line, a trace record or the drawing shows. A link that nothing shows is
@@ -224,7 +237,8 @@ numbers, where the next person would otherwise try it again.
 Record on the robot's page ([docs/QUADRUPED.md](../../docs/QUADRUPED.md),
 [docs/HUMANOID.md](../../docs/HUMANOID.md)): what was measured, with the
 command, and what was tried and did not work. A fault that is fixed leaves
-the table in docs/TESTING.md by rule 4 only.
+the table in docs/TESTING.md by rule 4 only. A fact the next round should start from
+goes into [FINDINGS.md](FINDINGS.md).
 
 Then the skill ([RSI.md](RSI.md): why, and what would make this step run
 by itself). The round is not done until this file, a script or an
@@ -251,42 +265,6 @@ Rules for the changes:
 - The skill measures and reports; it does not loosen a check
   ([skills/README.md](../README.md)).
 
-## What the rounds have shown
-
-Facts about the stack that a round established, so that the next one does
-not start from the belief they replaced. Each has its round in JOURNAL.md.
-
-- **Lite3: the router's `robot_radius` does not set how near the robot
-  stands to an obstacle when it turns.** The router moves the waypoint; the
-  way there is the local planner's. With 0.40 m instead of 0.25 m the
-  nearest pass in a turn moved by 0.005 m (round 1).
-- **Lite3: a turn on the spot reaches 0.40 m from the robot's centre**
-  (a lower leg; the body's box alone 0.36 m). Room for a turn with 0.10 m
-  to spare: 0.50 m (round 1).
-- **Lite3, frontier exploration: 9 of 10 passes under 0.10 m are turns on
-  the spot**, 8 of 10 within 3 s of a new goal, most at a wall's end by a
-  door: the frontier behind the door is seen from the doorway (round 1).
-- **Lite3: CMU's check of a turn (`checkRotObstacle`) makes contacts.**
-  It forbids the turn and leaves the robot beside the obstacle with no
-  path: 4 of 30 runs touched with the body's box, 6 of 30 with a box for
-  the measured reach, none of the base's 30 (round 2).
-- **Lite3: the room a turn on the spot begins with decides it.** Of 365
-  turns that began with 0.50 m or more between the robot's centre and the
-  nearest obstacle, none came within 0.10 m of one; of 187 that began
-  with less, 62 did, and the room was 0.18 m away at most. With a step to
-  it first (`cmu_turn_guard.py`, `turn_room` 0.5, the Lite3's default):
-  0 of 107 (round 3); no contact in 40 runs of houses with the corridor
-  (4 in 40 without it), 65 missions and 230 explorations (round 4).
-- **Lite3: what the guard leaves is the walk into the turn.** The local
-  planner walks it to 0.25 m (centre) from a wall's end; 7 turns in 335
-  runs began within 0.10 m of the wall, the nearest 0.052 m (round 4).
-- **Lite3: going up the corridor's steps at 0.6 m/s it can end on the
-  platform** (1 of 10 climbs; down the steps, 65 of 65 without). A rate a
-  run hides it: frontier exploration climbs them in 1 run in 23 (round 4).
-- **A generated house gives nearly the same nearest pass every run.** Runs
-  of one house differ far less than houses do; half the houses have no
-  close pass at all (round 1).
-
 ## Limits
 
 - `legged` only: the parameter hook and the trace are in
@@ -296,4 +274,5 @@ not start from the belief they replaced. Each has its round in JOURNAL.md.
 - The sign test counts worlds, not runs: `--repeat` makes each world's
   mean steadier, not the test stronger.
 - One machine's timing: the simulator runs in real time, and a result may
-  depend on how fast the planner's nodes run beside it.
+  depend on how fast the planner's nodes run beside it and on what the
+  transport delivers to them.
