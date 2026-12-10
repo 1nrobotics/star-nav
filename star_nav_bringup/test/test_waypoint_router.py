@@ -33,7 +33,7 @@ def floor(x0, x1, y0, y1):
 class RouterTest(unittest.TestCase):
 
     def router(self):
-        return cmu_waypoint_router.Router(size_x=20.0, size_y=20.0)
+        return cmu_waypoint_router.Router(size_x=20.0, size_y=20.0, floor_maps=5, obstacle_maps=10)
 
     def cells(self, router, points):
         return router.occ[router.cells(points)]
@@ -111,13 +111,28 @@ class RouterTest(unittest.TestCase):
         router.update(np.zeros((0, 2)), (0.0, 0.0), ground)
         self.assertFalse(router.occ.any())
 
-    def test_far_cells_are_remembered_whatever_the_map_has(self):
-        """Farther than refresh_radius nothing is cleared, as before."""
+    def test_a_floor_map_counts_at_any_distance(self):
+        """Points that are an obstacle from far away and floor from far away
+        are floor when the floor maps are more: no radius in the count."""
         router = self.router()
         w = wall(5.0, -1.0, 1.0)
-        router.update(w, (4.0, 0.0), w)
-        router.update(np.zeros((0, 2)), (0.0, 0.0), floor(4.5, 5.5, -1.0, 1.0))
+        for _ in range(3):
+            router.update(w, (0.0, 0.0), w)
+        for _ in range(2):
+            router.update(np.zeros((0, 2)), (0.0, 0.0), floor(4.5, 5.5, -1.0, 1.0))
         self.assertTrue(self.cells(router, w).all())
+        router.update(np.zeros((0, 2)), (0.0, 0.0), floor(4.5, 5.5, -1.0, 1.0))
+        self.assertFalse(router.occ.any())
+
+    def test_the_rule_before_keeps_what_is_far(self):
+        """keep_unseen false: farther than refresh_radius nothing is cleared."""
+        router = self.router()
+        w = wall(5.0, -1.0, 1.0)
+        router.update(w, (4.0, 0.0))
+        router.update(np.zeros((0, 2)), (0.0, 0.0))
+        self.assertTrue(self.cells(router, w).all())
+        router.update(np.zeros((0, 2)), (4.0, 0.0))
+        self.assertFalse(router.occ.any())
 
     def test_points_outside_the_grid_are_left_out(self):
         router = self.router()

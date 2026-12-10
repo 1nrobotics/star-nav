@@ -869,3 +869,74 @@ skills/planner-lab/scripts/bench.py --name r5c --seeds 1-10 --repeat 2 --jobs 5 
 skills/planner-lab/scripts/bench.py --name r5t --robot t1 --test mission --world house --repeat 10 \
     --jobs 5 --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
 ```
+
+**Result of `count` (5 and 10) on the other benches**, ROS 1:
+
+| Bench | `old` | `count` |
+|---|---|---|
+| `r5f`, Lite3, frontier exploration in the house, 10 runs each | 10 passed; `coverage` 0.986; 83.9 s; 37.9 m | 10 passed; 0.986; 81.0 s; 36.9 m |
+| `r5c`, Lite3, frontier exploration in houses 1 to 10, twice each | 19 passed; in house 5 it fell once, 34 s in | 20 passed, no contact; no house worse in both runs |
+| `r5t`, T1, the mission in the house, 10 runs each | 10 passed; leg 7 through the corridor in 10 | **6 passed**; round the corridor in 3 (`never got high enough`); a fall going down the steps in 1 |
+
+The prediction held for the Lite3's two benches and **was wrong for the
+T1**: in 3 of 10 runs its route of leg 7 went round the corridor (12.7 m
+instead of 9.4 m), as the Lite3's did with `keep`. The fall (74.6 s, on
+the steps, going down) is the T1's known one, 8 of 36 runs before this
+round ([HUMANOID.md](../../docs/HUMANOID.md)); it is 1 of 10 here and 0 of
+10 with `old`, which 10 runs do not tell apart.
+
+Four more T1 missions with every terrain map recorded (2 passed, 1 with
+the fall on the steps, 1 round the corridor), and the rules computed on
+them and on the Lite3's two:
+
+| Wrong obstacle cells on the walkway when leg 7 starts | T1, 4 runs | Lite3, 2 runs |
+|---|---|---|
+| `old` | 49 to 52 | 14, 16 |
+| `count`, 5 and 10 | 68 to 73 | 44, 45 |
+| `count`, 20 and 20 | 61 to 64 | 31, 32 |
+| floor maps counted at every distance, 5 and 10 | 25 to 41 | 28, 28 |
+| the same, 20 and 20 | 20 to 24 | 20, 22 |
+| the same, 40 and 40 | **4 to 9** | 16, 18 |
+| the same, 100 and 100 | 2 to 4 | 16, 18 |
+
+The T1's lidar is at 1.25 m and looks down onto the platform over the
+corridor's walls: it has more of these points than the Lite3, also with
+the old rule. On the recording of the run that went round, `count` with 5
+and 10 gives the route round the corridor (12.5 m) and every other row of
+the table the route through it (9.0 m). What decides is not the size of
+the counts: `count` took an obstacle map at any distance and a floor map
+within `refresh_radius` (3.5 m) only, as the old rule cleared. The wrong
+points are set from 3.5 to 4.5 m away, where nothing counted against
+them. Without a cell that is cleared unseen, the radius has no reason
+left. In every row no route of the last leg led through the corridor and
+the corridor's west wall was whole (49 or 50 of its 50 cells; `old`: 7
+to 18).
+
+**Third variant** (`count`, as it is in the code from here on): a floor
+map counts wherever the map has points, and the counts go to 40 each way
+(4 s of maps). `refresh_radius` is the old rule's only.
+
+**Prediction** (written before any run with it):
+
+- Lite3, the mission: as the second variant's (every run passes, leg 7
+  through the corridor, `route_s` and `way_s` of the last leg 0, the
+  legs' times `old`'s).
+- T1, the mission: leg 7 through the corridor in every run (`route_s`
+  15.5 to 17.5 s there); no `never got high enough`; `route_s` of the
+  last leg 0 in every run (`old`: 9.0 s, in 10 of 10); falls on the steps
+  not more than 3 of 10.
+- Frontier exploration, the house and houses 1 to 10: passed runs,
+  `coverage` and `time_s` within `old`'s spread. This is where the cost
+  would show: a cell seen as floor 40 times is an obstacle only after 41
+  obstacle maps, 4 s.
+- Wrong if a run of either robot goes round the corridor on leg 7, or a
+  route of the last leg leads through the corridor for a second or more.
+
+```bash
+skills/planner-lab/scripts/bench.py --name r5p --test mission --world house --repeat 20 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
+skills/planner-lab/scripts/bench.py --name r5pt --robot t1 --test mission --world house --repeat 10 \
+    --jobs 5 --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
+```
+and `r5pf`, `r5pc` as `r5f`, `r5c`; then the same four under ROS 2
+(`--ros2`), and the mission's 45 runs there.
