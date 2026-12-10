@@ -1311,7 +1311,8 @@ the two of exploration in what it said of passed runs, `coverage` and
 4. The fall was 1 of 15 under ROS 2: 48 missions there without it (and
    the 20 of `r5p` under ROS 1, where no run has shown it with either
    rule).
-5. The whole test script: below.
+5. The whole test script (`./scripts/run_local_tests.sh`, 2026-12-11,
+   35 min): 38 of 38 passed, under ROS 1 and ROS 2.
 
 Kept: the count, 40 maps each way, in `cmu_waypoint_router.py`; and
 `newest=True` for the terrain map in the router and the turn guard, which
