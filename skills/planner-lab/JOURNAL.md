@@ -826,3 +826,46 @@ skills/planner-lab/scripts/bench.py --name r5n --test mission --world house --re
     --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
 ```
 (the other benches as listed above, with `count` in place of `keep`).
+
+**Result of `count` on the mission under ROS 1** (`r5n`, 20 runs each,
+`--jobs 5`):
+
+| `r5n`, ROS 1, 20 runs each | `old` | `count` |
+|---|---|---|
+| Passed; contacts; falls | 20; 0; 0 | 20; 0; 0 |
+| Last leg: `route_s` | 8.1 (7.0 to 9.0), over 0 in 20 | **0 in 20** |
+| Last leg: `way_s` | over 0 in 1 (0.2) | 0 in 20 |
+| Last leg: `robot_d`, m | 0.204 (0.135 to 0.262) | 0.200 (0.131 to 0.251), p = 0.88 |
+| Last leg: `leg_s`; `leg_m` | 27.2; 10.06 | 27.2; 10.06 |
+| Leg 7: `route_s`; `robot_s` | 13.4 (13.0 to 14.0); 8.3 | 13.4 (12.2 to 14.5); 8.3 (8.0 to 8.6) |
+| Leg 7: `leg_s`; `leg_m` | 17.8; 8.84 | 17.8; 8.84 |
+| Mission: `time_s`; `track_m` | 143.9; 61.9 | 146.3; 62.3 |
+
+Every part of the prediction held on this bench. Leg by leg, the time and
+the distance of `count` are `old`'s (p from 0.20 to 0.94 for the twelve
+legs). The 2.4 s between the missions' means is leg 4 alone: goal 4 comes
+when the Lite3 stands 0.30 m from it, which is the mission's tolerance; in
+most runs it counts as reached at once, in some the Lite3 has to turn and
+walk, 15 s. That happened in 2 of 20 `old` runs and 5 of 20 `count` runs
+here, and in 3 of 20 runs of each rule in `r5m` (the Lite3 stood at
+(4.35, 4.24) to the centimetre in all 80): a coin the router has no part
+in, which moves a mission's `time_s` by 15 s.
+
+**Prediction for the other benches** (written before they ran): frontier
+exploration in the house, `coverage` and `time_s` within `old`'s spread and
+no run with a route that leads onto the walkway more often than `old`'s;
+the generated houses 1 to 10, passed runs not fewer than `old`'s and no
+world worse in `near_min` by more than its spread; the T1's mission, falls
+not more than `old`'s (it falls going down the steps in about 2 of 10, a
+fault the router has no part in), and its leg 7 through the corridor.
+Wrong if the T1's route goes round the corridor, or a generated house
+that `old` passes in both runs fails in both with `count`.
+
+```bash
+skills/planner-lab/scripts/bench.py --name r5f --test frontier --world house --repeat 10 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
+skills/planner-lab/scripts/bench.py --name r5c --seeds 1-10 --repeat 2 --jobs 5 \
+    --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
+skills/planner-lab/scripts/bench.py --name r5t --robot t1 --test mission --world house --repeat 10 \
+    --jobs 5 --variant old='{cmu_waypoint_router: {keep_unseen: false}}' --variant count='{}'
+```
