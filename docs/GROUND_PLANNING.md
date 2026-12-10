@@ -480,13 +480,23 @@ exploration_manager goal ─► cmu_waypoint_router.py ─► /way_point ─┘ 
   Lite3 reached 11 of 12 waypoints and timed out on the last one, 1.4 m away
   on the other side of the wall between the rooms. The router stands in for
   CMU's global planners (FAR planner, TARE): it keeps a 0.1 m grid of the
-  terrain map's obstacles (remembered beyond 3.5 m from the robot: static
-  worlds only; nearer than that a cell without an obstacle point in the
-  terrain map is cleared, also where the lidar does not see, which can
-  open a route through a wall:
-  [QUADRUPED.md](QUADRUPED.md#limitations)), searches it with A* and gives
-  the local planner the farthest
-  point of the route, up to 3 m along it, that is in a straight free line.
+  terrain map's obstacles, searches it with A* and gives the local planner
+  the farthest point of the route, up to 3 m along it, that is in a
+  straight free line. Each terrain map counts for or against the cells it
+  has points in, at any distance: one up for a cell with an obstacle
+  point, one down for a cell with floor points only, between -40 and 40
+  (`floor_maps`, `obstacle_maps`). A cell is an obstacle while its count
+  is above zero. A cell the map does not cover now, behind a wall or out
+  of the lidar's sight, keeps its count (static worlds only). The maps
+  are counted because the terrain map has points that are an obstacle
+  from one place and floor from the next (the edges of the corridor's
+  platform): with the last map deciding, the route went round the
+  corridor. Before 2026-12-11 a cell within 3.5 m of the robot without an
+  obstacle point was cleared also where the lidar did not see, and a
+  route could lead through a wall the robot had passed;
+  `keep_unseen: false` is that rule
+  ([QUADRUPED.md](QUADRUPED.md#the-routers-memory-of-walls) has both
+  measured).
 - **Turn guard** (`star_nav_bringup/scripts/planners/cmu/cmu_turn_guard.py`,
   Star Nav's own): the path follower turns the robot on the spot wherever
   it stands, and the local planner checks the path, not the turn. The
@@ -518,7 +528,8 @@ exploration_manager goal ─► cmu_waypoint_router.py ─► /way_point ─┘ 
   worlds only. The walking robots' tests do not check a map against the
   world (the quadrotor's check reads EGO's map). One obstacle threshold for both robots: the
   T1 is allowed onto 7 cm steps going up, which it does not always manage
-  ([HUMANOID.md](HUMANOID.md)). The router has no unit tests yet.
+  ([HUMANOID.md](HUMANOID.md)). The router's grid has unit tests
+  (`test_waypoint_router.py`); its node has the missions only.
 
 Measured (house, lidar, default mission, `lite3_smoke.test` and
 `t1_smoke.test`; one run per row on 2026-11-23, so the times are indications,

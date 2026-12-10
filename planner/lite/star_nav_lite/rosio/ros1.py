@@ -28,12 +28,14 @@ class Ros1Bus:
     def now(self):
         return rospy.get_time()
 
-    def subscribe(self, kind, topic, callback, sensor=False, latched=False):
-        """sensor: only the newest message counts (odometry, scans). latched:
+    def subscribe(self, kind, topic, callback, sensor=False, latched=False, newest=False):
+        """sensor, newest: only the newest message counts (odometry, scans;
+        a terrain map): one way to subscribe here, two under ROS 2. latched:
         nothing to ask for, rospy hands a latched topic's last message over."""
         rospy.Subscriber(topic, convert.msg_class(kind),
                          lambda msg: callback(convert.from_msg(kind, msg)),
-                         queue_size=1 if sensor else 10, buff_size=2 ** 24, tcp_nodelay=True)
+                         queue_size=1 if sensor or newest else 10, buff_size=2 ** 24,
+                         tcp_nodelay=True)
 
     def advertise(self, kind, topic, latched=False):
         """latched: who subscribes later still gets the last message."""
