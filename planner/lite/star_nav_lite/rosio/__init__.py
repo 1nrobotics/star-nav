@@ -16,6 +16,13 @@ and nothing more:
                                            comes after the node started
   bus.now()                                seconds, ROS time
   bus.subscribe(kind, topic, callback)     callback(value)
+                                           sensor=True: only the newest
+                                           message counts, from a sensor's
+                                           driver or the simulator (odometry,
+                                           scans). newest=True: the same of
+                                           a topic a node of ours sends, when
+                                           its messages are large (a terrain
+                                           map); ros2.py has why they differ
   bus.advertise(kind, topic) -> send       send(value)
                                            latched=True, on both sides: who
                                            subscribes later gets the last one

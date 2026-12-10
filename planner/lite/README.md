@@ -75,7 +75,9 @@ What the ROS 2 side does that rospy did by itself, all in `rosio/ros2.py`:
 
 - **Quality of service.** Odometry and scans are taken best-effort, depth 1
   (from a reliable publisher and from a driver's sensor-data publisher
-  alike). `~state`, `~map` and `route` are latched (transient local): who
+  alike). A node that needs the newest message of a large topic of our own
+  nodes asks for it reliably (`newest=True`; the CMU backend's terrain
+  map, [docs/ROS2.md](../../docs/ROS2.md)). `~state`, `~map` and `route` are latched (transient local): who
   subscribes later gets the last one, when it subscribes transient local
   too.
 - **Parameters** given in a launch file or on the command line keep their
