@@ -482,13 +482,19 @@ exploration_manager goal ─► cmu_waypoint_router.py ─► /way_point ─┘ 
   CMU's global planners (FAR planner, TARE): it keeps a 0.1 m grid of the
   terrain map's obstacles, searches it with A* and gives the local planner
   the farthest point of the route, up to 3 m along it, that is in a
-  straight free line. Within 3.5 m of the robot a cell of the grid follows
-  the terrain map where the map has a point in it now, floor or obstacle;
-  a cell the map does not cover, behind a wall or out of the lidar's
-  sight, keeps what it had, and so does every cell farther away (static
-  worlds only). Before 2026-12-10 a near cell without an obstacle point
-  was cleared also where the lidar did not see, and a route could lead
-  through a wall the robot had passed; `keep_unseen: false` is that rule
+  straight free line. Each terrain map counts for or against the cells it
+  has points in, at any distance: one up for a cell with an obstacle
+  point, one down for a cell with floor points only, between -40 and 40
+  (`floor_maps`, `obstacle_maps`). A cell is an obstacle while its count
+  is above zero. A cell the map does not cover now, behind a wall or out
+  of the lidar's sight, keeps its count (static worlds only). The maps
+  are counted because the terrain map has points that are an obstacle
+  from one place and floor from the next (the edges of the corridor's
+  platform): with the last map deciding, the route went round the
+  corridor. Before 2026-12-11 a cell within 3.5 m of the robot without an
+  obstacle point was cleared also where the lidar did not see, and a
+  route could lead through a wall the robot had passed;
+  `keep_unseen: false` is that rule
   ([QUADRUPED.md](QUADRUPED.md#the-routers-memory-of-walls) has both
   measured).
 - **Turn guard** (`star_nav_bringup/scripts/planners/cmu/cmu_turn_guard.py`,
