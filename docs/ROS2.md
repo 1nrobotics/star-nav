@@ -100,6 +100,53 @@ installs with apt are what the build needs, and the two it installs with pip
 `src/` of a colcon workspace and build it as above without `run.sh`. This
 has not been run: every result on this page is from the container.
 
+## Watch it run
+
+What shows a mission under ROS 2, in a browser or in one more terminal.
+RViz is not among them yet ([Not done](#not-done)).
+
+- **The simulator's 3D view**, http://localhost:8080: the robot and the
+  world, and with `explore:=frontier` the frontiers as pink spheres. It is
+  the MuJoCo simulator's own page (terminal 1), the same as under ROS 1;
+  `--viewer-port` gives it another port. The quadrotor's lightweight
+  simulator has no such page.
+- **The console**, http://localhost:8090 (started as above): the robot on a
+  map of what the lidar has seen, the mission's state, the route and the
+  contacts; it also starts the mission and drives the robot
+  ([CONSOLE.md](CONSOLE.md)).
+- **What the programs print.** The nodes, in terminal 2: `exploration_node`
+  writes `Planning to waypoint 3: [...]`, `SUCCESS: Reached waypoint 3!`
+  and, at the end, `All waypoints completed!`. The simulator, in
+  terminal 1: `Contact at t=...` when the robot touches the world and
+  `lite3 fell at t=...` when it falls.
+- **Nodes and topics**, with ROS 2's own tools in one more terminal (each
+  command is one more container on this computer's network):
+
+  ```bash
+  ./scripts/ros2/run.sh ros2 node list
+  ./scripts/ros2/run.sh ros2 topic list
+  ./scripts/ros2/run.sh ros2 topic echo --once /exploration/state   # WAIT_TRIGGER, EXEC_WAYPOINT, ...
+  ./scripts/ros2/run.sh ros2 topic echo --once /way_point           # legged: where the router sends the robot now
+  ./scripts/ros2/run.sh ros2 topic hz /cmd_vel                      # legged: 50 Hz
+  ./scripts/ros2/run.sh ros2 topic info -v /terrain_map             # who publishes it, who takes it, and how
+  ```
+
+  `ros2 topic hz` and `ros2 topic bw` take a topic best effort, and a
+  message of megabytes (the terrain map, a point cloud) mostly does not
+  reach them: with the terrain map published at 10 Hz, `hz` printed nothing
+  in 10 s and `bw` counted 2 messages in 8 s (the Lite3 in the house,
+  2026-12-11). That is the tool, not the navigation. One message of such a
+  topic:
+
+  ```bash
+  ./scripts/ros2/run.sh ros2 topic echo --once --qos-reliability reliable --field header /terrain_map
+  ```
+
+- **A test's log**: `./scripts/run_local_tests.sh lite3-ros2` writes what
+  the nodes and the simulator printed to
+  `/tmp/star_nav_tests/lite3-ros2.log`, one file per step
+  ([TESTING.md](TESTING.md)).
+
 ## How it is done
 
 One rule: a file is written once. Nothing below is a second copy of a node,
