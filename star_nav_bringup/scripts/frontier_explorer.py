@@ -23,6 +23,9 @@ Subscribes ``cloud`` (lidar, world frame), ``lidar_pose``, ``odom`` and
 /exploration/state like exploration_node (WAIT_TRIGGER, PLAN_TO_FRONTIER,
 EXEC_FRONTIER, RETURN_HOME, FINISH), and for RViz ``~map``
 (nav_msgs/OccupancyGrid), ``~frontiers`` and ``~path``.
+
+One file for ROS 1 and ROS 2: it meets ROS through the bus of
+star_nav_lite.rosio.
 """
 
 import os
@@ -30,45 +33,48 @@ import sys
 import threading
 
 import numpy as np
-import rospy
-from geometry_msgs.msg import Point, PoseStamped
-from nav_msgs.msg import OccupancyGrid, Odometry, Path
-from sensor_msgs.msg import PointCloud2
-from std_msgs.msg import String
-from visualization_msgs.msg import Marker, MarkerArray
 
 # Next to this file (catkin's wrapper in devel/ does not add its directory).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import frontier_map  # noqa: E402
-import nav_utils  # noqa: E402
+
+try:
+    from star_nav_lite import rosio
+except ImportError:  # from the source tree, without a built workspace
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "..", "..", "planner", "lite"))
+    from star_nav_lite import rosio
 
 
 class FrontierExplorer:
 
-    def __init__(self):
-        self.frame = rospy.get_param("~frame_id", "world")
-        self.altitude = rospy.get_param("~altitude", 0.34)
-        self.tolerance = rospy.get_param("~goal_tolerance", 0.3)
-        self.goal_timeout = rospy.get_param("~goal_timeout", 60.0)
-        self.stall_time = rospy.get_param("~stall_time", 6.0)
-        self.max_time = rospy.get_param("~max_exploration_time", 900.0)
-        self.return_home = rospy.get_param("~return_home", True)
-        self.give_up_radius = rospy.get_param("~give_up_radius", 0.5)
-        clearance = rospy.get_param("~clearance", 0.4)
+    def __init__(self, bus):
+        self.bus = bus
+        param = bus.param
+        self.frame = param("frame_id", "world")
+        self.altitude = param("altitude", 0.34)
+        self.tolerance = param("goal_tolerance", 0.3)
+        self.goal_timeout = param("goal_timeout", 60.0)
+        self.stall_time = param("stall_time", 6.0)
+        self.max_time = param("max_exploration_time", 900.0)
+        self.return_home = param("return_home", True)
+        self.give_up_radius = param("give_up_radius", 0.5)
+        clearance = param("clearance", 0.4)
+        # The area to map; without a width, all of the map
         bounds = None
-        if rospy.has_param("~area_width"):
-            cx, cy = rospy.get_param("~area_center_x", 0.0), rospy.get_param("~area_center_y", 0.0)
-            w, h = rospy.get_param("~area_width"), rospy.get_param("~area_height")
+        w, h = param("area_width", 0.0), param("area_height", 0.0)
+        if w > 0.0:
+            cx, cy = param("area_center_x", 0.0), param("area_center_y", 0.0)
             bounds = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0)
         self.bounds = bounds
         self.map = frontier_map.FrontierMap(
-            size=(rospy.get_param("~map_size_x", 30.0), rospy.get_param("~map_size_y", 30.0)),
-            resolution=rospy.get_param("~resolution", 0.1),
-            robot_height=rospy.get_param("~robot_height", 0.55),
-            max_step=rospy.get_param("~max_step", 0.09),
+            size=(param("map_size_x", 30.0), param("map_size_y", 30.0)),
+            resolution=param("resolution", 0.1),
+            robot_height=param("robot_height", 0.55),
+            max_step=param("max_step", 0.09),
             clearance=clearance,
-            max_range=rospy.get_param("~max_range", 8.0),
-            min_cluster=rospy.get_param("~min_frontier_cells", 5),
+            max_range=param("max_range", 8.0),
+            min_cluster=param("min_frontier_cells", 5),
             bounds=bounds)
 
         self.lock = threading.Lock()
@@ -89,46 +95,43 @@ class FrontierExplorer:
         self.finish_ticks = 0
         self.visited = 0
 
-        self.goal_pub = rospy.Publisher("/move_base_simple/goal", PoseStamped, queue_size=10)
-        self.state_pub = rospy.Publisher("/exploration/state", String, queue_size=10)
-        self.map_pub = rospy.Publisher("~map", OccupancyGrid, queue_size=1, latch=True)
-        self.frontier_pub = rospy.Publisher("~frontiers", MarkerArray, queue_size=1, latch=True)
-        self.path_pub = rospy.Publisher("~path", Path, queue_size=1, latch=True)
-        rospy.Subscriber("odom", Odometry, self.on_odom, queue_size=5)
-        rospy.Subscriber("lidar_pose", PoseStamped, self.on_lidar_pose, queue_size=5)
-        rospy.Subscriber("cloud", PointCloud2, self.on_cloud, queue_size=2, buff_size=2 ** 24)
-        rospy.Subscriber("/exploration/trigger", PoseStamped, self.on_trigger, queue_size=10)
-        rospy.Timer(rospy.Duration(rospy.get_param("~period", 0.5)), self.tick)
+        self.send_goal = bus.advertise("pose", "/move_base_simple/goal")
+        self.send_state = bus.advertise("string", "/exploration/state")
+        self.send_map = bus.advertise("grid", "~map", latched=True)
+        self.send_frontiers = bus.advertise("shapes", "~frontiers", latched=True)
+        self.send_path = bus.advertise("path", "~path", latched=True)
+        bus.subscribe("odom", "odom", self.on_odom, sensor=True)
+        bus.subscribe("pose", "lidar_pose", self.on_lidar_pose, sensor=True)
+        bus.subscribe("cloud", "cloud", self.on_cloud, sensor=True)
+        bus.subscribe("pose", "/exploration/trigger", self.on_trigger)
+        bus.timer(param("period", 0.5), self.tick)
 
     # -- input -----------------------------------------------------------
 
-    def on_odom(self, msg):
-        p, v = msg.pose.pose.position, msg.twist.twist.linear
-        self.pos = np.array([p.x, p.y, p.z])
-        self.speed = float(np.hypot(v.x, v.y))
-        self.turn = abs(float(msg.twist.twist.angular.z))
+    def on_odom(self, odom):
+        self.pos = np.array(odom.pos)
+        self.speed = float(np.hypot(odom.vel[0], odom.vel[1]))
+        self.turn = abs(float(odom.omega[2]))
 
-    def on_lidar_pose(self, msg):
-        p = msg.pose.position
-        self.sensor = np.array([p.x, p.y, p.z])
+    def on_lidar_pose(self, pose):
+        self.sensor = np.array(pose.pos)
 
-    def on_cloud(self, msg):
+    def on_cloud(self, cloud):
         if self.sensor is None or self.pos is None:
             return
-        pts = nav_utils.cloud_fields(msg)
         with self.lock:
-            self.map.insert(self.sensor, pts)
+            self.map.insert(self.sensor, cloud.points)
             self.map.mark_seen(self.pos[:2], 0.5)
 
-    def on_trigger(self, _msg):
+    def on_trigger(self, _pose):
         self.triggered = True
 
     # -- state machine ---------------------------------------------------
 
-    def tick(self, _event):
+    def tick(self):
         if self.pos is None:
             return
-        now = rospy.Time.now()
+        now = self.bus.now()
         if self.state == "WAIT_TRIGGER":
             if self.triggered and self.sensor is not None:
                 self.triggered = False
@@ -136,7 +139,7 @@ class FrontierExplorer:
                 self.start_time = now
                 self.empty = 0
                 self.visited = 0
-                rospy.loginfo("[frontier] exploration triggered at (%.2f, %.2f)", *self.home)
+                self.bus.log("[frontier] exploration triggered at (%.2f, %.2f)" % tuple(self.home))
                 self.state = "PLAN_TO_FRONTIER"
         elif self.state == "FINISH":
             self.finish_ticks += 1
@@ -145,7 +148,7 @@ class FrontierExplorer:
                 self.state = "WAIT_TRIGGER"
         else:
             self.explore(now)
-        self.state_pub.publish(String(data=self.state))
+        self.send_state(self.state)
 
     def explore(self, now):
         with self.lock:
@@ -154,8 +157,8 @@ class FrontierExplorer:
         self.publish_map(grid, now)
         self.publish_frontiers(clusters, now)
 
-        if (now - self.start_time).to_sec() > self.max_time:
-            rospy.logwarn("[frontier] Max exploration time reached")
+        if now - self.start_time > self.max_time:
+            self.bus.log("[frontier] Max exploration time reached", "warn")
             self.finish(grid)
             return
 
@@ -163,8 +166,9 @@ class FrontierExplorer:
             if self.arrived(self.home):
                 self.finish(grid)
             elif self.stuck(now):
-                rospy.logwarn("[frontier] TIMEOUT: did not get home, %.2f m away at (%.2f, %.2f)",
-                              np.hypot(*(self.pos[:2] - self.home)), self.pos[0], self.pos[1])
+                self.bus.log("[frontier] TIMEOUT: did not get home, %.2f m away at (%.2f, %.2f)"
+                             % (np.hypot(*(self.pos[:2] - self.home)), self.pos[0], self.pos[1]),
+                             "warn")
                 self.finish(grid)
             else:
                 self.steer(self.home, dist, now)
@@ -172,20 +176,22 @@ class FrontierExplorer:
 
         if self.state == "EXEC_FRONTIER":
             if not self.still_frontier(clusters):
-                rospy.loginfo("[frontier] frontier (%.2f, %.2f) has been seen", *self.target)
+                self.bus.log("[frontier] frontier (%.2f, %.2f) has been seen" % tuple(self.target))
                 self.visited += 1
                 self.state = "PLAN_TO_FRONTIER"
             elif self.arrived(self.target):
                 # Standing on it and it is still there: nothing more to see
                 # from here.
-                rospy.loginfo("[frontier] reached frontier (%.2f, %.2f)", *self.target)
+                self.bus.log("[frontier] reached frontier (%.2f, %.2f)" % tuple(self.target))
                 self.drop(self.target)
                 self.visited += 1
                 self.state = "PLAN_TO_FRONTIER"
             elif self.stuck(now):
-                rospy.logwarn("[frontier] TIMEOUT: gave up frontier (%.2f, %.2f), %.2f m away at (%.2f, %.2f)",
-                              self.target[0], self.target[1],
-                              np.hypot(*(self.pos[:2] - self.target)), self.pos[0], self.pos[1])
+                self.bus.log("[frontier] TIMEOUT: gave up frontier (%.2f, %.2f), %.2f m away at "
+                             "(%.2f, %.2f)"
+                             % (self.target[0], self.target[1],
+                                np.hypot(*(self.pos[:2] - self.target)), self.pos[0], self.pos[1]),
+                             "warn")
                 self.drop(self.target)
                 self.state = "PLAN_TO_FRONTIER"
             else:
@@ -200,8 +206,8 @@ class FrontierExplorer:
             self.empty += 1
             if self.empty < 4:
                 return
-            rospy.loginfo("[frontier] no frontier left after %d, %.0f s",
-                          self.visited, (now - self.start_time).to_sec())
+            self.bus.log("[frontier] no frontier left after %d, %.0f s"
+                         % (self.visited, now - self.start_time))
             if self.return_home and not self.arrived(self.home):
                 self.begin(self.home, now)
                 self.state = "RETURN_HOME"
@@ -212,8 +218,9 @@ class FrontierExplorer:
         self.empty = 0
         best = clusters[0]
         self.begin(self.map.point(best.goal), now)
-        rospy.loginfo("[frontier] frontier %d: (%.2f, %.2f), %.1f m away, %d cells, %d frontiers left",
-                      self.visited, self.target[0], self.target[1], best.cost, len(best), len(clusters))
+        self.bus.log("[frontier] frontier %d: (%.2f, %.2f), %.1f m away, %d cells, %d frontiers left"
+                     % (self.visited, self.target[0], self.target[1], best.cost, len(best),
+                        len(clusters)))
         self.state = "EXEC_FRONTIER"
         self.steer(self.target, dist, now)
 
@@ -230,7 +237,8 @@ class FrontierExplorer:
 
     def finish(self, grid):
         known = float((grid != frontier_map.UNKNOWN).sum()) * self.map.res ** 2
-        rospy.loginfo("[frontier] exploration finished: %d frontiers, %.1f m2 mapped", self.visited, known)
+        self.bus.log("[frontier] exploration finished: %d frontiers, %.1f m2 mapped"
+                     % (self.visited, known))
         self.finish_ticks = 0
         self.state = "FINISH"
 
@@ -244,13 +252,13 @@ class FrontierExplorer:
         return self.speed <= 0.05 and self.turn <= 0.1
 
     def stuck(self, now):
-        if (now - self.target_since).to_sec() > self.goal_timeout:
+        if now - self.target_since > self.goal_timeout:
             return True
         if not self.still():
             self.stopped_since = None
         elif self.stopped_since is None:
             self.stopped_since = now
-        elif (now - self.stopped_since).to_sec() > self.stall_time:
+        elif now - self.stopped_since > self.stall_time:
             return True
         return False
 
@@ -270,73 +278,39 @@ class FrontierExplorer:
         goal = np.array(self.map.point(cells[-1]) if cells else target, float)
         self.publish_path(cells, now)
         # Again only if it moved, or if the robot stands still with the old one.
-        waiting = self.still() and (now - self.sent_at).to_sec() > 3.0 if self.sent_at else False
+        waiting = self.sent_at is not None and self.still() and now - self.sent_at > 3.0
         if self.sent is not None and np.hypot(*(goal - self.sent)) < 0.5 and not waiting:
             return
         self.sent = goal
         self.sent_at = now
-        msg = PoseStamped()
-        msg.header.frame_id = self.frame
-        msg.header.stamp = now
-        msg.pose.position.x, msg.pose.position.y, msg.pose.position.z = goal[0], goal[1], self.altitude
-        msg.pose.orientation.w = 1.0
-        self.goal_pub.publish(msg)
+        self.send_goal(rosio.Pose(now, self.frame, (goal[0], goal[1], self.altitude),
+                                  (1.0, 0.0, 0.0, 0.0)))
 
     # -- RViz ------------------------------------------------------------
 
     def publish_map(self, grid, now):
-        if not self.map_pub.get_num_connections():
-            return
-        msg = OccupancyGrid()
-        msg.header.frame_id = self.frame
-        msg.header.stamp = now
-        msg.info.resolution = self.map.res
-        msg.info.width, msg.info.height = self.map.shape
-        msg.info.origin.position.x, msg.info.origin.position.y = self.map.origin
-        msg.info.origin.orientation.w = 1.0
-        # Row-major, x along the row: grid is indexed [x, y].
-        msg.data = grid.T.ravel().tolist()
-        self.map_pub.publish(msg)
+        # grid is indexed [x, y], as the bus's map is
+        self.send_map(rosio.Map(now, self.frame, tuple(self.map.origin), self.map.res, grid))
 
     def publish_frontiers(self, clusters, now):
-        markers = MarkerArray(markers=[Marker(action=Marker.DELETEALL)])
-        cells = Marker(type=Marker.CUBE_LIST, ns="frontier_cells", id=0)
-        cells.header.frame_id = self.frame
-        cells.header.stamp = now
-        cells.pose.orientation.w = 1.0
-        cells.scale.x = cells.scale.y = self.map.res
-        cells.scale.z = 0.02
-        cells.color.r, cells.color.g, cells.color.b, cells.color.a = 1.0, 0.6, 0.0, 0.9
-        for i, c in enumerate(clusters):
-            for cell in c.cells:
-                x, y = self.map.point(cell)
-                cells.points.append(Point(x=x, y=y, z=0.02))
-            goal = Marker(type=Marker.SPHERE, ns="frontiers", id=i)
-            goal.header = cells.header
-            goal.pose.position.x, goal.pose.position.y = self.map.point(c.goal)
-            goal.pose.position.z = self.altitude
-            goal.pose.orientation.w = 1.0
-            goal.scale.x = goal.scale.y = goal.scale.z = 0.2
-            goal.color.r, goal.color.g, goal.color.b, goal.color.a = 1.0, 0.25, 0.85, 0.7
-            markers.markers.append(goal)
-        if cells.points:
-            markers.markers.append(cells)
-        self.frontier_pub.publish(markers)
+        shapes, cells = [], []
+        for c in clusters:
+            cells += [tuple(self.map.point(cell)) + (0.02,) for cell in c.cells]
+            shapes.append(rosio.Shape("sphere", "frontiers",
+                                      tuple(self.map.point(c.goal)) + (self.altitude,),
+                                      (0.2, 0.2, 0.2), (1.0, 0.25, 0.85, 0.7), []))
+        if cells:
+            shapes.append(rosio.Shape("boxes", "frontier_cells", (0.0, 0.0, 0.0),
+                                      (self.map.res, self.map.res, 0.02), (1.0, 0.6, 0.0, 0.9),
+                                      cells))
+        self.send_frontiers(rosio.Shapes(now, self.frame, shapes))
 
     def publish_path(self, cells, now):
-        msg = Path()
-        msg.header.frame_id = self.frame
-        msg.header.stamp = now
-        for cell in cells:
-            pose = PoseStamped(header=msg.header)
-            pose.pose.position.x, pose.pose.position.y = self.map.point(cell)
-            pose.pose.position.z = 0.05
-            pose.pose.orientation.w = 1.0
-            msg.poses.append(pose)
-        self.path_pub.publish(msg)
+        points = [tuple(self.map.point(cell)) + (0.05,) for cell in cells]
+        self.send_path(rosio.Route(now, self.frame, np.array(points).reshape(-1, 3)))
 
 
 if __name__ == "__main__":
-    rospy.init_node("frontier_explorer")
-    FrontierExplorer()
-    rospy.spin()
+    bus = rosio.connect("frontier_explorer")
+    FrontierExplorer(bus)
+    bus.spin()

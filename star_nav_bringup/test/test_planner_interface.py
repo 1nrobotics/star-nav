@@ -3,13 +3,15 @@
 
     python3 -B star_nav_bringup/test/test_planner_interface.py
 
-Loads each robot's launch file the way roslaunch does and checks which
+Loads each robot's launch file the way roslaunch does (under ROS 2: with
+what starts the launch files there, star_nav_ros.roslaunch) and checks which
 planner it would start, that the planner is wired to the robot's topics,
 that it is given the robot's sizes (config/robots/<robot>.yaml, written from
 the robot's module in the simulator), and that a walking robot uses nothing
 of the quadrotor's simulator and RViz panel (utils/uav_simulator,
 utils/rviz_gcs_plugin).
-Needs the ROS environment (roslaunch, the workspace's packages).
+Needs the ROS environment (roslaunch or star_nav_ros, the workspace's
+packages).
 """
 
 import glob
@@ -18,17 +20,27 @@ import os
 import re
 import unittest
 
-import roslaunch.config
 import yaml
+
+ROS2 = os.environ.get("ROS_VERSION") == "2"
+if ROS2:
+    from ament_index_python.packages import get_package_share_directory
+    from star_nav_ros import roslaunch as reader
+else:
+    import roslaunch.config
 
 LAUNCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "launch")
 EGO = {"drone_0_ego_planner_node", "drone_0_traj_server"}
 CMU = {"terrainAnalysis", "localPlanner", "pathFollower", "cmu_turn_guard",
        "cmu_waypoint_router"}
-# robot type -> its planner
+LITE = {"lite_nav"}
+# backend -> its nodes
+NODES = {"ego": EGO, "cmu": CMU, "lite": LITE}
+# robot type -> its planner, and the planners it runs when asked for by name
 PLANNERS = {"aerial": "ego", "legged": "cmu"}
+BY_NAME = {"aerial": ["ego"], "legged": ["cmu", "lite"]}
 ROBOTS = {"sim": "aerial", "mujoco": "aerial", "lite3": "legged", "t1": "legged"}
-COMMAND = {"ego": "position", "cmu": "velocity"}
+COMMAND = {"ego": "position", "cmu": "velocity", "lite": "velocity"}
 # launch file -> the robot's description (the simulator's robots; "sim" is
 # EGO-Planner's own simulator, which has none)
 DESCRIPTIONS = {"mujoco": "quadrotor", "lite3": "lite3", "t1": "t1"}
@@ -42,7 +54,20 @@ PLANNER_ARGS = ["drone_id:=0", "odom_topic:=odom", "map_size_x:=50", "map_size_y
                 "cx:=320", "cy:=240", "fx:=387", "fy:=387"]
 
 
+def lite_settings():
+    """The names of the lite planner's settings: the keys of its example
+    file (planner/lite/config/example.yaml), which its own tests hold to
+    what the planner takes."""
+    with open(os.path.join(LAUNCH, "..", "..", "planner", "lite", "config", "example.yaml")) as f:
+        return set(yaml.safe_load(f))
+
+
+LITE_SETTINGS = lite_settings()
+
+
 def load(path, args):
+    if ROS2:
+        return reader.read(path, dict(a.split(":=", 1) for a in args))
     return roslaunch.config.load_config_default([(path, list(args))], None, verbose=False)
 
 
@@ -52,10 +77,10 @@ class Launch:
     def __init__(self, robot, *args):
         cfg = load(os.path.join(LAUNCH, "exploration_%s.launch" % robot), args)
         self.nodes = {n.name: n for n in cfg.nodes}
-        self.params = {k: p.value for k, p in cfg.params.items()}
+        self.params = dict(cfg.params) if ROS2 else {k: p.value for k, p in cfg.params.items()}
 
     def remaps(self, node):
-        return dict(self.nodes[node].remap_args)
+        return dict(self.nodes[node].remaps if ROS2 else self.nodes[node].remap_args)
 
     def under(self, ns):
         """The parameters below a namespace, by their names in it."""
@@ -67,7 +92,7 @@ class PlannerInterfaceTest(unittest.TestCase):
     def check_backend(self, launch, backend, robot_type):
         """Exactly one planner runs, and says which it is."""
         names = set(launch.nodes)
-        self.assertEqual(names & (EGO | CMU), EGO if backend == "ego" else CMU)
+        self.assertEqual(names & set().union(*NODES.values()), NODES[backend])
         self.assertEqual(launch.params["/planner/backend"], backend)
         self.assertEqual(launch.params["/planner/robot_type"], robot_type)
         self.assertEqual(launch.params["/planner/command"], COMMAND[backend])
@@ -78,8 +103,10 @@ class PlannerInterfaceTest(unittest.TestCase):
             with self.subTest(robot=robot):
                 self.check_backend(Launch(robot), planner, robot_type)
             if robot_type == "legged":  # asked for by name
-                with self.subTest(robot=robot, planner=planner):
-                    self.check_backend(Launch(robot, "planner:=" + planner), planner, robot_type)
+                for planner in BY_NAME[robot_type]:
+                    with self.subTest(robot=robot, planner=planner):
+                        self.check_backend(Launch(robot, "planner:=" + planner), planner,
+                                           robot_type)
 
     def test_a_planner_the_robot_cannot_use_is_refused(self):
         # The EGO planner plans a quadrotor's flight: not for the walking robots.
@@ -92,12 +119,21 @@ class PlannerInterfaceTest(unittest.TestCase):
         # the quadrotor.
         with self.assertRaisesRegex(Exception, "aerial:cmu"):
             load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=aerial", "planner:=cmu"])
+        # The lite planner steers a robot on the floor.
+        with self.assertRaisesRegex(Exception, "aerial:lite"):
+            load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=aerial", "planner:=lite"])
         with self.assertRaisesRegex(Exception, "wheeled:auto"):
             load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=wheeled"])
-        # The CMU planner's terrain analysis takes lidar scans.
+        # The CMU planner's terrain analysis takes lidar scans, and so does
+        # the lite planner's height map.
         with self.assertRaisesRegex(Exception, "cmu:depth"):
             load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=legged", "sensor:=depth"])
-        load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=legged", "sensor:=lidar"])
+        with self.assertRaisesRegex(Exception, "lite:depth"):
+            load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=legged", "planner:=lite",
+                                              "sensor:=depth"])
+        for planner in BY_NAME["legged"]:
+            load(PLANNER_XML, PLANNER_ARGS + ["robot_type:=legged", "planner:=" + planner,
+                                              "sensor:=lidar"])
 
     def test_planners_take_the_same_goal_and_odometry(self):
         odom = "/drone_0_visual_slam/odom"
@@ -122,14 +158,31 @@ class PlannerInterfaceTest(unittest.TestCase):
         self.assertEqual(cmu.remaps("cmu_turn_guard")["cmd_planned"], planned)
         self.assertEqual(cmu.remaps("cmu_turn_guard")["cmd_vel"], "/cmd_vel")
         self.assertEqual(cmu.remaps("cmu_turn_guard")["odom"], odom)
+        # The lite planner: one node, on the same topics
+        lite = Launch("lite3", "planner:=lite")
+        nav, bridge = lite.remaps("lite_nav"), lite.remaps("mujoco_bridge")
+        self.assertEqual(nav["odom"], odom)
+        self.assertEqual(bridge["odom"], odom)
+        self.assertEqual(nav["cloud"], bridge["lidar_cloud"])
+        self.assertEqual(nav["goal"], "/move_base_simple/goal")
+        self.assertEqual(nav["cmd_vel"], bridge["cmd_vel"])
+        # A person's command, as the cmu backend's turn guard takes it
+        guard = cmu.remaps("cmu_turn_guard")
+        self.assertEqual(nav["cmd_manual"], guard["cmd_manual"])
+        self.assertEqual(nav["manual_blocked"], guard["manual_blocked"])
+        # Its route where the viewer and the recorder take a route from
+        self.assertEqual(nav["route"], bridge["route_path"])
 
     def test_a_backend_is_one_launch_file(self):
         """Every backend of the table is launch/planners/<name>.xml, and
         nothing else is there."""
-        backends = set(PLANNERS.values())
+        backends = set().union(*BY_NAME.values())
         files = {f[:-len(".xml")] for f in os.listdir(os.path.join(LAUNCH, "planners"))}
         self.assertEqual(files, backends)
         self.assertEqual(set(COMMAND), backends)
+        self.assertEqual(set(NODES), backends)
+        for robot_type, planner in PLANNERS.items():
+            self.assertIn(planner, BY_NAME[robot_type])
 
     def test_the_robot_description_is_loaded(self):
         """/robot is the robot's description file, and says the type the
@@ -183,6 +236,28 @@ class PlannerInterfaceTest(unittest.TestCase):
                     # The obstacles it steps away from are the local planner's
                     self.assertEqual(p["/cmu_turn_guard/obstacle_height"],
                                      p["/localPlanner/obstacleHeightThre"])
+        # The lite planner: the same robot, in its own settings
+        for robot in ("lite3", "t1"):
+            with self.subTest(robot=robot, planner="lite"):
+                launch = Launch(robot, "planner:=lite")
+                p, d = launch.under("/lite_nav/"), launch.under("/robot/")
+                self.assertEqual(p["robot_length"], d["length"])
+                self.assertEqual(p["robot_width"], d["width"])
+                self.assertGreaterEqual(p["robot_height"], d["height"])
+                self.assertLessEqual(p["max_vel"], d["max_speed"])
+                self.assertLess(p["min_vel"], p["max_vel"])
+                self.assertGreaterEqual(p["robot_radius"], d["width"] / 2)
+                self.assertGreater(p["clearance"], p["robot_radius"])
+                # The room for a turn and the highest step are the robot's,
+                # whichever planner it walks with
+                cmu = Launch(robot).params
+                self.assertEqual(p["turn_room"], cmu["/cmu_turn_guard/turn_room"])
+                frontier = Launch(robot, "planner:=lite", "explore:=frontier").params
+                self.assertEqual(p["max_step"], frontier["/frontier_explorer/max_step"])
+                # Every setting it is given is one it has (it refuses others)
+                self.assertLessEqual(set(p), LITE_SETTINGS)
+        # The Lite3's walking policy stands still on 0.2 m/s or less
+        self.assertGreater(Launch("lite3", "planner:=lite").under("/lite_nav/")["min_vel"], 0.2)
         # The quadrotor's lidar, for the planner's map
         mujoco = Launch("mujoco", "sensor:=lidar").params
         self.assertEqual(mujoco["/drone_0_ego_planner_node/grid_map/lidar_offset"],
@@ -195,6 +270,9 @@ class PlannerInterfaceTest(unittest.TestCase):
                 self.check_backend(launch, PLANNERS[robot_type], robot_type)
                 self.assertIn("frontier_explorer", launch.nodes)
                 self.assertNotIn("exploration_node", launch.nodes)
+        launch = Launch("lite3", "explore:=frontier", "planner:=lite")
+        self.check_backend(launch, "lite", "legged")
+        self.assertIn("frontier_explorer", launch.nodes)
 
     def test_the_quadrotors_frontier_exploration_uses_the_lidar(self):
         # The frontier map is made from lidar scans, whatever ``sensor`` says
@@ -221,6 +299,15 @@ class WalkingRobotsTest(unittest.TestCase):
     utils/rviz_gcs_plugin."""
 
     PACKAGES = set().union(*(packages_in(folder) for folder in QUADROTOR_ONLY))
+    # Where their files are. Under ROS 2 a launch file's $(find) gives the
+    # installed folder (the RViz panel is not built there, and has none)
+    FOLDERS = list(QUADROTOR_ONLY)
+    if ROS2:
+        for package in sorted(PACKAGES):
+            try:
+                FOLDERS.append(get_package_share_directory(package))
+            except LookupError:
+                pass
 
     # In an RViz config: a panel or display of those packages, and the topics
     # of the marker node. (Topic names like /map_generator/global_cloud are
@@ -237,7 +324,7 @@ class WalkingRobotsTest(unittest.TestCase):
             for word in (node.args or "").split():
                 path = os.path.realpath(word)
                 found |= {"argument %s of %s" % (word, node.name)
-                          for folder in QUADROTOR_ONLY
+                          for folder in self.FOLDERS
                           if path.startswith(os.path.realpath(folder) + os.sep)}
                 if word.endswith(".rviz") and os.path.isfile(word):
                     with open(word) as f:

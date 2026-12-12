@@ -12,10 +12,8 @@ furniture in a generated house, whose inside no lidar sees.
 """
 
 import numpy as np
-import rospy
-import rostest
-from nav_msgs.msg import OccupancyGrid
 
+import mission_test
 from mission_test import MissionTest
 
 PKG = "star_nav_bringup"
@@ -33,41 +31,40 @@ class FrontierSmokeTest(MissionTest):
         self.map = None
         super().setUp()
 
-        self.area = rospy.get_param("~area", [-5.4, -5.4, 5.4, 5.4])
-        self.not_counted = np.reshape(rospy.get_param("~not_counted", []), (-1, 4))
-        self.min_coverage = rospy.get_param("~min_coverage", 0.95)
-        self.home_tolerance = rospy.get_param("~home_tolerance", 0.6)
-        rospy.Subscriber("/frontier_explorer/map", OccupancyGrid, self.map_cb, queue_size=1)
+        param = self.bus.param
+        self.area = param("area", [-5.4, -5.4, 5.4, 5.4])
+        self.not_counted = np.reshape(param("not_counted", []), (-1, 4))
+        self.min_coverage = param("min_coverage", 0.95)
+        self.home_tolerance = param("home_tolerance", 0.6)
+        self.bus.subscribe("grid", "/frontier_explorer/map", self.map_cb, latched=True)
 
-    def odom_cb(self, msg):
-        p = msg.pose.pose.position
-        pos = np.array([p.x, p.y])
+    def odom_cb(self, odom):
+        pos = np.array(odom.pos[:2])
         with self.lock:
             if self.pos is not None:
                 self.track += float(np.hypot(*(pos - self.pos)))
             self.pos = pos
 
-    def map_cb(self, msg):
+    def map_cb(self, grid):
         with self.lock:
-            self.map = msg
+            self.map = grid
 
     def log_line(self, text):
         if "has been seen" in text or "reached frontier" in text:
             self.frontiers += 1
 
-    def coverage(self, msg):
+    def coverage(self, grid):
         """Fraction of the counted cells of ~area that are free or an obstacle."""
-        grid = np.array(msg.data, np.int8).reshape(msg.info.height, msg.info.width)
-        res, o = msg.info.resolution, msg.info.origin.position
-        x = o.x + (np.arange(msg.info.width) + 0.5) * res
-        y = o.y + (np.arange(msg.info.height) + 0.5) * res
+        cells, res = grid.cells, grid.res  # cells: along x, along y
+        x = grid.origin[0] + (np.arange(cells.shape[0]) + 0.5) * res
+        y = grid.origin[1] + (np.arange(cells.shape[1]) + 0.5) * res
         in_x = (x >= self.area[0]) & (x <= self.area[2])
         in_y = (y >= self.area[1]) & (y <= self.area[3])
-        part = grid[np.ix_(in_y, in_x)]
+        part = cells[np.ix_(in_x, in_y)]
         counted = np.ones(part.shape, bool)
         for x0, y0, x1, y1 in self.not_counted:
-            counted[np.ix_((y[in_y] >= y0) & (y[in_y] <= y1),
-                           (x[in_x] >= x0) & (x[in_x] <= x1))] = False
+            counted[np.ix_((x[in_x] >= x0) & (x[in_x] <= x1),
+                           (y[in_y] >= y0) & (y[in_y] <= y1))] = False
         return float((part[counted] >= 0).mean()), float((part == 0).sum()) * res * res
 
     def test_frontier_exploration(self):
@@ -80,10 +77,10 @@ class FrontierSmokeTest(MissionTest):
         self.trigger("EXEC_FRONTIER")
         with self.lock:
             self.track = 0.0
-        start = rospy.Time.now()
+        start = self.bus.now()
 
         self.wait_for_finish()
-        took = (rospy.Time.now() - start).to_sec()
+        took = self.bus.now() - start
 
         with self.lock:
             frontiers = self.frontiers
@@ -94,9 +91,10 @@ class FrontierSmokeTest(MissionTest):
             track = self.track
         self.assertIsNotNone(last_map, "no map from frontier_explorer")
         coverage, free_area = self.coverage(last_map)
-        rospy.loginfo("[frontier_smoke] frontiers=%d coverage=%.3f free=%.1fm2 time=%.0fs track=%.1fm "
-                      "home=%.2fm problems=%d contacts=%s",
-                      frontiers, coverage, free_area, took, track, off_home, len(problems), contacts)
+        self.bus.log("[frontier_smoke] frontiers=%d coverage=%.3f free=%.1fm2 time=%.0fs track=%.1fm "
+                     "home=%.2fm problems=%d contacts=%s"
+                     % (frontiers, coverage, free_area, took, track, off_home, len(problems),
+                        contacts))
         self.assertEqual(problems, [], "exploration reported: %s" % problems)
         self.assertGreaterEqual(coverage, self.min_coverage, "map does not cover the place")
         self.assertLessEqual(off_home, self.home_tolerance, "did not come back to the start")
@@ -104,5 +102,4 @@ class FrontierSmokeTest(MissionTest):
 
 
 if __name__ == "__main__":
-    rospy.init_node("frontier_smoke_test")
-    rostest.rosrun(PKG, "frontier_smoke", FrontierSmokeTest)
+    mission_test.run(PKG, "frontier_smoke", FrontierSmokeTest)

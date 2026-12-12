@@ -14,12 +14,14 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 | House with the lidar: furniture, 12° ramp, 0.21 m platform, 7 cm steps | 12/12 waypoints, no contacts (65 of 65 runs, 2026-11-30) |
 | A turn on the spot next to an obstacle | A turn guard steps away first; no contact with an obstacle in 335 runs ([below](#a-turn-next-to-an-obstacle)) |
 | Frontier exploration (`explore:=frontier`) | Working in the house |
+| The lite planner (`planner:=lite`) | A second planner, by name: one Python package that runs under ROS 1 and ROS 2. House: 12/12 waypoints, no contacts in 10 of 10 runs under ROS 1 and 19 of 19 under ROS 2 (Humble; two of them under Jazzy; 2026-12-08; [below](#the-lite-planner)). The same walk under both, for about twice the CPU under ROS 2 ([compared](#ros-1-and-ros-2-compared)). The default stays the CMU planner |
+| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the house with the CMU planner, frontier exploration, the console; two to five runs each ([below](#under-ros-2), [ROS2.md](ROS2.md)). RViz as rviz2 (`use_rviz:=true`): one run next to the Lite3's mission in the house, on a display without a screen (2026-12-12) |
 | Depth camera | Not supported: the planner takes the lidar's scans |
 | Localisation | Simulator ground truth |
 | Steps above 8 cm | Not supported (blind policy) |
 | Hardware | None |
 | RViz (`use_rviz:=true`) | The robot and its track drawn from the odometry; no start panel (start the mission with the [console](CONSOLE.md) or `/exploration/trigger`). Nothing of the quadrotor's `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` is used: the `launch` step checks it, and the legged missions passed with both hidden from ROS (2026-12-02) |
-| Operator's console | Working in the house: mission, route, manual walking with the obstacle check, Stop, the front camera's image (`camera_rate:=10`) ([CONSOLE.md](CONSOLE.md)); `console_lite3_smoke.test` |
+| Operator's console | Working in the house: mission, route, manual walking with the obstacle check, Stop, the front camera's image (`camera_rate:=10`) ([CONSOLE.md](CONSOLE.md)); `console_lite3_smoke.test`, under ROS 1 and ROS 2 |
 | Tests | Local: `scripts/run_local_tests.sh legged` (needs the downloaded assets); what must hold: [TESTING.md](TESTING.md) |
 
 ## Architecture
@@ -144,6 +146,24 @@ Flat ground, policy command → speed reached:
 | sideways 0.3 m/s | 0.24 m/s |
 | turn 0.5 rad/s | 0.45 rad/s |
 
+A command of 0.2 m/s or less does not start the walk (2026-12-08; from
+standing, the velocity sent to the simulator for 3 to 4 s, no planner):
+
+| Command | Went |
+|---|---|
+| forward 0.1 m/s; backward 0.1 and 0.2 m/s | 0.01 m in 3 to 4 s |
+| sideways 0.1, 0.15 and 0.2 m/s (left and right) | 0.01 m in 4 s |
+| 0.14 m/s back and 0.14 m/s sideways together (0.2 m/s) | 0.01 m in 3 s |
+| forward 0.22, 0.25, 0.3 m/s | 0.17, 0.19, 0.25 m/s |
+| sideways 0.25 m/s | 0.09 m/s to the left, 0.19 m/s to the right |
+| sideways 0.3 m/s | 0.21 m/s |
+
+Nothing in `mujoco_sim/` drops a small command: it is the walking policy
+that stands. A planner that slows down to less than that before a goal
+leaves the robot short of it; the lite planner has a setting for it
+(`min_vel`, [below](#the-lite-planner)). The CMU planner's missions do not
+show it (65 of 65 runs); what its slowest command is was not looked at.
+
 Terrain (house corridor, both directions):
 
 | Obstacle | Result |
@@ -188,6 +208,29 @@ runs with it are in
 
 The forest test no longer compares a map with the pillars: that check read
 EGO's map.
+
+### Under ROS 2
+
+ROS 2 Humble (2026-12-09 and 2026-12-10; the nodes in a container, the
+MuJoCo simulator on the computer itself; the limits are those of ROS 1;
+[ROS2.md](ROS2.md)):
+
+| Check | Result |
+|---|---|
+| `lite3_smoke.test` (house, CMU planner), 2 runs | 2 passed: 12/12 waypoints, 0 contacts, 144 s and 159 s |
+| The same in three runs of the whole test script (`lite3-ros2`, 2026-12-10) | 2 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m, the step took 145 s both times. In the second run the Lite3 fell at the corridor's steps on the mission's last leg, 148.8 s into the simulation, and waypoint 11 timed out ([Limitations](#limitations)) |
+| The same, 10 runs with the poses, the goals, the router's waypoints and its routes recorded (`STAR_NAV_TRACE`), after that fall | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. On the last leg the router's waypoint lay east of the corridor's west wall in 5 of them, for 0.7 to 2.0 s ([Limitations](#limitations)) |
+| The same 10 traced runs under ROS 1 | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. The waypoint lay there in 2 of them, one waypoint each |
+| Every `legged` step under ROS 1 next to its step under ROS 2, in the whole test script (2026-12-10) | [ROS2.md](ROS2.md#the-whole-script-ros-1-next-to-ros-2) has the numbers, step by step |
+| `frontier_smoke.test` (house, no waypoints), 2 runs | 2 passed: 18 frontiers both times, 98.6 % of the house seen, home within 0.23 m and 0.24 m, 0 contacts |
+| `console_lite3_smoke.test` (the console, with the camera), 5 runs | 5 passed: turned and walked by hand, the route along the corridor, 10 camera images in 1.0 s, the mission started and stopped, 0 contacts |
+| `lite3_smoke.test planner:=lite` (the lite planner from `exploration_lite3.launch`), 1 run | passed: 12/12 waypoints, 0 contacts, 156 s |
+| The steps under ROS 1 with the same sources (`cmu-unit`, `lite-unit`, `lite3`, `lite3-lite`, `frontier`, `console-lite3`), 1 run (2026-12-10) | passed |
+
+These runs show that the missions run under ROS 2. Of how often one fails
+there they say little: `lite3_smoke.test` failed once in 15 runs there, with a fall, and in no run under ROS 1
+(the cause is in a file both ROS run, [Limitations](#limitations)); the
+turn guard's 335 runs and the house's 65 are under ROS 1.
 
 ## A turn next to an obstacle
 
@@ -259,6 +302,143 @@ changed.
 | The same with a box for the reach of 0.5 m | the same | 6 contacts, 16 passed |
 | A rule in the waypoint router: a new goal behind the robot waits until the robot has 0.7 m to turn in (2026-11-28; the code is not in the repository) | 228 runs of `frontier_smoke.test` | No contact at the cabinet, but 3 at the wall's end, where no goal changes, and 1 run that ended on the corridor's platform. Dropped |
 
+## The lite planner
+
+`planner:=lite` walks the Lite3 with the lite planner in place of the CMU
+planner's five nodes: one node, `lite_nav`, of the package `star_nav_lite`
+([planner/lite/README.md](../planner/lite/README.md) says what it does and
+how it is built). It takes the same odometry and scans and gives the same
+`/cmd_vel`; the bridge, the walking policy, the mission and the console are
+the same. It is written so that the same files run under ROS 1 and ROS 2:
+the planning has no ROS in it, and the node talks to ROS through one small
+layer with a version for each.
+
+```bash
+roslaunch star_nav_bringup exploration_lite3.launch planner:=lite
+rostest star_nav_bringup lite3_smoke.test planner:=lite
+```
+
+It gets the robot's sizes from the same launch file: the box 0.61 m x
+0.39 m, `robot_radius` 0.25 m, `turn_room` 0.5 m, `max_step` 0.09 m,
+`max_vel` 0.6 m/s, `min_vel` 0.25 m/s (the slowest it is sent to walk: its
+policy stands still on 0.2 m/s or less, [above](#measured)); its routes keep
+0.55 m from obstacles where there is room (`robot_radius` + 0.3 m).
+
+Under ROS 2 the same node runs with the simulator's bridge of the same
+package (`lite_sim_bridge.py`: odometry, scans and `/clock` out, `/cmd_vel`
+in) and every node on the simulator's clock. The test of it,
+`planner/lite/test/ros2_mission.sh --mission` (the step `lite3-lite-ros2`),
+runs the planner and the bridge in a ROS 2 container and the simulator on
+the host; beside the mission it checks the topics' QoS, the parameters, a
+person's command, goals as RViz sends them, a goal outside the house and
+the watchdogs ([TESTING.md](TESTING.md#the-lite-planner-under-ros-2)).
+
+Measured on 2026-12-07 and 2026-12-08, in simulation, the uniform lidar
+unless the row says otherwise, ground-truth odometry (times are simulated):
+
+| Check | ROS | Runs | Result |
+|---|---|---|---|
+| `lite3_smoke.test planner:=lite` (house) | 1 (Noetic) | 6 (1, then `--repeat 5 lite3-lite`) | 6 passed: 12/12 waypoints, 0 contacts, 0 timeouts, reached the platform, 157 to 160 s. The CMU planner on the same day: 141 s |
+| `lite3_smoke.test planner:=lite world:=forest` | 1 | 1 | Passed: 12/12, 0 contacts, 158 s |
+| `frontier_smoke.test planner:=lite` (house) | 1 | 1 | Passed: 19 frontiers, 98.5 % of the floor known, 90 s, 34.5 m walked, home within 0.22 m, 0 contacts. The CMU planner on the same day: 17 frontiers, 98.6 %, 78 s |
+| `planner/lite/test/ros2_mission.sh --mission` (house; the planner and its simulator bridge in a `ros:humble-ros-base` container, the simulator on the host), 2026-12-07, on the computer's clock, the mission alone | 2 (Humble) | 3 | 3 passed: 12/12 waypoints, 0 contacts, about 150 to 160 s |
+| The same on the simulator's clock with the checks before and after the mission, before the two fixes of 2026-12-08 below | 2 (Humble) | 6 (1, then `--repeat 5 lite3-lite-ros2`) | 5 passed. In all 6: 12/12 waypoints, 0 contacts. The one that failed: the checker's goal outside the house did not reach the planner (see below) |
+| `lite3-lite-ros2` with the fixes (`--repeat 5`, and once in a run of the whole test script), 2026-12-08 | 2 (Humble) | 6 | 6 passed: 57 checks, 12/12 waypoints in 151.5 to 152 s, 0 contacts, the planner ended cleanly on Ctrl-C |
+| The same in `ros:jazzy-ros-base` (`STAR_NAV_ROS2_IMAGE`) | 2 (Jazzy) | 1 | Passed: the same checks, 150.5 s |
+| The same with the simulator's Mid-360 pattern (`--lidar-model mid360`, by hand) | 2 (Humble) | 1 | Passed: the same checks, 151.5 s, 0 contacts |
+| `lite3_smoke.test planner:=lite` with the fixes (`--repeat 3 lite3-lite`, and once in a run of the whole test script), 2026-12-08 | 1 | 4 | 4 passed: 12/12, 0 contacts, 156 to 157 s |
+| `lite-ros2` and `lite3-lite-ros2` once more, on the pushed branch, 2026-12-08 | 2 (Humble, Jazzy) | 2 (1 each) | 2 passed: 57 checks, 12/12 waypoints in 151.4 s and 151.0 s, 0 contacts |
+| The bridge, the planner and `lite_goto.py` alone under each ROS ([compared below](#ros-1-and-ros-2-compared)), 2026-12-08 | 1, 2 (Humble), 2 (Jazzy) | 9 (3 each) | In all 9: 12/12 waypoints, 0 contacts |
+
+Faults the ROS 2 checks found, and what was done (2026-12-07 and 2026-12-08):
+
+| Fault | Where | Fix |
+|---|---|---|
+| The planner ended at its first warning: rclpy refuses a logging call that changes severity (`Logger severity cannot be changed between calls`). The mission alone had not shown it: a mission that goes well logs no warning | The ROS 2 layer (`rosio/ros2.py`) | A call of its own for each severity; `test_ros2_bus.py` |
+| On Ctrl-C or SIGTERM the node ended with a Python error, and `ros2 launch` reported that it died | The ROS 2 layer | The layer takes the two signals itself, ends its loop and shuts ROS down; the node exits with 0. Checked alone and under `ros2 launch` |
+| At a goal it could not reach the robot stopped (`unreachable`), then started again slowly and crept towards the wall, again and again | The planning (`navigator.py`), under ROS 1 too | It stays stopped until a route ends elsewhere; `test_node.py` |
+| A goal 0.25 to 0.32 m ahead of the standing Lite3 was never reached (state `moving` for 30 s, 0.00 to 0.01 m walked): the speed towards a near goal was below what the policy walks at | The planning, under ROS 1 too | The setting `min_vel`, 0.25 m/s for the Lite3; `test_node.py`, and a check of `lite3-lite-ros2` |
+| 1 run of 6: a goal sent once, as soon as the checker saw the planner's state, was lost; the planner had not yet found the checker's publisher | The checker (`ros2_live.py`), not the planner | It waits until the planner has subscribed. 0 of 8 runs since. RViz does not have this: it has been up for a while before a person sets a goal |
+
+What these runs do not show:
+
+- **Few runs.** The CMU planner's turn guard has 335 runs behind it, the
+  lite planner's 40 missions (11 on 2026-12-07, 29 on 2026-12-08), none with
+  a contact. The fault the guard was made for (a leg against an obstacle in
+  a turn on the spot, [above](#a-turn-next-to-an-obstacle)) is rare; 40 runs
+  do not show that the lite planner's own guard prevents it.
+- **Generated houses** (`world:=rooms`): not run. The Mid-360 pattern: one
+  run, under ROS 2; `lidar:=mid360` under ROS 1 not run.
+- **Under ROS 2: the house and the Lite3 only.** With the lite planner,
+  the forest, frontier exploration and the T1 were not run under ROS 2.
+  `lite3-lite-ros2` runs the planner with its own bridge and
+  `lite_goto.py`; the mission's other nodes (waypoints, console) run under
+  ROS 2 too ([ROS2.md](ROS2.md)), and `lite3_smoke.test planner:=lite`
+  passed there in its one run (2026-12-10: 12/12 waypoints, 0 contacts,
+  156 s), which no test step repeats.
+- **The comparison of ROS 1 and ROS 2**
+  ([below](#ros-1-and-ros-2-compared)): three runs each, on one computer
+  (i7-12700H under the `powersave` governor, which may raise every share),
+  in containers, with ROS 2's default middleware (Fast DDS). Not on a
+  robot's computer and not at a robot's message rates.
+- **A real robot.** The lidar here sees all round and gives its scans in
+  the world frame, the odometry is the simulator's, and the walking policy
+  is the Lite3's. A robot with a Mid-360, a lidar SLAM and its vendor's
+  gait is the next step, on a hardware branch ([HARDWARE.md](HARDWARE.md)).
+- **ROS 2 Jazzy**: two runs of the test and three of the comparison. ROS 2
+  on the host and other distributions: not run.
+- **The T1's slowest walk** was not measured; it keeps `min_vel` 0.1 m/s.
+
+It is slower than the CMU planner on the mission by about 17 s. Why was
+not measured; it turns on the spot where its route leaves in another
+direction, where the CMU planner walks a curve. Its own limits (a world that stands still, unknown space taken as free, a
+map of fixed size) are in its README.
+
+### ROS 1 and ROS 2 compared
+
+The same three nodes under each ROS: `lite_sim_bridge.py`, the planner and
+`lite_goto.py` with the 12 waypoints of `lite3_smoke.test`, in a container
+of that ROS on four cores, the simulator on the host on four others. The
+robot stands for 30 s, then walks the mission. Three runs each on
+2026-12-08, with a script that is not in this repository: a stopwatch round
+the planner's callbacks, and every process's CPU time and memory read from
+`/proc`. Shares are of one core, means of the three runs, during the
+mission unless the row says otherwise.
+
+| | ROS 1 Noetic (Python 3.8) | ROS 2 Humble (Python 3.10) | ROS 2 Jazzy (Python 3.12) |
+|---|---|---|---|
+| Waypoints and contacts, 3 runs | 12/12, 0 | 12/12, 0 | 12/12, 0 |
+| The 12 waypoints' times, summed | 153.5 to 154.0 s | 153.5 to 154.0 s | 153.0 to 154.2 s |
+| Commands | 20.00 Hz | 20.00 Hz | 20.00 Hz |
+| Time between two commands: 99 in 100 within, longest | 53 ms, 61 ms | 62 ms, 66 ms | 62 ms, 65 ms |
+| Scans the planner took | all (10.00 Hz) | all | all |
+| Planner, standing / mission | 12.3 % / 12.4 % | 33.2 % / 35.3 % | 29.7 % / 32.0 % |
+| of it the planner's callbacks | 6.4 % | 6.7 % | 5.2 % |
+| Bridge | 19.9 % | 13.7 % | 13.8 % |
+| `lite_goto.py` | 4.9 % | 22.2 % | 21.1 % |
+| The three together | 37.7 % (with `rosmaster` and `rosout`) | 71.2 % | 66.9 % |
+| Memory: planner, bridge | 57 MB, 53 MB | 75 MB, 66 MB | 87 MB, 79 MB |
+
+- **The robot does the same.** Each waypoint's time is within 1 s across
+  the nine runs (`lite_goto.py` counts in steps of 0.5 s).
+- **The planner's own code costs the same.** A scan takes 2.4 ms and a
+  route 2.3 ms under Noetic and under Humble (1.5 ms and 1.7 ms under
+  Jazzy, with its newer Python and numpy); the longest route took 22 ms.
+- **What ROS 2 adds is the taking of a message in rclpy**: about 0.5 ms
+  each on this computer. The simulator's odometry comes at about 245 Hz,
+  and the bridge sends `/clock` as often. Under Humble with the robot
+  standing (one run, 20 to 30 s each): a node that takes the odometry and
+  does nothing with it, 13.9 % of a core, and 18.7 % on the simulator's
+  clock; the planner 33.4 %, and 25.1 % off the simulator's clock.
+  `lite_goto.py` takes the same two topics.
+- **The bridge costs less under ROS 2.** It sends where the others take;
+  why it is cheaper was not looked into.
+- **On a robot** a lidar SLAM gives odometry at about 10 Hz and there is
+  no `/clock`, so ROS 2 should cost much less there. That is not measured.
+- Under ROS 1 the bridge needs `python3-zmq` as it does under ROS 2; this
+  computer's ROS 1 has none, so ROS 1 ran in a container too
+  (`ros:noetic-ros-core-focal`).
+
 ## Limitations
 
 - **Lidar only.** The CMU planner's terrain analysis takes lidar scans;
@@ -326,10 +506,65 @@ changed.
   test), it fell on the steps themselves, next to the corridor's east wall,
   about 61 s into the mission on its way to a southern frontier: the hind
   legs touched the wall, the torso the upper step, and the simulator
-  reported the fall; the 10 runs after it passed. The mission takes the
-  corridor the other way, up the ramp and down the steps: 65 of 65 runs
-  without a fault. `explore.py --no-terrain` measures a change in houses
-  without the corridor.
+  reported the fall; the 10 runs after it passed. The mission's waypoints
+  take the corridor the other way, up the ramp and down the steps: 65 of 65
+  runs without a fault on 2026-11-30. Its last leg can end at these steps
+  all the same (the next item). `explore.py --no-terrain` measures a change
+  in houses without the corridor.
+- **The waypoint router forgets a wall it does not see, and the mission's
+  last leg starts towards the corridor's steps.** The router keeps the
+  terrain map's obstacles in a grid. With every terrain map it clears each
+  cell within 3.5 m of the robot (`refresh_radius`) that has no obstacle
+  point in that map, also the cells the lidar cannot see from where the
+  robot stands. By the time the Lite3 is at waypoint 10, in the north-west
+  room, the corridor's west wall (x = 0.6 m) is cleared south of
+  y = 1.0 m. The strip that leads home, between that wall and the wall at
+  x = -0.6 m, is 1.0 m wide in the grid, less than twice the router's
+  `clearance` (0.55 m), so every cell of it costs; through the cleared
+  wall, a route by the corridor's north end and up its steps is cheaper.
+  The last leg's first route went that way in each of the 20 runs recorded
+  on 2026-12-10 (10 under ROS 1, 10 under ROS 2, `STAR_NAV_TRACE`), for
+  6.6 to 11.1 s; the router's grid, written out twice a second in 5 of the
+  runs under ROS 1, shows the cleared wall. The route runs down the strip
+  from about 10 s into the leg, when the Lite3 passes the end of the wall
+  at x = -0.6 m and the lidar sees the corridor's wall again. By then the
+  Lite3 walks
+  east at 0.6 m/s: in 20 of 20 runs it walked past the strip to the
+  corridor's mouth (x 1.03 to 1.17 m, y 1.89 to 2.05 m; the steps begin at
+  y = 1.2 m), stopped, turned for about 4 s and walked back into the
+  strip. The leg took 26 to 31 s.
+
+  In one run it did not turn back: `lite3-ros2` in the whole test script
+  (2026-12-10, under ROS 2). It walked into the corridor and up the steps,
+  its thighs touched both steps from 147.0 s of the simulation on, and it
+  fell at 148.8 s at the foot of them (its body at y = 1.31 m): the fall on
+  the steps taken upwards of the item above. Waypoint 11 timed out and the
+  test failed. That is 1 of the 15 runs of `lite3_smoke.test` under ROS 2
+  (2026-12-09 and 2026-12-10).
+  No run under ROS 1 has shown it (65 on 2026-11-30, the 10 traced ones and
+  the whole script's). In the traced runs the router's waypoint lay east of
+  the corridor's west wall, 9.3 to 11.3 s into the leg, in 5 of 10 under
+  ROS 2 (for 0.7 to 2.0 s, as far south as y = 1.25 m, the foot of the
+  steps) and in 2 of 10 under ROS 1 (one waypoint each, y = 1.85 m). Ten
+  runs each do not tell 5 from 2 (an exact test: p = 0.17), and why the
+  route would come right later under ROS 2 was not measured. The rule is
+  in `cmu_waypoint_router.py`, one file for both, and the port did not
+  change it.
+
+  A rule that clears a cell only when the terrain map has a point in it
+  now, ground or obstacle, was run next to the router's in 3 of the
+  recorded runs, on the same terrain maps (it gave no waypoint, the robot
+  followed the router): the walls stayed whole (about 1095 obstacle cells
+  at the mission's end, next to about 870), no route of the last leg went
+  into the corridor, and it found a route whenever the router did. Its
+  routes differed by more than 1 m from the router's at two goals: at
+  goal 7 it was up to 4.1 m longer, where the router's route went through
+  a wall it had cleared, and at goal 12 it was 1.2 to 1.4 m shorter. It is
+  not in the code. As a change of the router it needs its own runs with
+  both robots, with frontier exploration and under both ROS
+  ([skills/planner-lab](../skills/planner-lab/SKILL.md)): what happens to
+  obstacle cells the terrain map never covers again, and to a wall cell
+  with ground points only, was not looked at.
 - **Static worlds only.** The terrain analysis is set up for a world that
   does not change (`clearDyObs` false).
 - **Ground-truth pose.** No odometry or SLAM is in the loop.
@@ -352,7 +587,14 @@ changed.
 2. **Gait limits**: tie the planner's obstacle height to the gait's
    measured limit.
 3. **Dynamic worlds**: let the terrain analysis clear what has moved.
+   **The waypoint router's memory**: clear a cell only where the terrain
+   map has a point now, so that a wall out of the lidar's sight stays
+   ([Limitations](#limitations) has the rule tried on recorded runs).
 4. **Terrain-aware gait**: a policy that sees the terrain (height scan) for
    higher steps.
 5. **Hardware**: a Lite3 hardware branch (`hardware/*`) once the above
    are done.
+6. **The lite planner on a real quadruped**: a hardware branch with the
+   robot's lidar SLAM and a driver from `/cmd_vel` to the vendor's motion
+   interface ([HARDWARE.md](HARDWARE.md#a-walking-or-wheeled-robot)); then
+   the same missions on the floor, starting at low speed.

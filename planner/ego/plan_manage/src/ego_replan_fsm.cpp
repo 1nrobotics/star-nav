@@ -4,7 +4,7 @@
 namespace ego_planner
 {
 
-  void EGOReplanFSM::init(ros::NodeHandle &nh)
+  void EGOReplanFSM::init(const snr::Node &nh)
   {
     current_wp_ = 0;
     exec_state_ = FSM_EXEC_STATE::INIT;
@@ -15,23 +15,23 @@ namespace ego_planner
     have_recv_pre_agent_ = false;
 
     /*  fsm param  */
-    nh.param("fsm/flight_type", target_type_, -1);
-    nh.param("fsm/thresh_replan_time", replan_thresh_, -1.0);
-    nh.param("fsm/thresh_no_replan_meter", no_replan_thresh_, -1.0);
-    nh.param("fsm/planning_horizon", planning_horizen_, -1.0);
-    nh.param("fsm/planning_horizen_time", planning_horizen_time_, -1.0);
-    nh.param("fsm/emergency_time", emergency_time_, 1.0);
-    nh.param("fsm/realworld_experiment", flag_realworld_experiment_, false);
-    nh.param("fsm/fail_safe", enable_fail_safe_, true);
+    snr::param("fsm/flight_type", target_type_, -1);
+    snr::param("fsm/thresh_replan_time", replan_thresh_, -1.0);
+    snr::param("fsm/thresh_no_replan_meter", no_replan_thresh_, -1.0);
+    snr::param("fsm/planning_horizon", planning_horizen_, -1.0);
+    snr::param("fsm/planning_horizen_time", planning_horizen_time_, -1.0);
+    snr::param("fsm/emergency_time", emergency_time_, 1.0);
+    snr::param("fsm/realworld_experiment", flag_realworld_experiment_, false);
+    snr::param("fsm/fail_safe", enable_fail_safe_, true);
 
     have_trigger_ = !flag_realworld_experiment_;
 
-    nh.param("fsm/waypoint_num", waypoint_num_, -1);
+    snr::param("fsm/waypoint_num", waypoint_num_, -1);
     for (int i = 0; i < waypoint_num_; i++)
     {
-      nh.param("fsm/waypoint" + to_string(i) + "_x", waypoints_[i][0], -1.0);
-      nh.param("fsm/waypoint" + to_string(i) + "_y", waypoints_[i][1], -1.0);
-      nh.param("fsm/waypoint" + to_string(i) + "_z", waypoints_[i][2], -1.0);
+      snr::param("fsm/waypoint" + to_string(i) + "_x", waypoints_[i][0], -1.0);
+      snr::param("fsm/waypoint" + to_string(i) + "_y", waypoints_[i][1], -1.0);
+      snr::param("fsm/waypoint" + to_string(i) + "_z", waypoints_[i][2], -1.0);
     }
 
     /* initialize main modules */
@@ -42,24 +42,24 @@ namespace ego_planner
     planner_manager_->setDroneIdtoOpt();
 
     /* callback */
-    exec_timer_ = nh.createTimer(ros::Duration(0.01), &EGOReplanFSM::execFSMCallback, this);
-    safety_timer_ = nh.createTimer(ros::Duration(0.05), &EGOReplanFSM::checkCollisionCallback, this);
+    exec_timer_ = nh.timer(0.01, [this] { execFSMCallback(); });
+    safety_timer_ = nh.timer(0.05, [this] { checkCollisionCallback(); });
 
     odom_sub_ = nh.subscribe("odom_world", 1, &EGOReplanFSM::odometryCallback, this);
 
     if (planner_manager_->pp_.drone_id >= 1)
     {
       string sub_topic_name = string("/drone_") + std::to_string(planner_manager_->pp_.drone_id - 1) + string("_planning/swarm_trajs");
-      swarm_trajs_sub_ = nh.subscribe(sub_topic_name.c_str(), 10, &EGOReplanFSM::swarmTrajsCallback, this, ros::TransportHints().tcpNoDelay());
+      swarm_trajs_sub_ = nh.subscribe(sub_topic_name.c_str(), 10, &EGOReplanFSM::swarmTrajsCallback, this);
     }
     string pub_topic_name = string("/drone_") + std::to_string(planner_manager_->pp_.drone_id) + string("_planning/swarm_trajs");
-    swarm_trajs_pub_ = nh.advertise<traj_utils::MultiBsplines>(pub_topic_name.c_str(), 10);
+    swarm_trajs_pub_ = nh.advertise<traj_utils::msg::MultiBsplines>(pub_topic_name.c_str(), 10);
 
-    broadcast_bspline_pub_ = nh.advertise<traj_utils::Bspline>("planning/broadcast_bspline_from_planner", 10);
-    broadcast_bspline_sub_ = nh.subscribe("planning/broadcast_bspline_to_planner", 100, &EGOReplanFSM::BroadcastBsplineCallback, this, ros::TransportHints().tcpNoDelay());
+    broadcast_bspline_pub_ = nh.advertise<traj_utils::msg::Bspline>("planning/broadcast_bspline_from_planner", 10);
+    broadcast_bspline_sub_ = nh.subscribe("planning/broadcast_bspline_to_planner", 100, &EGOReplanFSM::BroadcastBsplineCallback, this);
 
-    bspline_pub_ = nh.advertise<traj_utils::Bspline>("planning/bspline", 10);
-    data_disp_pub_ = nh.advertise<traj_utils::DataDisp>("planning/data_display", 100);
+    bspline_pub_ = nh.advertise<traj_utils::msg::Bspline>("planning/bspline", 10);
+    data_disp_pub_ = nh.advertise<traj_utils::msg::DataDisp>("planning/data_display", 100);
 
     if (target_type_ == TARGET_TYPE::MANUAL_TARGET)
     {
@@ -69,20 +69,20 @@ namespace ego_planner
     {
       trigger_sub_ = nh.subscribe("/traj_start_trigger", 1, &EGOReplanFSM::triggerCallback, this);
 
-      ROS_DEBUG("Wait for 1 second.");
+      SNR_DEBUG("Wait for 1 second.");
       int count = 0;
-      while (ros::ok() && count++ < 1000)
+      while (snr::ok() && count++ < 1000)
       {
-        ros::spinOnce();
-        ros::Duration(0.001).sleep();
+        snr::spin_some();
+        snr::sleep_clock(0.001);
       }
 
-      ROS_WARN("Waiting for trigger from [n3ctrl] from RC");
+      SNR_WARN("Waiting for trigger from [n3ctrl] from RC");
 
-      while (ros::ok() && (!have_odom_ || !have_trigger_))
+      while (snr::ok() && (!have_odom_ || !have_trigger_))
       {
-        ros::spinOnce();
-        ros::Duration(0.001).sleep();
+        snr::spin_some();
+        snr::sleep_clock(0.001);
       }
 
       readGivenWps();
@@ -95,7 +95,7 @@ namespace ego_planner
   {
     if (waypoint_num_ <= 0)
     {
-      ROS_ERROR("Wrong waypoint_num_ = %d", waypoint_num_);
+      SNR_ERROR("Wrong waypoint_num_ = %d", waypoint_num_);
       return;
     }
 
@@ -116,7 +116,7 @@ namespace ego_planner
     for (size_t i = 0; i < (size_t)waypoint_num_; i++)
     {
       visualization_->displayGoalPoint(wps_[i], Eigen::Vector4d(0, 0.5, 0.5, 1), 0.3, i);
-      ros::Duration(0.001).sleep();
+      snr::sleep_clock(0.001);
     }
 
     // plan first global waypoint
@@ -197,63 +197,63 @@ namespace ego_planner
     }
     else
     {
-      ROS_ERROR("Unable to generate global trajectory!");
+      SNR_ERROR("Unable to generate global trajectory!");
     }
   }
 
-  void EGOReplanFSM::triggerCallback(const geometry_msgs::PoseStampedPtr &msg)
+  void EGOReplanFSM::triggerCallback(const geometry_msgs::msg::PoseStamped& msg)
   {
     have_trigger_ = true;
-    ROS_INFO("[EGO] Triggered!");
+    SNR_INFO("[EGO] Triggered!");
     init_pt_ = odom_pos_;
   }
 
-  void EGOReplanFSM::waypointCallback(const geometry_msgs::PoseStampedPtr &msg)
+  void EGOReplanFSM::waypointCallback(const geometry_msgs::msg::PoseStamped& msg)
   {
-    if (msg->pose.position.z < -0.1)
+    if (msg.pose.position.z < -0.1)
       return;
 
-    ROS_INFO("[EGO] New waypoint received");
+    SNR_INFO("[EGO] New waypoint received");
     // trigger_ = true;
     init_pt_ = odom_pos_;
 
     // Plan to the waypoint's own height (the exploration altitude), not a
     // fixed 1 m: a ground robot's waypoints are at its body height.
-    Eigen::Vector3d end_wp(msg->pose.position.x, msg->pose.position.y, msg->pose.position.z);
+    Eigen::Vector3d end_wp(msg.pose.position.x, msg.pose.position.y, msg.pose.position.z);
 
     planNextWaypoint(end_wp);
   }
 
-  void EGOReplanFSM::odometryCallback(const nav_msgs::OdometryConstPtr &msg)
+  void EGOReplanFSM::odometryCallback(const nav_msgs::msg::Odometry& msg)
   {
-    odom_pos_(0) = msg->pose.pose.position.x;
-    odom_pos_(1) = msg->pose.pose.position.y;
-    odom_pos_(2) = msg->pose.pose.position.z;
+    odom_pos_(0) = msg.pose.pose.position.x;
+    odom_pos_(1) = msg.pose.pose.position.y;
+    odom_pos_(2) = msg.pose.pose.position.z;
 
-    odom_vel_(0) = msg->twist.twist.linear.x;
-    odom_vel_(1) = msg->twist.twist.linear.y;
-    odom_vel_(2) = msg->twist.twist.linear.z;
+    odom_vel_(0) = msg.twist.twist.linear.x;
+    odom_vel_(1) = msg.twist.twist.linear.y;
+    odom_vel_(2) = msg.twist.twist.linear.z;
 
     //odom_acc_ = estimateAcc( msg );
 
-    odom_orient_.w() = msg->pose.pose.orientation.w;
-    odom_orient_.x() = msg->pose.pose.orientation.x;
-    odom_orient_.y() = msg->pose.pose.orientation.y;
-    odom_orient_.z() = msg->pose.pose.orientation.z;
+    odom_orient_.w() = msg.pose.pose.orientation.w;
+    odom_orient_.x() = msg.pose.pose.orientation.x;
+    odom_orient_.y() = msg.pose.pose.orientation.y;
+    odom_orient_.z() = msg.pose.pose.orientation.z;
 
     have_odom_ = true;
   }
 
-  void EGOReplanFSM::BroadcastBsplineCallback(const traj_utils::BsplinePtr &msg)
+  void EGOReplanFSM::BroadcastBsplineCallback(const traj_utils::msg::Bspline& msg)
   {
-    size_t id = msg->drone_id;
+    size_t id = msg.drone_id;
     if ((int)id == planner_manager_->pp_.drone_id)
       return;
 
-    if (abs((ros::Time::now() - msg->start_time).toSec()) > 0.25)
+    if (abs((snr::now() - msg.start_time).seconds()) > 0.25)
     {
-      ROS_ERROR("Time difference is too large! Local - Remote Agent %d = %fs",
-                msg->drone_id, (ros::Time::now() - msg->start_time).toSec());
+      SNR_ERROR("Time difference is too large! Local - Remote Agent %d = %fs",
+                msg.drone_id, (snr::now() - msg.start_time).seconds());
       return;
     }
 
@@ -269,9 +269,9 @@ namespace ego_planner
     }
 
     /* Test distance to the agent */
-    Eigen::Vector3d cp0(msg->pos_pts[0].x, msg->pos_pts[0].y, msg->pos_pts[0].z);
-    Eigen::Vector3d cp1(msg->pos_pts[1].x, msg->pos_pts[1].y, msg->pos_pts[1].z);
-    Eigen::Vector3d cp2(msg->pos_pts[2].x, msg->pos_pts[2].y, msg->pos_pts[2].z);
+    Eigen::Vector3d cp0(msg.pos_pts[0].x, msg.pos_pts[0].y, msg.pos_pts[0].z);
+    Eigen::Vector3d cp1(msg.pos_pts[1].x, msg.pos_pts[1].y, msg.pos_pts[1].z);
+    Eigen::Vector3d cp2(msg.pos_pts[2].x, msg.pos_pts[2].y, msg.pos_pts[2].z);
     Eigen::Vector3d swarm_start_pt = (cp0 + 4 * cp1 + cp2) / 6;
     if ((swarm_start_pt - odom_pos_).norm() > planning_horizen_ * 4.0f / 3.0f)
     {
@@ -280,39 +280,39 @@ namespace ego_planner
     }
 
     /* Store data */
-    Eigen::MatrixXd pos_pts(3, msg->pos_pts.size());
-    Eigen::VectorXd knots(msg->knots.size());
-    for (size_t j = 0; j < msg->knots.size(); ++j)
+    Eigen::MatrixXd pos_pts(3, msg.pos_pts.size());
+    Eigen::VectorXd knots(msg.knots.size());
+    for (size_t j = 0; j < msg.knots.size(); ++j)
     {
-      knots(j) = msg->knots[j];
+      knots(j) = msg.knots[j];
     }
-    for (size_t j = 0; j < msg->pos_pts.size(); ++j)
+    for (size_t j = 0; j < msg.pos_pts.size(); ++j)
     {
-      pos_pts(0, j) = msg->pos_pts[j].x;
-      pos_pts(1, j) = msg->pos_pts[j].y;
-      pos_pts(2, j) = msg->pos_pts[j].z;
+      pos_pts(0, j) = msg.pos_pts[j].x;
+      pos_pts(1, j) = msg.pos_pts[j].y;
+      pos_pts(2, j) = msg.pos_pts[j].z;
     }
 
     planner_manager_->swarm_trajs_buf_[id].drone_id = id;
 
-    if (msg->order % 2)
+    if (msg.order % 2)
     {
-      double cutback = (double)msg->order / 2 + 1.5;
-      planner_manager_->swarm_trajs_buf_[id].duration_ = msg->knots[msg->knots.size() - ceil(cutback)];
+      double cutback = (double)msg.order / 2 + 1.5;
+      planner_manager_->swarm_trajs_buf_[id].duration_ = msg.knots[msg.knots.size() - ceil(cutback)];
     }
     else
     {
-      double cutback = (double)msg->order / 2 + 1.5;
-      planner_manager_->swarm_trajs_buf_[id].duration_ = (msg->knots[msg->knots.size() - floor(cutback)] + msg->knots[msg->knots.size() - ceil(cutback)]) / 2;
+      double cutback = (double)msg.order / 2 + 1.5;
+      planner_manager_->swarm_trajs_buf_[id].duration_ = (msg.knots[msg.knots.size() - floor(cutback)] + msg.knots[msg.knots.size() - ceil(cutback)]) / 2;
     }
 
-    UniformBspline pos_traj(pos_pts, msg->order, msg->knots[1] - msg->knots[0]);
+    UniformBspline pos_traj(pos_pts, msg.order, msg.knots[1] - msg.knots[0]);
     pos_traj.setKnot(knots);
     planner_manager_->swarm_trajs_buf_[id].position_traj_ = pos_traj;
 
     planner_manager_->swarm_trajs_buf_[id].start_pos_ = planner_manager_->swarm_trajs_buf_[id].position_traj_.evaluateDeBoorT(0);
 
-    planner_manager_->swarm_trajs_buf_[id].start_time_ = msg->start_time;
+    planner_manager_->swarm_trajs_buf_[id].start_time_ = msg.start_time;
     // planner_manager_->swarm_trajs_buf_[id].start_time_ = ros::Time::now(); // Un-reliable time sync
 
     /* Check Collision */
@@ -322,42 +322,42 @@ namespace ego_planner
     }
   }
 
-  void EGOReplanFSM::swarmTrajsCallback(const traj_utils::MultiBsplinesPtr &msg)
+  void EGOReplanFSM::swarmTrajsCallback(const traj_utils::msg::MultiBsplines& msg)
   {
 
     multi_bspline_msgs_buf_.traj.clear();
-    multi_bspline_msgs_buf_ = *msg;
+    multi_bspline_msgs_buf_ = msg;
 
     // cout << "\033[45;33mmulti_bspline_msgs_buf.drone_id_from=" << multi_bspline_msgs_buf_.drone_id_from << " multi_bspline_msgs_buf_.traj.size()=" << multi_bspline_msgs_buf_.traj.size() << "\033[0m" << endl;
 
     if (!have_odom_)
     {
-      ROS_ERROR("swarmTrajsCallback(): no odom!, return.");
+      SNR_ERROR("swarmTrajsCallback(): no odom!, return.");
       return;
     }
 
-    if ((int)msg->traj.size() != msg->drone_id_from + 1) // drone_id must start from 0
+    if ((int)msg.traj.size() != msg.drone_id_from + 1) // drone_id must start from 0
     {
-      ROS_ERROR("Wrong trajectory size! msg->traj.size()=%d, msg->drone_id_from+1=%d", (int)msg->traj.size(), msg->drone_id_from + 1);
+      SNR_ERROR("Wrong trajectory size! msg.traj.size()=%d, msg.drone_id_from+1=%d", (int)msg.traj.size(), msg.drone_id_from + 1);
       return;
     }
 
-    if (msg->traj[0].order != 3) // only support B-spline order equals 3.
+    if (msg.traj[0].order != 3) // only support B-spline order equals 3.
     {
-      ROS_ERROR("Only support B-spline order equals 3.");
+      SNR_ERROR("Only support B-spline order equals 3.");
       return;
     }
 
     // Step 1. receive the trajectories
     planner_manager_->swarm_trajs_buf_.clear();
-    planner_manager_->swarm_trajs_buf_.resize(msg->traj.size());
+    planner_manager_->swarm_trajs_buf_.resize(msg.traj.size());
 
-    for (size_t i = 0; i < msg->traj.size(); i++)
+    for (size_t i = 0; i < msg.traj.size(); i++)
     {
 
-      Eigen::Vector3d cp0(msg->traj[i].pos_pts[0].x, msg->traj[i].pos_pts[0].y, msg->traj[i].pos_pts[0].z);
-      Eigen::Vector3d cp1(msg->traj[i].pos_pts[1].x, msg->traj[i].pos_pts[1].y, msg->traj[i].pos_pts[1].z);
-      Eigen::Vector3d cp2(msg->traj[i].pos_pts[2].x, msg->traj[i].pos_pts[2].y, msg->traj[i].pos_pts[2].z);
+      Eigen::Vector3d cp0(msg.traj[i].pos_pts[0].x, msg.traj[i].pos_pts[0].y, msg.traj[i].pos_pts[0].z);
+      Eigen::Vector3d cp1(msg.traj[i].pos_pts[1].x, msg.traj[i].pos_pts[1].y, msg.traj[i].pos_pts[1].z);
+      Eigen::Vector3d cp2(msg.traj[i].pos_pts[2].x, msg.traj[i].pos_pts[2].y, msg.traj[i].pos_pts[2].z);
       Eigen::Vector3d swarm_start_pt = (cp0 + 4 * cp1 + cp2) / 6;
       if ((swarm_start_pt - odom_pos_).norm() > planning_horizen_ * 4.0f / 3.0f)
       {
@@ -365,40 +365,40 @@ namespace ego_planner
         continue;
       }
 
-      Eigen::MatrixXd pos_pts(3, msg->traj[i].pos_pts.size());
-      Eigen::VectorXd knots(msg->traj[i].knots.size());
-      for (size_t j = 0; j < msg->traj[i].knots.size(); ++j)
+      Eigen::MatrixXd pos_pts(3, msg.traj[i].pos_pts.size());
+      Eigen::VectorXd knots(msg.traj[i].knots.size());
+      for (size_t j = 0; j < msg.traj[i].knots.size(); ++j)
       {
-        knots(j) = msg->traj[i].knots[j];
+        knots(j) = msg.traj[i].knots[j];
       }
-      for (size_t j = 0; j < msg->traj[i].pos_pts.size(); ++j)
+      for (size_t j = 0; j < msg.traj[i].pos_pts.size(); ++j)
       {
-        pos_pts(0, j) = msg->traj[i].pos_pts[j].x;
-        pos_pts(1, j) = msg->traj[i].pos_pts[j].y;
-        pos_pts(2, j) = msg->traj[i].pos_pts[j].z;
+        pos_pts(0, j) = msg.traj[i].pos_pts[j].x;
+        pos_pts(1, j) = msg.traj[i].pos_pts[j].y;
+        pos_pts(2, j) = msg.traj[i].pos_pts[j].z;
       }
 
       planner_manager_->swarm_trajs_buf_[i].drone_id = i;
 
-      if (msg->traj[i].order % 2)
+      if (msg.traj[i].order % 2)
       {
-        double cutback = (double)msg->traj[i].order / 2 + 1.5;
-        planner_manager_->swarm_trajs_buf_[i].duration_ = msg->traj[i].knots[msg->traj[i].knots.size() - ceil(cutback)];
+        double cutback = (double)msg.traj[i].order / 2 + 1.5;
+        planner_manager_->swarm_trajs_buf_[i].duration_ = msg.traj[i].knots[msg.traj[i].knots.size() - ceil(cutback)];
       }
       else
       {
-        double cutback = (double)msg->traj[i].order / 2 + 1.5;
-        planner_manager_->swarm_trajs_buf_[i].duration_ = (msg->traj[i].knots[msg->traj[i].knots.size() - floor(cutback)] + msg->traj[i].knots[msg->traj[i].knots.size() - ceil(cutback)]) / 2;
+        double cutback = (double)msg.traj[i].order / 2 + 1.5;
+        planner_manager_->swarm_trajs_buf_[i].duration_ = (msg.traj[i].knots[msg.traj[i].knots.size() - floor(cutback)] + msg.traj[i].knots[msg.traj[i].knots.size() - ceil(cutback)]) / 2;
       }
 
       // planner_manager_->swarm_trajs_buf_[i].position_traj_ =
-      UniformBspline pos_traj(pos_pts, msg->traj[i].order, msg->traj[i].knots[1] - msg->traj[i].knots[0]);
+      UniformBspline pos_traj(pos_pts, msg.traj[i].order, msg.traj[i].knots[1] - msg.traj[i].knots[0]);
       pos_traj.setKnot(knots);
       planner_manager_->swarm_trajs_buf_[i].position_traj_ = pos_traj;
 
       planner_manager_->swarm_trajs_buf_[i].start_pos_ = planner_manager_->swarm_trajs_buf_[i].position_traj_.evaluateDeBoorT(0);
 
-      planner_manager_->swarm_trajs_buf_[i].start_time_ = msg->traj[i].start_time;
+      planner_manager_->swarm_trajs_buf_[i].start_time_ = msg.traj[i].start_time;
     }
 
     have_recv_pre_agent_ = true;
@@ -419,7 +419,7 @@ namespace ego_planner
     // Throttle FSM state change logging to reduce verbosity
     static int state_change_count = 0;
     if (++state_change_count % 10 == 0) {  // Log every 10th state change
-      ROS_DEBUG("[EGO FSM]: %s -> %s", state_str[pre_s].c_str(), state_str[int(new_state)].c_str());
+      SNR_DEBUG("[EGO FSM]: %s -> %s", state_str[pre_s].c_str(), state_str[int(new_state)].c_str());
     }
   }
 
@@ -432,10 +432,10 @@ namespace ego_planner
   {
     static string state_str[8] = {"INIT", "WAIT_TARGET", "GEN_NEW_TRAJ", "REPLAN_TRAJ", "EXEC_TRAJ", "EMERGENCY_STOP", "SEQUENTIAL_START"};
 
-    ROS_DEBUG("[EGO FSM]: state: %s", state_str[int(exec_state_)].c_str());
+    SNR_DEBUG("[EGO FSM]: state: %s", state_str[int(exec_state_)].c_str());
   }
 
-  void EGOReplanFSM::execFSMCallback(const ros::TimerEvent &e)
+  void EGOReplanFSM::execFSMCallback()
   {
     exec_timer_.stop(); // To avoid blockage
 
@@ -445,9 +445,9 @@ namespace ego_planner
     {
       printFSMExecState();
       if (!have_odom_)
-        ROS_INFO("[EGO FSM]: no odom.");
+        SNR_INFO("[EGO FSM]: no odom.");
       if (!have_target_)
-        ROS_DEBUG("[EGO FSM]: waiting for goal or trigger.");
+        SNR_DEBUG("[EGO FSM]: waiting for goal or trigger.");
       fsm_num = 0;
     }
 
@@ -499,13 +499,13 @@ namespace ego_planner
           }
           else
           {
-            ROS_ERROR("Failed to generate the first trajectory!!!");
+            SNR_ERROR("Failed to generate the first trajectory!!!");
             changeFSMExecState(SEQUENTIAL_START, "FSM");
           }
         }
         else
         {
-          ROS_ERROR("No odom or no target! have_odom_=%d, have_target_=%d", have_odom_, have_target_);
+          SNR_ERROR("No odom or no target! have_odom_=%d, have_target_=%d", have_odom_, have_target_);
         }
       }
 
@@ -553,8 +553,8 @@ namespace ego_planner
     {
       /* determine if need to replan */
       LocalTrajData *info = &planner_manager_->local_data_;
-      ros::Time time_now = ros::Time::now();
-      double t_cur = (time_now - info->start_time_).toSec();
+      snr::Time time_now = snr::now();
+      double t_cur = (time_now - info->start_time_).seconds();
       t_cur = min(info->duration_, t_cur);
 
       Eigen::Vector3d pos = info->position_traj_.evaluateDeBoorT(t_cur);
@@ -615,7 +615,7 @@ namespace ego_planner
     }
     }
 
-    data_disp_.header.stamp = ros::Time::now();
+    data_disp_.header.stamp = snr::now();
     data_disp_pub_.publish(data_disp_);
 
   force_return:;
@@ -648,8 +648,8 @@ namespace ego_planner
   {
 
     LocalTrajData *info = &planner_manager_->local_data_;
-    ros::Time time_now = ros::Time::now();
-    double t_cur = (time_now - info->start_time_).toSec();
+    snr::Time time_now = snr::now();
+    double t_cur = (time_now - info->start_time_).seconds();
 
     //cout << "info->velocity_traj_=" << info->velocity_traj_.get_control_points() << endl;
 
@@ -681,29 +681,29 @@ namespace ego_planner
     return true;
   }
 
-  void EGOReplanFSM::checkCollisionCallback(const ros::TimerEvent &e)
+  void EGOReplanFSM::checkCollisionCallback()
   {
 
     LocalTrajData *info = &planner_manager_->local_data_;
     auto map = planner_manager_->grid_map_;
 
-    if (exec_state_ == WAIT_TARGET || info->start_time_.toSec() < 1e-5)
+    if (exec_state_ == WAIT_TARGET || info->start_time_.seconds() < 1e-5)
       return;
 
     /* ---------- check lost of depth ---------- */
     if (map->getOdomDepthTimeout())
     {
-      ROS_ERROR("Depth Lost! EMERGENCY_STOP");
+      SNR_ERROR("Depth Lost! EMERGENCY_STOP");
       enable_fail_safe_ = false;
       changeFSMExecState(EMERGENCY_STOP, "SAFETY");
     }
 
     /* ---------- check trajectory ---------- */
     constexpr double time_step = 0.01;
-    double t_cur = (ros::Time::now() - info->start_time_).toSec();
+    double t_cur = (snr::now() - info->start_time_).seconds();
     Eigen::Vector3d p_cur = info->position_traj_.evaluateDeBoorT(t_cur);
     const double CLEARANCE = 1.0 * planner_manager_->getSwarmClearance();
-    double t_cur_global = ros::Time::now().toSec();
+    double t_cur_global = snr::now().seconds();
     double t_2_3 = info->duration_ * 2 / 3;
     for (double t = t_cur; t < info->duration_; t += time_step)
     {
@@ -720,7 +720,7 @@ namespace ego_planner
           continue;
         }
 
-        double t_X = t_cur_global - planner_manager_->swarm_trajs_buf_.at(id).start_time_.toSec();
+        double t_X = t_cur_global - planner_manager_->swarm_trajs_buf_.at(id).start_time_.seconds();
         Eigen::Vector3d swarm_pridicted = planner_manager_->swarm_trajs_buf_.at(id).position_traj_.evaluateDeBoorT(t_X);
         double dist = (p_cur - swarm_pridicted).norm();
 
@@ -744,7 +744,7 @@ namespace ego_planner
         {
           if (t - t_cur < emergency_time_) // 0.8s of emergency time
           {
-            ROS_WARN("Suddenly discovered obstacles. emergency stop! time=%f", t - t_cur);
+            SNR_WARN("Suddenly discovered obstacles. emergency stop! time=%f", t - t_cur);
             changeFSMExecState(EMERGENCY_STOP, "SAFETY");
           }
           else
@@ -768,14 +768,14 @@ namespace ego_planner
         planner_manager_->reboundReplan(start_pt_, start_vel_, start_acc_, local_target_pt_, local_target_vel_, (have_new_target_ || flag_use_poly_init), flag_randomPolyTraj);
     have_new_target_ = false;
 
-    ROS_DEBUG("refine_success=%d", plan_and_refine_success);
+    SNR_DEBUG("refine_success=%d", plan_and_refine_success);
 
     if (plan_and_refine_success)
     {
 
       auto info = &planner_manager_->local_data_;
 
-      traj_utils::Bspline bspline;
+      traj_utils::msg::Bspline bspline;
       bspline.order = 3;
       bspline.start_time = info->start_time_;
       bspline.traj_id = info->traj_id_;
@@ -784,7 +784,7 @@ namespace ego_planner
       bspline.pos_pts.reserve(pos_pts.cols());
       for (int i = 0; i < pos_pts.cols(); ++i)
       {
-        geometry_msgs::Point pt;
+        geometry_msgs::msg::Point pt;
         pt.x = pos_pts(0, i);
         pt.y = pos_pts(1, i);
         pt.z = pos_pts(2, i);
@@ -815,7 +815,7 @@ namespace ego_planner
   {
     auto info = &planner_manager_->local_data_;
 
-    traj_utils::Bspline bspline;
+    traj_utils::msg::Bspline bspline;
     bspline.order = 3;
     bspline.start_time = info->start_time_;
     bspline.drone_id = planner_manager_->pp_.drone_id;
@@ -825,7 +825,7 @@ namespace ego_planner
     bspline.pos_pts.reserve(pos_pts.cols());
     for (int i = 0; i < pos_pts.cols(); ++i)
     {
-      geometry_msgs::Point pt;
+      geometry_msgs::msg::Point pt;
       pt.x = pos_pts(0, i);
       pt.y = pos_pts(1, i);
       pt.z = pos_pts(2, i);
@@ -853,7 +853,7 @@ namespace ego_planner
       }
       else
       {
-        ROS_ERROR("Wrong traj nums and drone_id pair!!! traj.size()=%d, drone_id=%d", (int)multi_bspline_msgs_buf_.traj.size(), planner_manager_->pp_.drone_id);
+        SNR_ERROR("Wrong traj nums and drone_id pair!!! traj.size()=%d, drone_id=%d", (int)multi_bspline_msgs_buf_.traj.size(), planner_manager_->pp_.drone_id);
         // return plan_and_refine_success;
       }
       swarm_trajs_pub_.publish(multi_bspline_msgs_buf_);
@@ -870,7 +870,7 @@ namespace ego_planner
     auto info = &planner_manager_->local_data_;
 
     /* publish traj */
-    traj_utils::Bspline bspline;
+    traj_utils::msg::Bspline bspline;
     bspline.order = 3;
     bspline.start_time = info->start_time_;
     bspline.traj_id = info->traj_id_;
@@ -879,7 +879,7 @@ namespace ego_planner
     bspline.pos_pts.reserve(pos_pts.cols());
     for (int i = 0; i < pos_pts.cols(); ++i)
     {
-      geometry_msgs::Point pt;
+      geometry_msgs::msg::Point pt;
       pt.x = pos_pts(0, i);
       pt.y = pos_pts(1, i);
       pt.z = pos_pts(2, i);
@@ -920,7 +920,7 @@ namespace ego_planner
           {
             pos_t = pos_t_temp;
             dist = (pos_t - start_pt_).norm();
-            ROS_DEBUG("Escape conor case \"getLocalTarget\"");
+            SNR_DEBUG("Escape conor case \"getLocalTarget\"");
             break;
           }
         }

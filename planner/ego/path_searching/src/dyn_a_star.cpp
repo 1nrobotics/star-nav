@@ -120,7 +120,7 @@ bool AStar::ConvertToIndexAndAdjustStartEndPoints(Vector3d start_pt, Vector3d en
 
 bool AStar::AstarSearch(const double step_size, Vector3d start_pt, Vector3d end_pt)
 {
-    ros::Time time_1 = ros::Time::now();
+    snr::Time time_1 = snr::now();
     ++rounds_;
 
     step_size_ = step_size;
@@ -130,7 +130,7 @@ bool AStar::AstarSearch(const double step_size, Vector3d start_pt, Vector3d end_
     Vector3i start_idx, end_idx;
     if (!ConvertToIndexAndAdjustStartEndPoints(start_pt, end_pt, start_idx, end_idx))
     {
-        ROS_ERROR("Unable to handle the initial or end point, force return!");
+        SNR_ERROR("Unable to handle the initial or end point, force return!");
         return false;
     }
 
@@ -232,18 +232,18 @@ bool AStar::AstarSearch(const double step_size, Vector3d start_pt, Vector3d end_
                         neighborPtr->fScore = tentative_gScore + getHeu(neighborPtr, endPtr);
                     }
                 }
-        ros::Time time_2 = ros::Time::now();
-        if ((time_2 - time_1).toSec() > 0.2)
+        snr::Time time_2 = snr::now();
+        if ((time_2 - time_1).seconds() > 0.2)
         {
-            ROS_WARN("Failed in A star path searching !!! 0.2 seconds time limit exceeded.");
+            SNR_WARN("Failed in A star path searching !!! 0.2 seconds time limit exceeded.");
             return false;
         }
     }
 
-    ros::Time time_2 = ros::Time::now();
+    snr::Time time_2 = snr::now();
 
-    if ((time_2 - time_1).toSec() > 0.1)
-        ROS_WARN("Time consume in A star path finding is %.3fs, iter=%d", (time_2 - time_1).toSec(), num_iter);
+    if ((time_2 - time_1).seconds() > 0.1)
+        SNR_WARN("Time consume in A star path finding is %.3fs, iter=%d", (time_2 - time_1).seconds(), num_iter);
 
     return false;
 }

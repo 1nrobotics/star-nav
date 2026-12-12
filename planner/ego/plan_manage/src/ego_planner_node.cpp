@@ -1,5 +1,5 @@
-#include <ros/ros.h>
-#include <visualization_msgs/Marker.h>
+#include <star_nav_ros/ros.h>
+#include <visualization_msgs/msg/marker.hpp>
 
 #include <plan_manage/ego_replan_fsm.h>
 
@@ -8,15 +8,15 @@ using namespace ego_planner;
 int main(int argc, char **argv)
 {
 
-  ros::init(argc, argv, "ego_planner_node");
-  ros::NodeHandle nh("~");
+  snr::init(argc, argv, "ego_planner_node");
+  snr::Node nh("~");
 
   EGOReplanFSM rebo_replan;
 
   rebo_replan.init(nh);
 
   // ros::Duration(1.0).sleep();
-  ros::spin();
+  snr::spin();
 
   return 0;
 }

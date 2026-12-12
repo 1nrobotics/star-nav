@@ -213,7 +213,8 @@ roslaunch star_nav_bringup exploration_sim.launch exploration_width:=12 explorat
 
 The kinematic simulator draws a new forest on every run and logs its seed
 (`seed=N`); pass `map_seed:=N` to fly the same forest again. The spawn point is
-always kept clear of obstacles.
+kept clear of pillars, but not of the forest's rings
+([QUADROTOR.md](QUADROTOR.md#planner-faults)).
 
 ### 3. Trigger waypoint exploration
 
@@ -268,7 +269,8 @@ rostopic echo /move_base_simple/goal
 ### RViz does not appear
 
 - Confirm the shell has a display (`echo $DISPLAY`); over SSH, RViz needs X
-  forwarding.
+  forwarding. Under ROS 2 it is rviz2, from the container:
+  [ROS2.md](ROS2.md#watch-it-run).
 - Leave out `use_rviz:=true` first to validate the rest of the stack. The
   MuJoCo simulator's browser view (http://localhost:8080) needs no display.
 

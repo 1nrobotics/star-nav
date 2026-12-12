@@ -94,6 +94,10 @@ roslaunch star_nav_bringup exploration_lite3.launch use_rviz:=true   # house, li
 Trigger exploration as above; `world:=forest` walks the pillar forest. See
 [QUADRUPED.md](QUADRUPED.md).
 
+`planner:=lite` walks it with the lite planner instead: Star Nav's own small
+planner, which needs no paths and also runs under ROS 2
+([planner/lite/README.md](../planner/lite/README.md)).
+
 ## Humanoid (Booster T1) in MuJoCo
 
 ```bash
@@ -152,6 +156,7 @@ roslaunch star_nav_bringup exploration_mujoco.launch explore:=frontier # no wayp
 # legged: the walking robots
 roslaunch star_nav_bringup exploration_lite3.launch use_rviz:=true   # Lite3 quadruped (setup_mujoco_env.sh --lite3)
 rostest star_nav_bringup lite3_smoke.test                            # end-to-end test, Lite3 in the house
+roslaunch star_nav_bringup exploration_lite3.launch planner:=lite    # the same robot with the lite planner (ROS 1 and ROS 2)
 roslaunch star_nav_bringup exploration_lite3.launch explore:=frontier # no waypoints: the Lite3 maps the house itself
 roslaunch star_nav_bringup exploration_t1.launch use_rviz:=true      # T1 humanoid (setup_mujoco_env.sh --t1)
 rostest star_nav_bringup t1_smoke.test                               # end-to-end test, T1 in the house
@@ -162,20 +167,26 @@ roslaunch star_nav_console console.launch
 ./scripts/run_local_tests.sh
 ```
 
+Every robot and the console also run under ROS 2 Humble, from the same
+launch files (`ros2 launch star_nav_bringup exploration_lite3.launch.py`),
+with RViz as rviz2 (`use_rviz:=true`): [ROS2.md](ROS2.md).
+
 ## Repository layout
 
 - `star_nav_bringup/`: launch files, RViz config and the simulation smoke tests
 - `mujoco_sim/`: standalone MuJoCo simulator for the quadrotor, the Lite3 quadruped and the T1 humanoid (Python, no ROS)
 - `mujoco_bridge/`: ROS bridge between `mujoco_sim` and the planning stack
 - `star_nav_console/`: the operator's console, a web page and a gRPC service: start the mission, send waypoints, watch the robot and its camera, drive it ([CONSOLE.md](CONSOLE.md))
-- `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD), and the exploration manager. They sit behind one interface: [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)
+- `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD; `lite/`: the lite planner, a small one of our own for a robot on the floor, which runs under ROS 1 and ROS 2, MIT), and the exploration manager. They sit behind one interface: [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)
 - `utils/`: shared ROS messages and utilities; and, for the quadrotor only, its lightweight simulator (`utils/uav_simulator/`: the random forest, the forest's points near the vehicle as its sensor, a vehicle that follows the planner exactly, and the RViz marker node) and the RViz panel that starts its exploration (`utils/rviz_gcs_plugin/`). The walking robots use neither
-- `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests
+- `utils/star_nav_ros/`: what lets one file serve ROS 1 and ROS 2: the calls the C++ nodes make of ROS, on roscpp and on rclcpp, and the reader that starts the ROS 1 launch and test files under ROS 2 ([ROS2.md](ROS2.md))
+- `scripts/`: helper scripts: simulator setup, the mission trigger, the local tests, and the ROS 2 container (`scripts/ros2/`)
 - `skills/`: task guides for coding agents and contributors, with the scripts their steps run ([skills/README.md](../skills/README.md))
 - `site/`: project page, published to GitHub Pages by `.github/workflows/pages.yml`
 
 ## Documentation
 
+- [Architecture: the layers, their topics, one source for ROS 1 and ROS 2](ARCHITECTURE.md)
 - [Simulation Guide](SIMULATION.md)
 - [Operator's console: web page and gRPC](CONSOLE.md)
 - [Testing: procedure and what a step must show](TESTING.md)
@@ -184,6 +195,7 @@ roslaunch star_nav_console console.launch
 - [Quadruped (Lite3): development status](QUADRUPED.md)
 - [Humanoid (T1): development status](HUMANOID.md)
 - [Planner interface: one planner per kind of robot](PLANNER_INTERFACE.md)
+- [ROS 2: what runs, how, and how one source serves both](ROS2.md)
 - [Planning for ground robots: survey notes](GROUND_PLANNING.md)
 - [MuJoCo simulator: architecture](SIM_ARCHITECTURE.md)
 - [Hardware Guide](HARDWARE.md)

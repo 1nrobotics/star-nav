@@ -1,0 +1,73 @@
+<launch>
+    <!-- Planner backend "lite": Star Nav's own planner for a walking robot
+         (planner/lite/, package star_nav_lite), one Python node that runs
+         under ROS 1 and ROS 2. Included by planner.xml with all of its
+         arguments; the ones this backend uses are declared below
+         (docs/PLANNER_INTERFACE.md).
+
+           lidar scans (world frame), odometry, goal -> lite_nav -> /cmd_vel
+           /cmd_vel_manual                           -> lite_nav -> /cmd_vel
+
+         It keeps a height map of the floor, finds a route on it (A*) and
+         steers the robot along it with a body-frame velocity, which the
+         simulator's bridge passes to the robot's walking policy. Nothing to
+         download and nothing to compile. See planner/lite/README.md. -->
+    <arg name="drone_id"/>
+    <!-- Topics, without their /drone_<id>_ prefix -->
+    <arg name="odom_topic"/>
+    <arg name="cloud_topic"/>
+    <!-- Lidar only: it takes scans, not depth images. sensor:=depth stops
+         the launch with a KeyError naming lite:depth. -->
+    <arg name="sensor"/>
+    <arg name="sensor_checked" value="$(eval {'lite:lidar': True}['lite:' + arg('sensor')])"/>
+    <!-- Forward speed (m/s) the robot is sent -->
+    <arg name="max_vel"/>
+    <arg name="max_acc"/>
+    <!-- Lidar points higher than this above the ground are overhead -->
+    <arg name="robot_height"/>
+    <!-- The box around the robot, and how close to an obstacle its route
+         may pass -->
+    <arg name="robot_length"/>
+    <arg name="robot_width"/>
+    <arg name="robot_radius"/>
+    <!-- The highest step the robot walks up: what rises more is an obstacle -->
+    <arg name="lite_max_step"/>
+    <!-- Before a turn on the spot the robot steps to where its centre is
+         this far from every obstacle. 0: it turns where it stands -->
+    <arg name="lite_turn_room"/>
+    <!-- The slowest the robot is sent to walk (m/s): above the speed below
+         which its walking policy stands still -->
+    <arg name="lite_min_vel"/>
+    <!-- The grid of the height map -->
+    <arg name="map_size_x"/>
+    <arg name="map_size_y"/>
+
+    <param name="/planner/command" value="velocity"/>
+
+    <node pkg="star_nav_lite" type="lite_nav_node.py" name="lite_nav" output="screen" required="true">
+        <remap from="odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
+        <remap from="cloud" to="/drone_$(arg drone_id)_$(arg cloud_topic)"/>
+        <remap from="goal" to="/move_base_simple/goal"/>
+        <remap from="cmd_vel" to="/cmd_vel"/>
+        <remap from="cmd_manual" to="/cmd_vel_manual"/>
+        <remap from="manual_blocked" to="/cmd_vel_manual/blocked"/>
+        <!-- The topic the simulator's viewer, RViz and the trace recorder
+             take a legged robot's route from, whichever planner made it -->
+        <remap from="route" to="/cmu_route"/>
+        <param name="frame" value="world"/>
+        <param name="robot_length" value="$(arg robot_length)"/>
+        <param name="robot_width" value="$(arg robot_width)"/>
+        <param name="robot_height" value="$(arg robot_height)"/>
+        <param name="robot_radius" value="$(arg robot_radius)"/>
+        <param name="max_step" value="$(arg lite_max_step)"/>
+        <param name="turn_room" value="$(arg lite_turn_room)"/>
+        <param name="max_vel" value="$(arg max_vel)"/>
+        <param name="min_vel" value="$(arg lite_min_vel)"/>
+        <param name="max_acc" value="$(arg max_acc)"/>
+        <param name="map_size_x" value="$(arg map_size_x)"/>
+        <param name="map_size_y" value="$(arg map_size_y)"/>
+        <!-- Where there is room the route stays this far from obstacles:
+             what the cmu backend's router keeps -->
+        <param name="clearance" value="$(eval arg('robot_radius') + 0.3)"/>
+    </node>
+</launch>

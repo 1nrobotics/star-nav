@@ -23,7 +23,8 @@
     <test test-name="console_sim_smoke" pkg="star_nav_console" type="console_smoke_test.py" time-limit="300.0">
         <param name="grpc_address" value="127.0.0.1:$(arg grpc_port)"/>
         <param name="web_address" value="127.0.0.1:$(arg web_port)"/>
+        <param name="proto" value="$(find star_nav_console)/proto/console.proto"/>
         <!-- Back to the start, then up and aside -->
-        <rosparam param="route">[[0.0, 0.0, 1.0], [0.8, 0.8, 1.5]]</rosparam>
+        <param name="route" value="0.0 0.0 1.0; 0.8 0.8 1.5"/>
     </test>
 </launch>

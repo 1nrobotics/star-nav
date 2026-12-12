@@ -2,24 +2,21 @@
 #include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <ros/ros.h>
+#include <star_nav_ros/ros.h>
 
-#include <message_filters/subscriber.h>
-#include <message_filters/synchronizer.h>
-#include <message_filters/sync_policies/approximate_time.h>
 
-#include <std_msgs/Bool.h>
-#include <std_msgs/Float32.h>
-#include <nav_msgs/Path.h>
-#include <nav_msgs/Odometry.h>
-#include <geometry_msgs/PointStamped.h>
-#include <geometry_msgs/PolygonStamped.h>
-#include <sensor_msgs/Imu.h>
-#include <sensor_msgs/PointCloud2.h>
-#include <sensor_msgs/Joy.h>
+#include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/float32.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <geometry_msgs/msg/point_stamped.hpp>
+#include <geometry_msgs/msg/polygon_stamped.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <sensor_msgs/msg/joy.hpp>
 
-#include <tf/transform_datatypes.h>
-#include <tf/transform_broadcaster.h>
+#include <tf2/LinearMath/Matrix3x3.h>
+#include <tf2/LinearMath/Quaternion.h>
 
 #include <pcl_conversions/pcl_conversions.h>
 #include <pcl/point_cloud.h>
@@ -124,27 +121,27 @@ float vehicleX = 0, vehicleY = 0, vehicleZ = 0;
 
 pcl::VoxelGrid<pcl::PointXYZI> laserDwzFilter, terrainDwzFilter;
 
-void odometryHandler(const nav_msgs::Odometry::ConstPtr& odom)
+void odometryHandler(const nav_msgs::msg::Odometry& odom)
 {
-  odomTime = odom->header.stamp.toSec();
+  odomTime = snr::seconds(odom.header.stamp);
 
   double roll, pitch, yaw;
-  geometry_msgs::Quaternion geoQuat = odom->pose.pose.orientation;
-  tf::Matrix3x3(tf::Quaternion(geoQuat.x, geoQuat.y, geoQuat.z, geoQuat.w)).getRPY(roll, pitch, yaw);
+  geometry_msgs::msg::Quaternion geoQuat = odom.pose.pose.orientation;
+  tf2::Matrix3x3(tf2::Quaternion(geoQuat.x, geoQuat.y, geoQuat.z, geoQuat.w)).getRPY(roll, pitch, yaw);
 
   vehicleRoll = roll;
   vehiclePitch = pitch;
   vehicleYaw = yaw;
-  vehicleX = odom->pose.pose.position.x - cos(yaw) * sensorOffsetX + sin(yaw) * sensorOffsetY;
-  vehicleY = odom->pose.pose.position.y - sin(yaw) * sensorOffsetX - cos(yaw) * sensorOffsetY;
-  vehicleZ = odom->pose.pose.position.z;
+  vehicleX = odom.pose.pose.position.x - cos(yaw) * sensorOffsetX + sin(yaw) * sensorOffsetY;
+  vehicleY = odom.pose.pose.position.y - sin(yaw) * sensorOffsetX - cos(yaw) * sensorOffsetY;
+  vehicleZ = odom.pose.pose.position.z;
 }
 
-void laserCloudHandler(const sensor_msgs::PointCloud2ConstPtr& laserCloud2)
+void laserCloudHandler(const sensor_msgs::msg::PointCloud2& laserCloud2)
 {
   if (!useTerrainAnalysis) {
     laserCloud->clear();
-    pcl::fromROSMsg(*laserCloud2, *laserCloud);
+    pcl::fromROSMsg(laserCloud2, *laserCloud);
 
     pcl::PointXYZI point;
     laserCloudCrop->clear();
@@ -173,11 +170,11 @@ void laserCloudHandler(const sensor_msgs::PointCloud2ConstPtr& laserCloud2)
   }
 }
 
-void terrainCloudHandler(const sensor_msgs::PointCloud2ConstPtr& terrainCloud2)
+void terrainCloudHandler(const sensor_msgs::msg::PointCloud2& terrainCloud2)
 {
   if (useTerrainAnalysis) {
     terrainCloud->clear();
-    pcl::fromROSMsg(*terrainCloud2, *terrainCloud);
+    pcl::fromROSMsg(terrainCloud2, *terrainCloud);
 
     pcl::PointXYZI point;
     terrainCloudCrop->clear();
@@ -206,71 +203,71 @@ void terrainCloudHandler(const sensor_msgs::PointCloud2ConstPtr& terrainCloud2)
   }
 }
 
-void joystickHandler(const sensor_msgs::Joy::ConstPtr& joy)
+void joystickHandler(const sensor_msgs::msg::Joy& joy)
 {
-  joyTime = ros::Time::now().toSec();
+  joyTime = snr::now().seconds();
 
-  joySpeedRaw = sqrt(joy->axes[3] * joy->axes[3] + joy->axes[4] * joy->axes[4]);
+  joySpeedRaw = sqrt(joy.axes[3] * joy.axes[3] + joy.axes[4] * joy.axes[4]);
   joySpeed = joySpeedRaw;
   if (joySpeed > 1.0) joySpeed = 1.0;
-  if (joy->axes[4] == 0) joySpeed = 0;
+  if (joy.axes[4] == 0) joySpeed = 0;
 
   if (joySpeed > 0) {
-    joyDir = atan2(joy->axes[3], joy->axes[4]) * 180 / PI;
-    if (joy->axes[4] < 0) joyDir *= -1;
+    joyDir = atan2(joy.axes[3], joy.axes[4]) * 180 / PI;
+    if (joy.axes[4] < 0) joyDir *= -1;
   }
 
-  if (joy->axes[4] < 0 && !twoWayDrive) joySpeed = 0;
+  if (joy.axes[4] < 0 && !twoWayDrive) joySpeed = 0;
 
-  if (joy->axes[2] > -0.1) {
+  if (joy.axes[2] > -0.1) {
     autonomyMode = false;
   } else {
     autonomyMode = true;
   }
 
-  if (joy->axes[5] > -0.1) {
+  if (joy.axes[5] > -0.1) {
     checkObstacle = true;
   } else {
     checkObstacle = false;
   }
 }
 
-void goalHandler(const geometry_msgs::PointStamped::ConstPtr& goal)
+void goalHandler(const geometry_msgs::msg::PointStamped& goal)
 {
-  goalX = goal->point.x;
-  goalY = goal->point.y;
+  goalX = goal.point.x;
+  goalY = goal.point.y;
 }
 
-void speedHandler(const std_msgs::Float32::ConstPtr& speed)
+void speedHandler(const std_msgs::msg::Float32& speed)
 {
-  double speedTime = ros::Time::now().toSec();
+  double speedTime = snr::now().seconds();
 
   if (autonomyMode && speedTime - joyTime > joyToSpeedDelay && joySpeedRaw == 0) {
-    joySpeed = speed->data / maxSpeed;
+    joySpeed = speed.data / maxSpeed;
 
     if (joySpeed < 0) joySpeed = 0;
     else if (joySpeed > 1.0) joySpeed = 1.0;
   }
 }
 
-void boundaryHandler(const geometry_msgs::PolygonStamped::ConstPtr& boundary)
+void boundaryHandler(const geometry_msgs::msg::PolygonStamped& boundary)
 {
   boundaryCloud->clear();
   pcl::PointXYZI point, point1, point2;
-  int boundarySize = boundary->polygon.points.size();
+  int boundarySize = boundary.polygon.points.size();
 
   if (boundarySize >= 1) {
-    point2.x = boundary->polygon.points[0].x;
-    point2.y = boundary->polygon.points[0].y;
-    point2.z = boundary->polygon.points[0].z;
+    point2.x = boundary.polygon.points[0].x;
+    point2.y = boundary.polygon.points[0].y;
+    point2.z = boundary.polygon.points[0].z;
   }
 
   for (int i = 0; i < boundarySize; i++) {
     point1 = point2;
 
-    point2.x = boundary->polygon.points[i].x;
-    point2.y = boundary->polygon.points[i].y;
-    point2.z = boundary->polygon.points[i].z;
+    point2.x = boundary.polygon.points[i].x;
+    point2.y = boundary.polygon.points[i].y;
+    point2.z = boundary.polygon.points[i].z;
 
     if (point1.z == point2.z) {
       float disX = point1.x - point2.x;
@@ -292,10 +289,10 @@ void boundaryHandler(const geometry_msgs::PolygonStamped::ConstPtr& boundary)
   }
 }
 
-void addedObstaclesHandler(const sensor_msgs::PointCloud2ConstPtr& addedObstacles2)
+void addedObstaclesHandler(const sensor_msgs::msg::PointCloud2& addedObstacles2)
 {
   addedObstacles->clear();
-  pcl::fromROSMsg(*addedObstacles2, *addedObstacles);
+  pcl::fromROSMsg(addedObstacles2, *addedObstacles);
 
   int addedObstaclesSize = addedObstacles->points.size();
   for (int i = 0; i < addedObstaclesSize; i++) {
@@ -303,12 +300,12 @@ void addedObstaclesHandler(const sensor_msgs::PointCloud2ConstPtr& addedObstacle
   }
 }
 
-void checkObstacleHandler(const std_msgs::Bool::ConstPtr& checkObs)
+void checkObstacleHandler(const std_msgs::msg::Bool& checkObs)
 {
-  double checkObsTime = ros::Time::now().toSec();
+  double checkObsTime = snr::now().seconds();
 
   if (autonomyMode && checkObsTime - joyTime > joyToCheckObstacleDelay) {
-    checkObstacle = checkObs->data;
+    checkObstacle = checkObs.data;
   }
 }
 
@@ -492,79 +489,78 @@ void readCorrespondences()
 
 int main(int argc, char** argv)
 {
-  ros::init(argc, argv, "localPlanner");
-  ros::NodeHandle nh;
-  ros::NodeHandle nhPrivate = ros::NodeHandle("~");
+  snr::init(argc, argv, "localPlanner");
+  snr::Node nh;
 
-  nhPrivate.getParam("pathFolder", pathFolder);
-  nhPrivate.getParam("vehicleLength", vehicleLength);
-  nhPrivate.getParam("vehicleWidth", vehicleWidth);
-  nhPrivate.getParam("sensorOffsetX", sensorOffsetX);
-  nhPrivate.getParam("sensorOffsetY", sensorOffsetY);
-  nhPrivate.getParam("twoWayDrive", twoWayDrive);
-  nhPrivate.getParam("laserVoxelSize", laserVoxelSize);
-  nhPrivate.getParam("terrainVoxelSize", terrainVoxelSize);
-  nhPrivate.getParam("useTerrainAnalysis", useTerrainAnalysis);
-  nhPrivate.getParam("checkObstacle", checkObstacle);
-  nhPrivate.getParam("checkRotObstacle", checkRotObstacle);
-  nhPrivate.getParam("adjacentRange", adjacentRange);
-  nhPrivate.getParam("obstacleHeightThre", obstacleHeightThre);
-  nhPrivate.getParam("groundHeightThre", groundHeightThre);
-  nhPrivate.getParam("costHeightThre", costHeightThre);
-  nhPrivate.getParam("costScore", costScore);
-  nhPrivate.getParam("useCost", useCost);
-  nhPrivate.getParam("pointPerPathThre", pointPerPathThre);
-  nhPrivate.getParam("minRelZ", minRelZ);
-  nhPrivate.getParam("maxRelZ", maxRelZ);
-  nhPrivate.getParam("maxSpeed", maxSpeed);
-  nhPrivate.getParam("dirWeight", dirWeight);
-  nhPrivate.getParam("dirThre", dirThre);
-  nhPrivate.getParam("dirToVehicle", dirToVehicle);
-  nhPrivate.getParam("pathScale", pathScale);
-  nhPrivate.getParam("minPathScale", minPathScale);
-  nhPrivate.getParam("pathScaleStep", pathScaleStep);
-  nhPrivate.getParam("pathScaleBySpeed", pathScaleBySpeed);
-  nhPrivate.getParam("minPathRange", minPathRange);
-  nhPrivate.getParam("pathRangeStep", pathRangeStep);
-  nhPrivate.getParam("pathRangeBySpeed", pathRangeBySpeed);
-  nhPrivate.getParam("pathCropByGoal", pathCropByGoal);
-  nhPrivate.getParam("autonomyMode", autonomyMode);
-  nhPrivate.getParam("autonomySpeed", autonomySpeed);
-  nhPrivate.getParam("joyToSpeedDelay", joyToSpeedDelay);
-  nhPrivate.getParam("joyToCheckObstacleDelay", joyToCheckObstacleDelay);
-  nhPrivate.getParam("goalClearRange", goalClearRange);
-  nhPrivate.getParam("goalX", goalX);
-  nhPrivate.getParam("goalY", goalY);
+  snr::get_param("pathFolder", pathFolder);
+  snr::get_param("vehicleLength", vehicleLength);
+  snr::get_param("vehicleWidth", vehicleWidth);
+  snr::get_param("sensorOffsetX", sensorOffsetX);
+  snr::get_param("sensorOffsetY", sensorOffsetY);
+  snr::get_param("twoWayDrive", twoWayDrive);
+  snr::get_param("laserVoxelSize", laserVoxelSize);
+  snr::get_param("terrainVoxelSize", terrainVoxelSize);
+  snr::get_param("useTerrainAnalysis", useTerrainAnalysis);
+  snr::get_param("checkObstacle", checkObstacle);
+  snr::get_param("checkRotObstacle", checkRotObstacle);
+  snr::get_param("adjacentRange", adjacentRange);
+  snr::get_param("obstacleHeightThre", obstacleHeightThre);
+  snr::get_param("groundHeightThre", groundHeightThre);
+  snr::get_param("costHeightThre", costHeightThre);
+  snr::get_param("costScore", costScore);
+  snr::get_param("useCost", useCost);
+  snr::get_param("pointPerPathThre", pointPerPathThre);
+  snr::get_param("minRelZ", minRelZ);
+  snr::get_param("maxRelZ", maxRelZ);
+  snr::get_param("maxSpeed", maxSpeed);
+  snr::get_param("dirWeight", dirWeight);
+  snr::get_param("dirThre", dirThre);
+  snr::get_param("dirToVehicle", dirToVehicle);
+  snr::get_param("pathScale", pathScale);
+  snr::get_param("minPathScale", minPathScale);
+  snr::get_param("pathScaleStep", pathScaleStep);
+  snr::get_param("pathScaleBySpeed", pathScaleBySpeed);
+  snr::get_param("minPathRange", minPathRange);
+  snr::get_param("pathRangeStep", pathRangeStep);
+  snr::get_param("pathRangeBySpeed", pathRangeBySpeed);
+  snr::get_param("pathCropByGoal", pathCropByGoal);
+  snr::get_param("autonomyMode", autonomyMode);
+  snr::get_param("autonomySpeed", autonomySpeed);
+  snr::get_param("joyToSpeedDelay", joyToSpeedDelay);
+  snr::get_param("joyToCheckObstacleDelay", joyToCheckObstacleDelay);
+  snr::get_param("goalClearRange", goalClearRange);
+  snr::get_param("goalX", goalX);
+  snr::get_param("goalY", goalY);
 
-  ros::Subscriber subOdometry = nh.subscribe<nav_msgs::Odometry>
+  auto subOdometry = nh.subscribe<nav_msgs::msg::Odometry>
                                 ("/state_estimation", 5, odometryHandler);
 
-  ros::Subscriber subLaserCloud = nh.subscribe<sensor_msgs::PointCloud2>
+  auto subLaserCloud = nh.subscribe<sensor_msgs::msg::PointCloud2>
                                   ("/registered_scan", 5, laserCloudHandler);
 
-  ros::Subscriber subTerrainCloud = nh.subscribe<sensor_msgs::PointCloud2>
+  auto subTerrainCloud = nh.subscribe<sensor_msgs::msg::PointCloud2>
                                     ("/terrain_map", 5, terrainCloudHandler);
 
-  ros::Subscriber subJoystick = nh.subscribe<sensor_msgs::Joy> ("/joy", 5, joystickHandler);
+  auto subJoystick = nh.subscribe<sensor_msgs::msg::Joy> ("/joy", 5, joystickHandler);
 
-  ros::Subscriber subGoal = nh.subscribe<geometry_msgs::PointStamped> ("/way_point", 5, goalHandler);
+  auto subGoal = nh.subscribe<geometry_msgs::msg::PointStamped> ("/way_point", 5, goalHandler);
 
-  ros::Subscriber subSpeed = nh.subscribe<std_msgs::Float32> ("/speed", 5, speedHandler);
+  auto subSpeed = nh.subscribe<std_msgs::msg::Float32> ("/speed", 5, speedHandler);
 
-  ros::Subscriber subBoundary = nh.subscribe<geometry_msgs::PolygonStamped> ("/navigation_boundary", 5, boundaryHandler);
+  auto subBoundary = nh.subscribe<geometry_msgs::msg::PolygonStamped> ("/navigation_boundary", 5, boundaryHandler);
 
-  ros::Subscriber subAddedObstacles = nh.subscribe<sensor_msgs::PointCloud2> ("/added_obstacles", 5, addedObstaclesHandler);
+  auto subAddedObstacles = nh.subscribe<sensor_msgs::msg::PointCloud2> ("/added_obstacles", 5, addedObstaclesHandler);
 
-  ros::Subscriber subCheckObstacle = nh.subscribe<std_msgs::Bool> ("/check_obstacle", 5, checkObstacleHandler);
+  auto subCheckObstacle = nh.subscribe<std_msgs::msg::Bool> ("/check_obstacle", 5, checkObstacleHandler);
 
-  ros::Publisher pubPath = nh.advertise<nav_msgs::Path> ("/path", 5);
-  nav_msgs::Path path;
+  auto pubPath = nh.advertise<nav_msgs::msg::Path> ("/path", 5);
+  nav_msgs::msg::Path path;
 
   #if PLOTPATHSET == 1
-  ros::Publisher pubFreePaths = nh.advertise<sensor_msgs::PointCloud2> ("/free_paths", 2);
+  auto pubFreePaths = nh.advertise<sensor_msgs::msg::PointCloud2> ("/free_paths", 2);
   #endif
 
-  //ros::Publisher pubLaserCloud = nh.advertise<sensor_msgs::PointCloud2> ("/stacked_scans", 2);
+  //auto pubLaserCloud = nh.advertise<sensor_msgs::msg::PointCloud2> ("/stacked_scans", 2);
 
   printf ("\nReading path files.\n");
 
@@ -602,10 +598,10 @@ int main(int argc, char** argv)
 
   printf ("\nInitialization complete.\n\n");
 
-  ros::Rate rate(100);
-  bool status = ros::ok();
+  snr::Rate rate(100);
+  bool status = snr::ok();
   while (status) {
-    ros::spinOnce();
+    snr::spin_some();
 
     if (newLaserCloud || newTerrainCloud) {
       if (newLaserCloud) {
@@ -849,7 +845,7 @@ int main(int argc, char** argv)
             }
           }
 
-          path.header.stamp = ros::Time().fromSec(odomTime);
+          path.header.stamp = snr::Time(odomTime);
           path.header.frame_id = "vehicle";
           pubPath.publish(path);
 
@@ -893,9 +889,9 @@ int main(int argc, char** argv)
             }
           }
 
-          sensor_msgs::PointCloud2 freePaths2;
+          sensor_msgs::msg::PointCloud2 freePaths2;
           pcl::toROSMsg(*freePaths, freePaths2);
-          freePaths2.header.stamp = ros::Time().fromSec(odomTime);
+          freePaths2.header.stamp = snr::Time(odomTime);
           freePaths2.header.frame_id = "vehicle";
           pubFreePaths.publish(freePaths2);
           #endif
@@ -921,28 +917,28 @@ int main(int argc, char** argv)
         path.poses[0].pose.position.y = 0;
         path.poses[0].pose.position.z = 0;
 
-        path.header.stamp = ros::Time().fromSec(odomTime);
+        path.header.stamp = snr::Time(odomTime);
         path.header.frame_id = "vehicle";
         pubPath.publish(path);
 
         #if PLOTPATHSET == 1
         freePaths->clear();
-        sensor_msgs::PointCloud2 freePaths2;
+        sensor_msgs::msg::PointCloud2 freePaths2;
         pcl::toROSMsg(*freePaths, freePaths2);
-        freePaths2.header.stamp = ros::Time().fromSec(odomTime);
+        freePaths2.header.stamp = snr::Time(odomTime);
         freePaths2.header.frame_id = "vehicle";
         pubFreePaths.publish(freePaths2);
         #endif
       }
 
-      /*sensor_msgs::PointCloud2 plannerCloud2;
+      /*sensor_msgs::msg::PointCloud2 plannerCloud2;
       pcl::toROSMsg(*plannerCloudCrop, plannerCloud2);
-      plannerCloud2.header.stamp = ros::Time().fromSec(odomTime);
+      plannerCloud2.header.stamp = snr::Time(odomTime);
       plannerCloud2.header.frame_id = "vehicle";
       pubLaserCloud.publish(plannerCloud2);*/
     }
 
-    status = ros::ok();
+    status = snr::ok();
     rate.sleep();
   }
 
