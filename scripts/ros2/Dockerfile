@@ -1,5 +1,6 @@
 # The ROS 2 environment Star Nav is built and tested in on a computer that
-# has no ROS 2 of its own (scripts/ros2/run.sh builds and uses this image).
+# has no ROS 2 of its own (scripts/ros2/run.sh builds and uses this image,
+# and builds it again when this file has changed).
 # On Ubuntu 22.04 with ROS 2 Humble installed, the same packages by apt, and
 # gRPC by pip for the console, are all that is needed, and no container.
 #
@@ -19,3 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # does not return from making a server or a channel
 RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir \
         grpcio==1.62.2 grpcio-tools==1.62.2
+# RViz (use_rviz:=true), and a display without a screen for its test
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-${ROS_DISTRO}-rviz2 xvfb \
+    && rm -rf /var/lib/apt/lists/*

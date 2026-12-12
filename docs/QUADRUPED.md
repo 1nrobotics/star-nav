@@ -15,7 +15,7 @@ run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
 | A turn on the spot next to an obstacle | A turn guard steps away first; no contact with an obstacle in 335 runs ([below](#a-turn-next-to-an-obstacle)) |
 | Frontier exploration (`explore:=frontier`) | Working in the house |
 | The lite planner (`planner:=lite`) | A second planner, by name: one Python package that runs under ROS 1 and ROS 2. House: 12/12 waypoints, no contacts in 10 of 10 runs under ROS 1 and 19 of 19 under ROS 2 (Humble; two of them under Jazzy; 2026-12-08; [below](#the-lite-planner)). The same walk under both, for about twice the CPU under ROS 2 ([compared](#ros-1-and-ros-2-compared)). The default stays the CMU planner |
-| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the house with the CMU planner, frontier exploration, the console; two to five runs each ([below](#under-ros-2), [ROS2.md](ROS2.md)). Not RViz |
+| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the house with the CMU planner, frontier exploration, the console; two to five runs each ([below](#under-ros-2), [ROS2.md](ROS2.md)). RViz as rviz2 (`use_rviz:=true`): one run next to the Lite3's mission in the house, on a display without a screen (2026-12-12) |
 | Depth camera | Not supported: the planner takes the lidar's scans |
 | Localisation | Simulator ground truth |
 | Steps above 8 cm | Not supported (blind policy) |

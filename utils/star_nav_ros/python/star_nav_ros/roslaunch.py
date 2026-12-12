@@ -37,6 +37,9 @@ What ROS 2 changes:
   folders are installed there.
 * A program that is not a ROS node (a type ending in .sh) is started as it
   is, without ROS 2's arguments.
+* RViz (a node of the package rviz and the type rviz) is rviz2, started
+  by star_nav_ros.rviz, which rewrites the node's ROS 1 configuration for
+  it.
 * <test> is rostest's and is not started; star_nav_ros.rostest starts it.
 """
 
@@ -45,6 +48,7 @@ import json
 import os
 import re
 import shlex
+import sys
 import xml.etree.ElementTree as ElementTree
 
 import yaml
@@ -485,6 +489,18 @@ def actions(launch, folder, tests=False):
                                    node.type)
             out.append(ExecuteProcess(cmd=[program] + shlex.split(node.args), name=node.name,
                                       output=output, additional_env=env, on_exit=on_exit))
+            continue
+        if (node.package, node.type) == ("rviz", "rviz"):
+            # rviz2, with the node's ROS 1 configuration (-d) rewritten for
+            # it; after "--", what is rviz2's own
+            cmd = [sys.executable, "-m", "star_nav_ros.rviz"] + shlex.split(node.args)
+            cmd += ["--", "--ros-args", "-r", "__node:=" + node.name]
+            for a, b in node.remaps:
+                cmd += ["-r", "%s:=%s" % (_ros2_name(a), _ros2_name(b))]
+            if sim_time is not None:
+                cmd += ["-p", "use_sim_time:=%s" % str(bool(sim_time)).lower()]
+            out.append(ExecuteProcess(cmd=cmd, name=node.name, output="screen",
+                                      additional_env=env, on_exit=on_exit))
             continue
         params = _ros2_value(node.name, dict(node.params))
         if sim_time is not None:

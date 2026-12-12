@@ -6,7 +6,8 @@
     The calls Star Nav's C++ nodes make of ROS (parameters, topics, timers,
     time, log), in one header for ROS 1 and one for ROS 2 with the same
     names, so that a node is one source file for both; and a reader of the
-    ROS 1 launch files for ROS 2's launch, so that a launch file is too.
+    ROS 1 launch files for ROS 2's launch, so that a launch file is too,
+    and of the ROS 1 RViz configurations for rviz2.
   </description>
 
   <maintainer email="dev@1nrobotics.com">1nRobotics</maintainer>
@@ -25,6 +26,9 @@
   <exec_depend condition="$ROS_VERSION == 2">launch_ros</exec_depend>
   <exec_depend condition="$ROS_VERSION == 2">ament_index_python</exec_depend>
   <exec_depend condition="$ROS_VERSION == 2">python3-yaml</exec_depend>
+  <!-- python/star_nav_ros/rviz.py -->
+  <exec_depend condition="$ROS_VERSION == 2">rviz2</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">rclpy</exec_depend>
 
   <export>
     <build_type condition="$ROS_VERSION == 1">catkin</build_type>

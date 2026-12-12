@@ -17,7 +17,8 @@ layer is in the whole.
 | `aerial`: the quadrotor with EGO-Planner (`planner/ego/`), in its lightweight simulator (`utils/uav_simulator/`) and in MuJoCo, with the depth camera and with the lidar | yes | yes: `sim-ros2`, `mujoco-ros2` |
 | `aerial`: frontier exploration (`explore:=frontier`) | yes | yes: `mujoco-frontier-ros2` |
 | The operator's console (`star_nav_console`): the gRPC service, the page, the camera's stream | yes | yes: `console-sim-ros2`, `console-lite3-ros2` |
-| RViz: the configurations and the panel (`utils/rviz_gcs_plugin`) | yes | no: start with `use_rviz:=false` (the default) |
+| RViz (`use_rviz:=true`) with the two configurations, `config/star_nav_legged.rviz` and `config/star_nav.rviz` | yes | yes, as rviz2: `rviz-ros2` ([below](#watch-it-run)) |
+| `aerial`: the RViz panel that starts the quadrotor's mission (`utils/rviz_gcs_plugin`) | yes | no: the mission is started with `scripts/trigger_exploration.sh` or the console |
 
 Under ROS 2, `colcon` builds 19 packages (`--packages-up-to
 star_nav_bringup star_nav_console`): `star_nav_ros`, `quadrotor_msgs`,
@@ -37,9 +38,8 @@ program under both.
 On a computer without ROS 2 (this repository is developed on Ubuntu 20.04
 with ROS 1), the ROS 2 side runs in a container; the simulator runs on the
 computer itself, as under ROS 1. It needs Docker and, the first time, the
-network (the image is built from `scripts/ros2/Dockerfile`; after a change
-to that file, build it again: `docker build -t star-nav-ros2:humble
-scripts/ros2`).
+network (the image is built from `scripts/ros2/Dockerfile`, and again by
+itself after a change to that file).
 
 ```bash
 ./scripts/setup_mujoco_env.sh --lite3 --t1    # once: the simulator's environment and the robots
@@ -102,8 +102,8 @@ has not been run: every result on this page is from the container.
 
 ## Watch it run
 
-What shows a mission under ROS 2, in a browser or in one more terminal.
-RViz is not among them yet ([Not done](#not-done)).
+What shows a mission under ROS 2: in a browser, in RViz or in one more
+terminal.
 
 - **The simulator's 3D view**, http://localhost:8080: the robot and the
   world, and with `explore:=frontier` the frontiers as pink spheres. It is
@@ -114,6 +114,42 @@ RViz is not among them yet ([Not done](#not-done)).
   map of what the lidar has seen, the mission's state, the route and the
   contacts; it also starts the mission and drives the robot
   ([CONSOLE.md](CONSOLE.md)).
+- **RViz**, as rviz2, with the configuration written for ROS 1
+  (`config/star_nav_legged.rviz` for the walking robots, `config/star_nav.rviz`
+  for the quadrotor). Either with the navigation, by one more argument to
+  its launch file, or next to a navigation that runs already, in one more
+  terminal:
+
+  ```bash
+  # with the navigation (terminal 2 above)
+  STAR_NAV_ROS2_DOCKER="-v ${HOME}/.cache/star_nav/cmu_paths:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths" \
+    ./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_lite3.launch.py start_sim:=false use_rviz:=true
+  # or next to it, in one more terminal
+  ./scripts/ros2/run.sh python3 -m star_nav_ros.rviz -d /ws/src/star-nav/star_nav_bringup/config/star_nav_legged.rviz   # legged
+  ./scripts/ros2/run.sh python3 -m star_nav_ros.rviz -d /ws/src/star-nav/star_nav_bringup/config/star_nav.rviz          # aerial
+  ```
+
+  The window opens on this computer's screen: `run.sh` gives the container
+  the screen (`DISPLAY`, its socket and its key) and the graphics card's
+  devices (`/dev/dri`). Where Mesa drives the card that shows the screen
+  (Intel, AMD) the card draws; on the laptop this is developed on that is
+  the Intel one (rviz2 reports OpenGL 4.6). Without it the processor draws
+  (OpenGL 4.5), which works and is slow: about four cores for one window.
+  A screen run by NVIDIA's own driver has not been tried. Without a screen
+  (over ssh) there is no window: the two pages above are what to use.
+
+  It starts a few seconds after the command: it first looks who publishes
+  the displays' topics, to take each as it is sent ([How it is
+  done](#how-it-is-done)); it prints one line per topic. Started before the
+  navigation it takes every topic the common way and does not get a latched
+  one sent before (the houses' walls, the forest): start it after, or give
+  it time with `--wait 30`. The quadrotor's configuration has a panel that
+  starts the mission under ROS 1; it has no ROS 2 build and is left out
+  (`left out, not built for ROS 2: rviz_gcs_plugin/GCSPanel`): start the
+  mission as above. What is changed in the window is not kept: the
+  configurations are edited with RViz under ROS 1. `run.sh` builds the
+  image again by itself when `scripts/ros2/Dockerfile` has changed, as it
+  did when rviz2 was added (2026-12-12; about 80 MB more).
 - **What the programs print.** The nodes, in terminal 2: `exploration_node`
   writes `Planning to waypoint 3: [...]`, `SUCCESS: Reached waypoint 3!`
   and, at the end, `All waypoints completed!`. The simulator, in
@@ -159,6 +195,7 @@ a launch file or a test for the other ROS.
 | Python nodes and tests | `planner/lite/star_nav_lite/rosio` | The bus: `bus.param`, `global_param`, `subscribe(kind, topic, callback)`, `advertise(kind, topic)`, `timer`, `log`, `spin`. A node gets and gives plain values (`Odom`, `Pose`, `Cloud`, `Map`, `Image`, ...), not messages; `ros1.py` is rospy, `ros2.py` is rclpy |
 | Build | each package's `CMakeLists.txt` and `package.xml` | One `CMakeLists.txt` with an ament half and a catkin half (`$ENV{ROS_VERSION}`); `package.xml` format 3 with `condition="$ROS_VERSION == 1"` or `== 2` on what differs |
 | Launch files | `star_nav_ros.roslaunch` (`utils/star_nav_ros/python`) | ROS 2's launch starts the ROS 1 launch files: the reader turns `<node>`, `<param>`, `<rosparam>`, `<remap>`, `<include>`, `<group>`, `<arg>` and the `$(...)` substitutions into ROS 2 launch actions. A robot's `.launch.py` is three lines that name its `.launch` file |
+| RViz configurations | `star_nav_ros.rviz` (`utils/star_nav_ros/python`) | rviz2 is started with a ROS 1 configuration rewritten for it: a class of RViz's by its ROS 2 name (`rviz/PointCloud2` is `rviz_default_plugins/PointCloud2`, `rviz/Displays` is `rviz_common/Displays`), a display's topic with how it is taken, a panel of a package without a ROS 2 build left out. The launch reader starts a launch file's `<node pkg="rviz" type="rviz">` this way |
 | Tests | `star_nav_ros.rostest` | The ROS 1 `.test` files, run under ROS 2: `python3 -m star_nav_ros.rostest star_nav_bringup lite3_smoke.test`. The test programs are on the bus, so they are the same files too |
 
 What differs between the two, and what the layers do about it:
@@ -177,6 +214,12 @@ What differs between the two, and what the layers do about it:
 - **Latched topics.** Under ROS 2 the subscriber has to ask for the last
   message too (`latched=True` on the bus, `snr::Qos::Latched` in C++), and a
   subscriber that asks gets nothing from a publisher that does not latch.
+  In RViz that choice is each display's, written in the configuration, and
+  one configuration serves several simulators (the houses' walls are sent
+  latched, the terrain map is not). So `star_nav_ros.rviz` looks at the
+  publishers there are when it starts and writes each display's topic as
+  it is sent; it waits up to 5 s (`--wait`) for the publishers of the
+  displays that are on.
 - **Lists as parameters.** ROS 2 wants every element of one type: the
   reader makes a list of whole numbers and decimals all decimals, leaves an
   empty list out (the node's default holds) and refuses other mixtures.
@@ -247,6 +290,9 @@ a mission runs, not how often it fails.
 | `lite3_smoke.test planner:=lite` (Lite3, house, the lite planner from the launch files every robot uses), 2026-12-10 | ROS 2 Humble | Passed: 12/12 waypoints, 0 contacts, 156 s |
 | The whole test script (32 steps, ROS 1 and ROS 2), 2026-12-10, 36 min | both | 31 passed, among them every step under ROS 2. `t1` (ROS 1) failed: the T1 fell on the house's steps 78 s into the mission, the fault of [TESTING.md](TESTING.md#failures-that-do-not-happen-every-time). Then `--repeat 10 t1`: 8 passed, 2 with the same fall ([HUMANOID.md](HUMANOID.md#measured)) |
 | The whole test script with every step under both (38 results), three runs on 2026-12-10, 34 to 36 min each | both | First run: 37 passed; `sim` (ROS 1, `aerial`) failed, waypoint 2 timed out: a speed left over at a trajectory's end, the same under ROS 2 and with the build before the port, fixed ([QUADROTOR.md](QUADROTOR.md#planner-faults)). Second run, with the fix: 37 passed; `lite3-ros2` (ROS 2, `legged`) failed, the Lite3 fell at the corridor's steps on the last leg: the waypoint router's rule, in a file both run, open ([QUADRUPED.md](QUADRUPED.md#limitations)); 10 of 10 runs of that mission under ROS 2 and 10 of 10 under ROS 1 passed after it. Third run: 38 of 38 passed ([below](#the-whole-script-ros-1-next-to-ros-2)) |
+| RViz as rviz2 with the navigation (`use_rviz:=true`), on a display without a screen (Xvfb, drawn by the processor), 2026-12-12: the Lite3 in the house (`legged`), then the quadrotor in its lightweight simulator (`aerial`), one run each | ROS 2 Humble | Both: rviz2 loaded the configuration with no class it did not know, every display of a published topic showed `Status: Ok` in the picture taken of the screen (the Lite3: its track, the terrain map, the lidar's scan, the house's walls; the quadrotor: its pose and track, the forest, EGO's map), and the mission went on beside it (the Lite3 8 waypoints, the quadrotor 10, when stopped by hand). `/ego_planner_node/global_list`, a display of the quadrotor's configuration, nobody publishes, under either ROS |
+| RViz from the container on this computer's own screen, 2026-12-12, each configuration for 10 s without a navigation | ROS 2 Humble | The window opened; drawn by the Intel card with `/dev/dri` in the container (OpenGL 4.6, no message from Mesa), by the processor without it (OpenGL 4.5) |
+| The whole test script with `rviz-ros2` (39 results), 2026-12-12, one run, 35 min | both | 39 passed |
 | The quadrotor's steps under ROS 1 after the port (`unit`, `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`), 2026-12-09 | ROS 1 Noetic | Passed, one run |
 | `sim_smoke.test map_seed:=1061743488`, a forest in which EGO does not get on ([QUADROTOR.md](QUADROTOR.md#planner-faults)), one run each | the build before the port, ROS 1 Noetic, ROS 2 Humble | Failed the same way in all three: waypoints 0 and 1 reached, the other ten timed out |
 
@@ -308,9 +354,14 @@ What the table does and does not show:
   and nothing compares the console's stamps with another clock. That way of
   starting it was tried by hand, with the Lite3; the tests start it in the
   navigation's launch.
-- **RViz**: no ROS 2 configuration; the panel that starts the mission is a
-  ROS 1 plugin. Under ROS 2 the mission is started with
-  `scripts/trigger_exploration.sh`.
+- **RViz's panel** that starts the quadrotor's mission
+  (`utils/rviz_gcs_plugin`) is a ROS 1 plugin and has no ROS 2 build; rviz2
+  is started without it, and the mission with
+  `scripts/trigger_exploration.sh` or the console. The walking robots'
+  configuration has no panel.
+- **RViz on a screen run by NVIDIA's driver**, and from a container on
+  another computer than the screen's: not tried. A configuration changed in
+  rviz2's window is not written back to the ROS 1 file.
 - **ROS 2 without a container**: not run. The simulator is started from the
   launch file (`start_sim:=true`, the default) only where the simulator's
   environment is on the same computer as ROS 2; in the container it is not,

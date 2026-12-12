@@ -22,7 +22,8 @@
   <exec_depend>local_sensing_node</exec_depend>
   <exec_depend>poscmd_2_odom</exec_depend>
   <exec_depend>odom_visualization</exec_depend>
-  <!-- RViz: not under ROS 2 yet -->
+  <!-- RViz. Under ROS 2 it is rviz2, started by star_nav_ros; the panel
+       that starts the mission is not built for ROS 2 -->
   <exec_depend condition="$ROS_VERSION == 1">rviz</exec_depend>
   <exec_depend condition="$ROS_VERSION == 1">rviz_gcs_plugin</exec_depend>
   <!-- scripts/ and test/: the nodes and the tests meet ROS through the bus

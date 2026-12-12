@@ -20,7 +20,7 @@ not run EGO.
 | Frontier exploration (`explore:=frontier`) | Working in MuJoCo, in the pillar forest, with the lidar: the quadrotor maps the area round its start without waypoints ([below](#frontier-exploration-explorefrontier)) |
 | Localisation | The simulator's pose |
 | Hardware | `hardware/vk180` branch ([HARDWARE.md](HARDWARE.md)) |
-| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the lightweight simulator, MuJoCo with either sensor, frontier exploration; three runs each ([below](#measured), [ROS2.md](ROS2.md)). The console too, in the lightweight simulator. Not RViz |
+| ROS 2 | The same missions pass under ROS 2 Humble, in a container, from the same sources, launch files and tests: the lightweight simulator, MuJoCo with either sensor, frontier exploration; three runs each ([below](#measured), [ROS2.md](ROS2.md)). The console too, in the lightweight simulator. RViz as rviz2 (`use_rviz:=true`), without the panel that starts the mission: one run next to the mission in the lightweight simulator, on a display without a screen (2026-12-12) |
 | Operator's console | Working in the lightweight simulator: mission, route, manual flight, Stop ([CONSOLE.md](CONSOLE.md)). In MuJoCo the camera's image (`camera_rate:=10`) was checked by hand; the rest not tested there |
 | Tests | `scripts/run_local_tests.sh aerial` ([TESTING.md](TESTING.md)) |
 
@@ -234,5 +234,6 @@ Faults of EGO-Planner found while testing. They concern the quadrotor only.
   missions check contacts.
 - **Tested in the pillar forest only**, not in the house.
 - **Simulator pose.** No odometry or SLAM is in the loop on `main`.
-- **Under ROS 2**: in a container only, a few runs of each mission; RViz
-  is ROS 1 only ([ROS2.md](ROS2.md#not-done)).
+- **Under ROS 2**: in a container only, a few runs of each mission; RViz's
+  panel that starts the mission is ROS 1 only
+  ([ROS2.md](ROS2.md#not-done)).

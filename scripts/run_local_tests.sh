@@ -17,10 +17,13 @@
 #   pytest   simulator unit tests (mujoco_sim/tests)
 #   console-unit  unit tests of the web console (star_nav_console)
 #   ros-unit the reader of the ROS 1 launch files that ROS 2 starts them
-#            with (utils/star_nav_ros), held to roslaunch's own result
+#            with (utils/star_nav_ros), held to roslaunch's own result; and
+#            the rewriting of the ROS 1 RViz configurations for rviz2
 #   build-ros2  colcon build under ROS 2, in a container (scripts/ros2/run.sh)
 #   launch-ros2, console-unit-ros2  the tests of launch and console-unit
 #            under ROS 2: the same files, in that container
+#   rviz-ros2  rviz2 in that container, on a display without a screen: it
+#            loads each RViz configuration and takes its topics
 # aerial: the quadrotor, flying with EGO-Planner
 #   unit     EGO's map unit tests (plan_env)
 #   sim      sim_smoke.test: lightweight simulator
@@ -76,7 +79,8 @@
 # lite3-lite-ros2 needs python3-zmq in the container: it installs it with
 # apt in each run (network), unless the image has it. build-ros2 and the
 # other -ros2 steps are skipped without Docker; they build their image
-# (star-nav-ros2:humble, scripts/ros2/Dockerfile) the first time (network).
+# (star-nav-ros2:humble, scripts/ros2/Dockerfile) the first time and when
+# the Dockerfile has changed (network).
 # Logs: ${STAR_NAV_TEST_LOG_DIR:-/tmp/star_nav_tests}.
 
 set -uo pipefail
@@ -89,7 +93,8 @@ cmu_paths="${STAR_NAV_CMU_PATHS_DIR:-${cache}/cmu_paths}"
 python="${MUJOCO_SIM_PYTHON:-${repo}/mujoco_sim/.venv/bin/python}"
 mkdir -p "${logs}"
 
-common=(lint build launch pytest console-unit ros-unit build-ros2 launch-ros2 console-unit-ros2)
+common=(lint build launch pytest console-unit ros-unit build-ros2 launch-ros2 console-unit-ros2
+  rviz-ros2)
 aerial=(unit sim mujoco mujoco-frontier console-sim unit-ros2 sim-ros2 mujoco-ros2
   mujoco-frontier-ros2 console-sim-ros2)
 legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3
@@ -474,7 +479,8 @@ for step in "${steps[@]}"; do
       ;;
     ros-unit)
       if ros_setup; then
-        run ros-unit python3 -B "${repo}/utils/star_nav_ros/test/test_roslaunch.py"
+        run ros-unit bash -c "python3 -B '${repo}/utils/star_nav_ros/test/test_roslaunch.py' \
+          && python3 -B '${repo}/utils/star_nav_ros/test/test_rviz.py'"
       else
         record ros-unit FAIL "(ROS environment)"
       fi
@@ -489,6 +495,9 @@ for step in "${steps[@]}"; do
       # The image has gRPC for Python and no Node: the test of the page's
       # codec is skipped there
       ros2_run console-unit-ros2 python3 -B /ws/src/star-nav/star_nav_console/test/test_console.py
+      ;;
+    rviz-ros2)
+      ros2_run rviz-ros2 python3 -B /ws/src/star-nav/utils/star_nav_ros/test/test_rviz2.py
       ;;
     unit-ros2)
       ros2_run unit-ros2 bash -c "colcon test --packages-select plan_env --event-handlers console_direct+ && colcon test-result --test-result-base build/plan_env --verbose"

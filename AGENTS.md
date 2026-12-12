@@ -60,11 +60,13 @@ procedure and what each step must show to pass.
   passes (keep the contract of
   [docs/PLANNER_INTERFACE.md](docs/PLANNER_INTERFACE.md)); `pytest` in
   `mujoco_sim/` passes; `python3 -B star_nav_console/test/test_console.py`
-  passes; `python3 -B utils/star_nav_ros/test/test_roslaunch.py` passes; the
+  passes; `python3 -B utils/star_nav_ros/test/test_roslaunch.py` and
+  `test_rviz.py` next to it pass; the
   workspace builds under ROS 2 (`scripts/ros2/run.sh build --packages-up-to
   star_nav_bringup star_nav_console`, the step `build-ros2`), and
-  `test_planner_interface.py` and `test_console.py` pass there (the steps
-  `launch-ros2` and `console-unit-ros2`).
+  `test_planner_interface.py`, `test_console.py` and
+  `utils/star_nav_ros/test/test_rviz2.py` pass there (the steps
+  `launch-ros2`, `console-unit-ros2` and `rviz-ros2`).
 - `aerial` (the quadrotor, EGO-Planner): `rostest star_nav_bringup
   sim_smoke.test` and `rostest star_nav_bringup mujoco_smoke.test`, with the
   depth camera and with `sensor:=lidar`, `mujoco_frontier_smoke.test` and

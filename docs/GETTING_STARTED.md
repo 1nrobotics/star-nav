@@ -168,8 +168,8 @@ roslaunch star_nav_console console.launch
 ```
 
 Every robot and the console also run under ROS 2 Humble, from the same
-launch files (`ros2 launch star_nav_bringup exploration_lite3.launch.py`);
-RViz does not yet: [ROS2.md](ROS2.md).
+launch files (`ros2 launch star_nav_bringup exploration_lite3.launch.py`),
+with RViz as rviz2 (`use_rviz:=true`): [ROS2.md](ROS2.md).
 
 ## Repository layout
 

@@ -55,9 +55,10 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `launch` | `test_planner_interface.py`: the planner each robot's launch file starts, that it is given the robot's sizes (`config/robots/<robot>.yaml`), and that a walking robot's launch files and RViz config use nothing of `utils/uav_simulator/` and `utils/rviz_gcs_plugin/` | seconds |
 | | `pytest` | `mujoco_sim/tests`: the simulator, every robot; that each robot's description file is current | 20 s |
 | | `console-unit` | `star_nav_console/test/test_console.py`: the operator's console without ROS, its gRPC service and the page's protobuf codec ([CONSOLE.md](CONSOLE.md)) | seconds |
-| | `ros-unit` | `utils/star_nav_ros/test/test_roslaunch.py`: the reader of the ROS 1 launch files that ROS 2 starts them with, held to what `roslaunch` itself makes of the same files | seconds |
+| | `ros-unit` | `utils/star_nav_ros/test/test_roslaunch.py`: the reader of the ROS 1 launch files that ROS 2 starts them with, held to what `roslaunch` itself makes of the same files. Then `test_rviz.py` next to it: the rewriting of the ROS 1 RViz configurations for rviz2, without ROS | seconds |
 | | `build-ros2` | `scripts/ros2/run.sh build --packages-up-to star_nav_bringup star_nav_console`: `colcon build` under ROS 2 Humble, in a container ([below](#the-missions-under-ros-2)) | seconds when little changed |
 | | `launch-ros2`, `console-unit-ros2` | The tests of `launch` and `console-unit` under ROS 2: the same files, run in that container. `test_planner_interface.py` loads the launch files there with what starts them under ROS 2 (`star_nav_ros.roslaunch`). The image has no Node: `test_console.py` skips the test of the page's codec there | seconds |
+| | `rviz-ros2` | `utils/star_nav_ros/test/test_rviz2.py`, in that container on a display without a screen (Xvfb): rviz2 loads each RViz configuration (`config/star_nav.rviz`, `config/star_nav_legged.rviz`) as rewritten for it, without an error, and subscribes to the topic of every display that is on; it takes a latched topic latched and another one not; a launch file's RViz node is started as rviz2 with that file's configuration ([ROS2.md](ROS2.md#watch-it-run)) | 15 s |
 | `aerial` | `unit` | EGO's map unit tests (`plan_env`) | seconds |
 | | `sim` | `sim_smoke.test`: the mission in the lightweight simulator | 1 min |
 | | `mujoco` | `mujoco_smoke.test` in MuJoCo, twice: depth camera (`mujoco-depth`), lidar (`mujoco-lidar`) | 1 min each |
@@ -80,7 +81,8 @@ waypoint test `sim_smoke_test.py` and the frontier test
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
 the lite planner's steps 2026-12-08). With every step that has one under
 ROS 2 as well (38 results) the whole script took 34 to 36 minutes there
-(2026-12-10, three runs). A mission that fails takes longer, its waypoints
+(2026-12-10, three runs), and 35 minutes with `rviz-ros2`, the 39th
+(2026-12-12, one run). A mission that fails takes longer, its waypoints
 time out one after the other (a `t1` with a fall: 7 min, not 3).
 
 `lite-ros2` and `lite3-lite-ros2` need Docker and a ROS 2 image (`docker
@@ -91,7 +93,7 @@ it; the container is on this computer's network (`--network host`) with
 image the script installs it with apt in each run, which needs the network.
 
 `build-ros2` and the other steps under ROS 2 (the unit tests `launch-ros2`,
-`console-unit-ros2`, `unit-ros2`, `cmu-unit-ros2`; the missions `sim-ros2`,
+`console-unit-ros2`, `rviz-ros2`, `unit-ros2`, `cmu-unit-ros2`; the missions `sim-ros2`,
 `mujoco-ros2`, `mujoco-frontier-ros2`, `console-sim-ros2`; `lite3-ros2`,
 `lite3-lite-smoke-ros2`, `t1-ros2`, `frontier-ros2`, `console-lite3-ros2`)
 need Docker only:
@@ -143,8 +145,8 @@ The summary lists the steps under their group. Logs are in
 
 `lint`, `build`, `unit`, `launch`, `pytest`, `console-unit`, `ros-unit`, `build-ros2`, `cmu-unit`, `lite-unit`, `lite-ros2` and `frontier-unit` pass when
 every script parses, the build succeeds and every test case passes; and so
-do `launch-ros2`, `console-unit-ros2`, `unit-ros2`, `cmu-unit-ros2` and
-`frontier-unit-ros2`.
+do `launch-ros2`, `console-unit-ros2`, `rviz-ros2`, `unit-ros2`,
+`cmu-unit-ros2` and `frontier-unit-ros2`.
 
 ### ROS 1 and ROS 2, step by step
 
@@ -163,12 +165,14 @@ file with the same limits:
 | `lite3`, `t1`, `frontier`, `console-lite3` | the same name with `-ros2` | the same `.test` file |
 | `frontier-unit` (in `frontier`) | `frontier-unit-ros2` (in `frontier-ros2`) | `star_nav_bringup/test/test_frontier_map.py` |
 | `lite3-lite` | `lite3-lite-smoke-ros2` | `lite3_smoke.test planner:=lite` |
+| none | `rviz-ros2` | `utils/star_nav_ros/test/test_rviz2.py`: the ROS 1 RViz configurations in rviz2. No step starts RViz under ROS 1 |
 | none | `lite3-lite-ros2` | the lite planner's own mission test, with the lite planner's package alone in a plain ROS 2 image ([below](#the-lite-planner-under-ros-2)) |
 
 Three steps are not of one ROS: `lint` (shell scripts) and `pytest` (the
 simulator, which has no ROS in it and is the same program for both) run
 once, and `ros-unit` is the comparison of the two itself (it needs
-`roslaunch`, so it runs under ROS 1).
+`roslaunch`, so it runs under ROS 1; its second file, `test_rviz.py`, needs
+no ROS).
 
 ### The waypoint mission
 

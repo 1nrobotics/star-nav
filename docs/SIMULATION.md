@@ -269,7 +269,8 @@ rostopic echo /move_base_simple/goal
 ### RViz does not appear
 
 - Confirm the shell has a display (`echo $DISPLAY`); over SSH, RViz needs X
-  forwarding.
+  forwarding. Under ROS 2 it is rviz2, from the container:
+  [ROS2.md](ROS2.md#watch-it-run).
 - Leave out `use_rviz:=true` first to validate the rest of the stack. The
   MuJoCo simulator's browser view (http://localhost:8080) needs no display.
 

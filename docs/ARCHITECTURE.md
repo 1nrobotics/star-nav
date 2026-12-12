@@ -14,7 +14,7 @@ under them the layer through which every node meets ROS:
 flowchart TB
   subgraph operator["Operator"]
     page["Web page or gRPC client"]
-    rviz["RViz and its panel<br/>ROS 1 only"]
+    rviz["RViz<br/>its panel: ROS 1 only"]
   end
 
   subgraph mission["Mission: where to go next"]
@@ -68,7 +68,7 @@ flowchart TB
 
 | Layer | Packages | What it does | Language | Page |
 |---|---|---|---|---|
-| Operator | `star_nav_console/web`, `utils/rviz_gcs_plugin` | A page in a browser: start and stop the mission, send waypoints, watch the robot, its map and its camera, drive it by hand. RViz and its panel under ROS 1 | JavaScript; C++ | [CONSOLE.md](CONSOLE.md) |
+| Operator | `star_nav_console/web`, `utils/rviz_gcs_plugin` | A page in a browser: start and stop the mission, send waypoints, watch the robot, its map and its camera, drive it by hand. RViz under both, its panel that starts the quadrotor's mission under ROS 1 | JavaScript; C++ | [CONSOLE.md](CONSOLE.md) |
 | Mission | `planner/exploration_manager`; `star_nav_bringup/scripts/frontier_explorer.py`; `star_nav_console` | Decides the next goal. Three sources of goals: a list of waypoints, the border of what the robot has seen, a person at the console | C++; Python | [SIMULATION.md](SIMULATION.md), [QUADRUPED.md](QUADRUPED.md#frontier-exploration-explorefrontier) |
 | Planner | `planner/ego`, `planner/cmu`, `planner/lite`; `star_nav_bringup/launch/planner.xml` | Takes a goal, the robot's odometry and its sensor's data; gives the robot a command. One backend runs at a time | C++; Python | [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md) |
 | Robot | `utils/uav_simulator`; `mujoco_bridge` and `mujoco_sim`; a driver on a `hardware/*` branch | Follows the command; reports where it is and what its sensor sees | C++; Python without ROS | [SIM_ARCHITECTURE.md](SIM_ARCHITECTURE.md), [HARDWARE.md](HARDWARE.md) |
