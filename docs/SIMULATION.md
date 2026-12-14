@@ -1,6 +1,8 @@
 # Simulation Guide
 
-This is the recommended way to evaluate and develop Star Nav.
+This is the recommended way to evaluate and develop Star Nav. The commands
+on this page are ROS 1's (`roslaunch`); the same launch files run under
+ROS 2, in a container: [ROS2.md](ROS2.md#run-a-mission).
 
 ## What You Get
 

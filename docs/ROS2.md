@@ -2,9 +2,18 @@
 
 Star Nav builds and runs under ROS 1 Noetic and under ROS 2 Humble from the
 same files: one source for each node, one set of launch files, one set of
-tests. This page says what runs under ROS 2 today, how to run it, how it is
-done and what is not done. [ARCHITECTURE.md](ARCHITECTURE.md) shows where this
-layer is in the whole.
+tests. [ARCHITECTURE.md](ARCHITECTURE.md) shows where this layer is in the
+whole.
+
+On this page:
+
+- **To use it**: [what runs](#what-runs), [set up](#set-up),
+  [run a mission](#run-a-mission), [watch it run](#watch-it-run),
+  [after a change](#after-a-change), [the tests](#the-tests),
+  [when it does not work](#when-it-does-not-work).
+- **About the port**: [how it is done](#how-it-is-done),
+  [compatibility with ROS 1](#compatibility-with-ros-1),
+  [results](#results), [not done](#not-done).
 
 ## What runs
 
@@ -20,141 +29,202 @@ layer is in the whole.
 | RViz (`use_rviz:=true`) with the two configurations, `config/star_nav_legged.rviz` and `config/star_nav.rviz` | yes | yes, as rviz2: `rviz-ros2` ([below](#watch-it-run)) |
 | `aerial`: the RViz panel that starts the quadrotor's mission (`utils/rviz_gcs_plugin`) | yes | no: the mission is started with `scripts/trigger_exploration.sh` or the console |
 
-Under ROS 2, `colcon` builds 19 packages (`--packages-up-to
-star_nav_bringup star_nav_console`): `star_nav_ros`, `quadrotor_msgs`,
-`star_nav_lite`, `exploration_manager`, `mujoco_bridge`, `star_nav_bringup`
-and `star_nav_console`; for the
-walking robots `local_planner` and `terrain_analysis`; for the quadrotor
-EGO's five (`traj_utils`, `plan_env`, `path_searching`, `bspline_opt`,
-`ego_planner`), `pose_utils` and the lightweight simulator's four
-(`map_generator`, `poscmd_2_odom`, `local_sensing_node`,
-`odom_visualization`). `rviz_gcs_plugin` has no ROS 2 build yet.
-
 The MuJoCo simulator (`mujoco_sim/`) has no ROS in it and is the same
 program under both.
 
-## Run it
+## Set up
 
 On a computer without ROS 2 (this repository is developed on Ubuntu 20.04
-with ROS 1), the ROS 2 side runs in a container; the simulator runs on the
-computer itself, as under ROS 1. It needs Docker and, the first time, the
-network (the image is built from `scripts/ros2/Dockerfile`, and again by
-itself after a change to that file).
+with ROS 1), the ROS 2 side runs in a container:
+
+| Part | Where it runs | Started with |
+|---|---|---|
+| The MuJoCo simulator | on the computer itself, as under ROS 1 | `star_nav_bringup/scripts/mujoco_sim.sh` |
+| The nodes (navigation, the simulator's bridge, the console, RViz), `ros2` and `colcon` | in a container, on the computer's network | `scripts/ros2/run.sh <command>` |
+
+`run.sh` needs Docker. It builds its image the first time (network; about
+3.2 GB, from `scripts/ros2/Dockerfile`) and again by itself after a change
+to that file. In the container the repository is at `/ws/src/star-nav`,
+read-only; what `colcon` builds is kept in `~/.cache/star_nav/ros2_humble`.
+Without a command, `run.sh` gives a shell in the container.
+
+Once:
 
 ```bash
-./scripts/setup_mujoco_env.sh --lite3 --t1    # once: the simulator's environment and the robots
-./scripts/fetch_cmu_paths.sh                  # once: the CMU planner's paths
+./scripts/setup_mujoco_env.sh --lite3 --t1    # the simulator's environment and the walking robots
+./scripts/fetch_cmu_paths.sh                  # legged: the CMU planner's paths
 ./scripts/ros2/run.sh build --packages-up-to star_nav_bringup star_nav_console   # colcon build, in the container
 ```
 
-A mission, in three terminals:
+The quadrotor in its lightweight simulator needs the last line only.
+
+On a computer with ROS 2 Humble (Ubuntu 22.04), the packages the Dockerfile
+installs with apt are what the build needs, and the two it installs with pip
+(gRPC) what the console needs; put this repository in the `src/` of a colcon
+workspace and build it as above without `run.sh`. This has not been run:
+every result on this page is from the container.
+
+## Run a mission
+
+Each block below is one terminal, in the repository's folder. Ctrl-C ends
+what a terminal runs.
+
+### The walking robots (`legged`)
 
 ```bash
-# 1: the simulator, on this computer
+# terminal 1: the simulator, on this computer
 ./star_nav_bringup/scripts/mujoco_sim.sh --robot lite3 --world house --seed 1 --map-size 50.0 50.0 --sensor lidar --lidar-model uniform
-# 2: the nodes, in the container
-STAR_NAV_ROS2_DOCKER="-v ${HOME}/.cache/star_nav/cmu_paths:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths" \
-  ./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_lite3.launch.py start_sim:=false
-# 3: start the mission
+```
+
+```bash
+# terminal 2: the nodes, in the container, with the CMU planner's paths
+export STAR_NAV_ROS2_DOCKER="-v ${HOME}/.cache/star_nav/cmu_paths:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths"
+./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_lite3.launch.py start_sim:=false
+```
+
+```bash
+# terminal 3: start the mission
 ./scripts/ros2/run.sh /ws/src/star-nav/scripts/trigger_exploration.sh
 ```
 
-`exploration_t1.launch.py` is the T1 (`--robot t1` for the simulator). The
-arguments are those of the ROS 1 launch files: `planner:=lite`,
-`explore:=frontier`, `world:=forest`.
+The robot stands until the mission is started. The arguments are those of
+the ROS 1 launch files:
 
-The quadrotor. Its lightweight simulator is ROS nodes, so nothing runs on
-this computer but the container; in MuJoCo it is as for the walking robots,
-without the CMU paths:
+| For | Change |
+|---|---|
+| The T1 | `--robot t1` in terminal 1, `exploration_t1.launch.py` in terminal 2 |
+| The lite planner | `planner:=lite` in terminal 2 (it needs no paths) |
+| Exploration without waypoints | `explore:=frontier` in terminal 2 |
+| RViz | `use_rviz:=true` in terminal 2 ([below](#rviz)) |
+| The camera's image in the console | `--camera-rate 10` in terminal 1 and `camera_rate:=10` in terminal 2 |
+
+### The quadrotor (`aerial`)
+
+Its lightweight simulator is ROS nodes, so nothing runs on this computer
+but the container:
 
 ```bash
-# the lightweight simulator: one terminal, then the trigger as above
+# terminal 1: the simulator and the nodes
 ./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_sim.launch.py
-# MuJoCo: the simulator on this computer, the nodes in the container, then the trigger
+```
+
+```bash
+# terminal 2: start the mission
+./scripts/ros2/run.sh /ws/src/star-nav/scripts/trigger_exploration.sh
+```
+
+In MuJoCo it is as for the walking robots, without the paths:
+
+```bash
+# terminal 1: the simulator, on this computer
 ./star_nav_bringup/scripts/mujoco_sim.sh --seed 1 --map-size 50.0 50.0 --start 0 0 1.0 --sensor depth
+```
+
+```bash
+# terminal 2: the nodes, in the container; then the mission as above
 ./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_mujoco.launch.py start_sim:=false
 ```
 
-With `sensor:=lidar` for the launch file, give the simulator `--sensor
-lidar`. What a launch file would start the simulator with:
-`./scripts/ros2/run.sh python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup mujoco_smoke.test sensor:=lidar`.
+With the lidar, `--sensor lidar` in terminal 1 and `sensor:=lidar` in
+terminal 2. Exploration without waypoints is `explore:=frontier` in
+terminal 2 and uses the lidar: `--sensor lidar` in terminal 1.
+`use_rviz:=true` as for the walking robots.
 
-The console, next to any of them, in one more terminal
-([CONSOLE.md](CONSOLE.md)). The container is on this computer's network, so
-the page is at http://localhost:8090 and gRPC on port 50051, as under ROS 1:
+### The simulator's arguments
+
+Under ROS 1 the launch file starts the simulator; here it is started by
+hand (`start_sim:=false`), with what the launch file would give it. For
+any mission, the arguments its test starts the simulator with:
+
+```bash
+./scripts/ros2/run.sh python3 -m star_nav_ros.rostest --args-of mujoco_sim.sh star_nav_bringup mujoco_smoke.test sensor:=lidar
+```
+
+It prints `--seed 1 --map-size 50.0 50.0 --start 0 0 1.0 --sensor lidar
+--lidar-model uniform --camera-rate 0 --no-viewer`. `--no-viewer` is the
+test's: without it the simulator serves its 3D view.
+
+### The console
+
+Next to any of them, in one more terminal ([CONSOLE.md](CONSOLE.md)). The
+container is on this computer's network, so the page is at
+http://localhost:8090 and gRPC on port 50051, as under ROS 1:
 
 ```bash
 ./scripts/ros2/run.sh ros2 launch star_nav_console console.launch.py
 ```
 
-The tests:
-
-```bash
-./scripts/run_local_tests.sh build-ros2 lite3-ros2 t1-ros2 frontier-ros2 console-lite3-ros2          # legged
-./scripts/run_local_tests.sh build-ros2 sim-ros2 mujoco-ros2 mujoco-frontier-ros2 console-sim-ros2  # aerial
-```
-
-On a computer with ROS 2 Humble (Ubuntu 22.04), the packages the Dockerfile
-installs with apt are what the build needs, and the two it installs with pip
-(gRPC) what the console needs; put this repository in the
-`src/` of a colcon workspace and build it as above without `run.sh`. This
-has not been run: every result on this page is from the container.
-
 ## Watch it run
 
-What shows a mission under ROS 2: in a browser, in RViz or in one more
-terminal.
+| What | Where | It shows |
+|---|---|---|
+| [The simulator's 3D view](#in-a-browser) | http://localhost:8080 | The robot in the world (MuJoCo only) |
+| [The console](#in-a-browser) | http://localhost:8090 | The robot on a map of what the lidar has seen, the mission, the route; it starts the mission and drives the robot |
+| [RViz](#rviz) | a window on this computer's screen | The robot's track, the maps, the scans and the routes, from the topics |
+| [What the programs print](#in-a-terminal) | the terminals of the simulator and the nodes | Waypoints reached, contacts, falls |
+| [ROS 2's tools](#in-a-terminal) | one more terminal | The nodes, the topics, a message |
+| [A test's log](#the-tests) | `/tmp/star_nav_tests/<step>.log` | What the nodes and the simulator of a test step printed |
+
+### In a browser
 
 - **The simulator's 3D view**, http://localhost:8080: the robot and the
   world, and with `explore:=frontier` the frontiers as pink spheres. It is
-  the MuJoCo simulator's own page (terminal 1), the same as under ROS 1;
+  the MuJoCo simulator's own page, the same as under ROS 1;
   `--viewer-port` gives it another port. The quadrotor's lightweight
   simulator has no such page.
-- **The console**, http://localhost:8090 (started as above): the robot on a
-  map of what the lidar has seen, the mission's state, the route and the
-  contacts; it also starts the mission and drives the robot
+- **The console**, http://localhost:8090 ([started as above](#the-console)):
+  the robot on a map of what the lidar has seen, the mission's state, the
+  route and the contacts; it also starts the mission and drives the robot
   ([CONSOLE.md](CONSOLE.md)).
-- **RViz**, as rviz2, with the configuration written for ROS 1
-  (`config/star_nav_legged.rviz` for the walking robots, `config/star_nav.rviz`
-  for the quadrotor). Either with the navigation, by one more argument to
-  its launch file, or next to a navigation that runs already, in one more
-  terminal:
 
-  ```bash
-  # with the navigation (terminal 2 above)
-  STAR_NAV_ROS2_DOCKER="-v ${HOME}/.cache/star_nav/cmu_paths:/cmu_paths:ro -e STAR_NAV_CMU_PATHS_DIR=/cmu_paths" \
-    ./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_lite3.launch.py start_sim:=false use_rviz:=true
-  # or next to it, in one more terminal
-  ./scripts/ros2/run.sh python3 -m star_nav_ros.rviz -d /ws/src/star-nav/star_nav_bringup/config/star_nav_legged.rviz   # legged
-  ./scripts/ros2/run.sh python3 -m star_nav_ros.rviz -d /ws/src/star-nav/star_nav_bringup/config/star_nav.rviz          # aerial
-  ```
+### RViz
 
-  The window opens on this computer's screen: `run.sh` gives the container
-  the screen (`DISPLAY`, its socket and its key) and the graphics card's
+RViz is rviz2, with the configuration written for ROS 1:
+`config/star_nav_legged.rviz` for the walking robots, `config/star_nav.rviz`
+for the quadrotor. Start it with the navigation, by `use_rviz:=true` on its
+launch file:
+
+```bash
+./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_lite3.launch.py start_sim:=false use_rviz:=true
+```
+
+or next to a navigation that runs already, in one more terminal:
+
+```bash
+./scripts/ros2/run.sh python3 -m star_nav_ros.rviz -d /ws/src/star-nav/star_nav_bringup/config/star_nav_legged.rviz   # legged
+./scripts/ros2/run.sh python3 -m star_nav_ros.rviz -d /ws/src/star-nav/star_nav_bringup/config/star_nav.rviz          # aerial
+```
+
+What to know:
+
+- **The window** opens on this computer's screen: `run.sh` gives the
+  container the screen (`DISPLAY`, its socket and its key). Without a
+  screen (over ssh) there is no window: use the two pages above.
+- **Who draws.** `run.sh` also gives the container the graphics card's
   devices (`/dev/dri`). Where Mesa drives the card that shows the screen
   (Intel, AMD) the card draws; on the laptop this is developed on that is
   the Intel one (rviz2 reports OpenGL 4.6). Without it the processor draws
   (OpenGL 4.5), which works and is slow: about four cores for one window.
-  A screen run by NVIDIA's own driver has not been tried. Without a screen
-  (over ssh) there is no window: the two pages above are what to use.
+  A screen run by NVIDIA's own driver has not been tried.
+- **Start it after the navigation.** It first looks who publishes the
+  displays' topics, to take each as it is sent ([How it is
+  done](#how-it-is-done)), prints one line per topic and opens a few
+  seconds later. Started before the navigation it does not get what was
+  sent once (the house's walls, the forest): start it after, or give it
+  time with `--wait 30`.
+- **The quadrotor's mission panel** is not there: it has no ROS 2 build and
+  is left out (`left out, not built for ROS 2: rviz_gcs_plugin/GCSPanel`).
+  Start the mission with `trigger_exploration.sh` or the console.
+- **A change in the window is not kept.** The configurations are edited
+  with RViz under ROS 1.
 
-  It starts a few seconds after the command: it first looks who publishes
-  the displays' topics, to take each as it is sent ([How it is
-  done](#how-it-is-done)); it prints one line per topic. Started before the
-  navigation it takes every topic the common way and does not get a latched
-  one sent before (the houses' walls, the forest): start it after, or give
-  it time with `--wait 30`. The quadrotor's configuration has a panel that
-  starts the mission under ROS 1; it has no ROS 2 build and is left out
-  (`left out, not built for ROS 2: rviz_gcs_plugin/GCSPanel`): start the
-  mission as above. What is changed in the window is not kept: the
-  configurations are edited with RViz under ROS 1. `run.sh` builds the
-  image again by itself when `scripts/ros2/Dockerfile` has changed, as it
-  did when rviz2 was added (2026-12-12; about 80 MB more).
-- **What the programs print.** The nodes, in terminal 2: `exploration_node`
-  writes `Planning to waypoint 3: [...]`, `SUCCESS: Reached waypoint 3!`
-  and, at the end, `All waypoints completed!`. The simulator, in
-  terminal 1: `Contact at t=...` when the robot touches the world and
-  `lite3 fell at t=...` when it falls.
+### In a terminal
+
+- **What the programs print.** The nodes: `exploration_node` writes
+  `Planning to waypoint 3: [...]`, `SUCCESS: Reached waypoint 3!` and, at
+  the end, `All waypoints completed!`. The MuJoCo simulator: `Contact at
+  t=...` when the robot touches the world and `lite3 fell at t=...` when it
+  falls.
 - **Nodes and topics**, with ROS 2's own tools in one more terminal (each
   command is one more container on this computer's network):
 
@@ -178,10 +248,46 @@ terminal.
   ./scripts/ros2/run.sh ros2 topic echo --once --qos-reliability reliable --field header /terrain_map
   ```
 
-- **A test's log**: `./scripts/run_local_tests.sh lite3-ros2` writes what
-  the nodes and the simulator printed to
-  `/tmp/star_nav_tests/lite3-ros2.log`, one file per step
-  ([TESTING.md](TESTING.md)).
+## After a change
+
+| Changed | Then |
+|---|---|
+| A node (C++ or Python), a launch file, a configuration (`.yaml`, `.rviz`) | `./scripts/ros2/run.sh build --packages-up-to star_nav_bringup star_nav_console`: the container runs what the build installed, a copy, not the repository's files |
+| The MuJoCo simulator (`mujoco_sim/`) | Start it again: it runs from the repository |
+| `scripts/ros2/Dockerfile` | Nothing: the next `run.sh` builds the image again |
+
+## The tests
+
+Every mission above is a test step ([TESTING.md](TESTING.md)); the steps
+under ROS 2 end in `-ros2`:
+
+```bash
+./scripts/run_local_tests.sh build-ros2 lite3-ros2 t1-ros2 frontier-ros2 console-lite3-ros2          # legged
+./scripts/run_local_tests.sh build-ros2 sim-ros2 mujoco-ros2 mujoco-frontier-ros2 console-sim-ros2  # aerial
+./scripts/run_local_tests.sh build-ros2 rviz-ros2                                                    # rviz2 with both configurations, on a display without a screen
+```
+
+A step writes what its nodes and its simulator printed to
+`/tmp/star_nav_tests/<step>.log` (`lite3-ros2.log`). A mission step's nodes
+are in a ROS domain of their own, 47, apart from a mission started by hand;
+to look at them while the step runs:
+
+```bash
+ROS_DOMAIN_ID=47 ./scripts/ros2/run.sh ros2 node list
+```
+
+## When it does not work
+
+| What is seen | Why | What to do |
+|---|---|---|
+| `[localPlanner-3] Cannot read input files, exit.` and the launch ends (`legged`, CMU planner) | The CMU planner's paths are not in the container | The `export` line of [terminal 2](#the-walking-robots-legged) in the terminal that starts the launch; `./scripts/fetch_cmu_paths.sh` when they were never fetched |
+| The robot stands still | The mission waits to be started (`/exploration/state` says `WAIT_TRIGGER`) | `trigger_exploration.sh` (terminal 3), or Start in the console |
+| A change to a node or a launch file has no effect | The container runs the installed copy | [Build again](#after-a-change) |
+| `qt.qpa.xcb: could not connect to display` | RViz without a screen (ssh, no `DISPLAY`) | The [pages in a browser](#in-a-browser) |
+| RViz without the house's walls or the forest | It was started before the navigation | Start it after, or `--wait 30` ([RViz](#rviz)) |
+| RViz says `left out, not built for ROS 2: rviz_gcs_plugin/GCSPanel` | The quadrotor's mission panel is ROS 1 only | Nothing: the mission is started with `trigger_exploration.sh` or the console |
+| `ros2 topic hz` prints nothing for a large topic | The tool takes it best effort | `ros2 topic echo --once --qos-reliability reliable` ([above](#in-a-terminal)) |
+| `ros2 node list` is empty while a mission runs | The two are not in one ROS domain: a mission test's nodes are in 47, and `run.sh` passes on the terminal's `ROS_DOMAIN_ID` | The same `ROS_DOMAIN_ID` in every terminal |
 
 ## How it is done
 
@@ -197,6 +303,16 @@ a launch file or a test for the other ROS.
 | Launch files | `star_nav_ros.roslaunch` (`utils/star_nav_ros/python`) | ROS 2's launch starts the ROS 1 launch files: the reader turns `<node>`, `<param>`, `<rosparam>`, `<remap>`, `<include>`, `<group>`, `<arg>` and the `$(...)` substitutions into ROS 2 launch actions. A robot's `.launch.py` is three lines that name its `.launch` file |
 | RViz configurations | `star_nav_ros.rviz` (`utils/star_nav_ros/python`) | rviz2 is started with a ROS 1 configuration rewritten for it: a class of RViz's by its ROS 2 name (`rviz/PointCloud2` is `rviz_default_plugins/PointCloud2`, `rviz/Displays` is `rviz_common/Displays`), a display's topic with how it is taken, a panel of a package without a ROS 2 build left out. The launch reader starts a launch file's `<node pkg="rviz" type="rviz">` this way |
 | Tests | `star_nav_ros.rostest` | The ROS 1 `.test` files, run under ROS 2: `python3 -m star_nav_ros.rostest star_nav_bringup lite3_smoke.test`. The test programs are on the bus, so they are the same files too |
+
+Under ROS 2, `colcon` builds 19 packages (`--packages-up-to
+star_nav_bringup star_nav_console`): `star_nav_ros`, `quadrotor_msgs`,
+`star_nav_lite`, `exploration_manager`, `mujoco_bridge`, `star_nav_bringup`
+and `star_nav_console`; for the
+walking robots `local_planner` and `terrain_analysis`; for the quadrotor
+EGO's five (`traj_utils`, `plan_env`, `path_searching`, `bspline_opt`,
+`ego_planner`), `pose_utils` and the lightweight simulator's four
+(`map_generator`, `poscmd_2_odom`, `local_sensing_node`,
+`odom_visualization`). `rviz_gcs_plugin` has no ROS 2 build yet.
 
 What differs between the two, and what the layers do about it:
 

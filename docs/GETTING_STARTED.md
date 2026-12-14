@@ -134,6 +134,22 @@ roslaunch star_nav_console console.launch                                # anoth
 Then open http://localhost:8090. [CONSOLE.md](CONSOLE.md) has the calls,
 what it does with each type of robot and its limits.
 
+## Under ROS 2
+
+Every robot, the console and RViz also run under ROS 2 Humble, from the
+same launch files. The computer needs Docker, not ROS 2:
+`scripts/ros2/run.sh` builds a container and runs a command in it. The
+quadrotor in its kinematic simulation:
+
+```bash
+./scripts/ros2/run.sh build --packages-up-to star_nav_bringup star_nav_console               # once, and after a change
+./scripts/ros2/run.sh ros2 launch star_nav_bringup exploration_sim.launch.py use_rviz:=true   # one terminal
+./scripts/ros2/run.sh /ws/src/star-nav/scripts/trigger_exploration.sh                         # another: start the mission
+```
+
+The walking robots, the MuJoCo simulator, the console, how to watch a
+mission and what to do when it does not work: [ROS2.md](ROS2.md).
+
 ## Tests
 
 ```bash
@@ -167,9 +183,7 @@ roslaunch star_nav_console console.launch
 ./scripts/run_local_tests.sh
 ```
 
-Every robot and the console also run under ROS 2 Humble, from the same
-launch files (`ros2 launch star_nav_bringup exploration_lite3.launch.py`),
-with RViz as rviz2 (`use_rviz:=true`): [ROS2.md](ROS2.md).
+The same under ROS 2: [above](#under-ros-2).
 
 ## Repository layout
 
@@ -195,7 +209,7 @@ with RViz as rviz2 (`use_rviz:=true`): [ROS2.md](ROS2.md).
 - [Quadruped (Lite3): development status](QUADRUPED.md)
 - [Humanoid (T1): development status](HUMANOID.md)
 - [Planner interface: one planner per kind of robot](PLANNER_INTERFACE.md)
-- [ROS 2: what runs, how, and how one source serves both](ROS2.md)
+- [ROS 2: what runs, how to run and watch it, and how one source serves both](ROS2.md)
 - [Planning for ground robots: survey notes](GROUND_PLANNING.md)
 - [MuJoCo simulator: architecture](SIM_ARCHITECTURE.md)
 - [Hardware Guide](HARDWARE.md)
