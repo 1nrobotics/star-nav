@@ -51,6 +51,33 @@ class ConvertTest(unittest.TestCase):
         self.assertAlmostEqual(back.t, 1796648903.617589148, places=6)
         self.assertEqual(back.frame, "map")
 
+    def test_a_stamp_read_and_written_again_is_the_same_stamp(self):
+        """The turn guard sends a command on with the stamp it came with,
+        and the trace recorder pairs the two by it."""
+        msg = convert.msg_class("velocity")()
+
+        def stamp(of, value=None):
+            names = ("secs", "nsecs") if ROS == "1" else ("sec", "nanosec")
+            if value is not None:
+                setattr(of.header.stamp, names[0], value[0])
+                setattr(of.header.stamp, names[1], value[1])
+            return tuple(getattr(of.header.stamp, n) for n in names)
+
+        # Every 2 ms of five minutes of the simulator's time, and the ends
+        stamps = [(ms // 1000, ms % 1000 * 1000000) for ms in range(0, 300000, 2)]
+        stamps += [(7, 1), (7, 999999999), (0, 0)]
+        for sent in stamps:
+            stamp(msg, sent)
+            back = convert.to_msg("velocity", convert.from_msg("velocity", msg))
+            self.assertEqual(stamp(back), sent)
+        # A time of the clock on the wall has no nanoseconds to spare in a
+        # float: the value read is the value read again
+        stamp(msg, (1796648903, 617589148))
+        t = convert.from_msg("velocity", msg).t
+        again = convert.to_msg("velocity", convert.from_msg("velocity", msg))
+        self.assertEqual(convert.from_msg("velocity", again).t, t)
+        self.assertLess(abs(stamp(again)[1] - 617589148), 250)
+
     def test_a_goal_from_numpy_numbers(self):
         # ROS 2 takes only Python's own float in a field
         goal = rosio.Pose(np.float64(3.0), "world", tuple(np.array([1.5, 2.5, 0.0], np.float32)),

@@ -62,8 +62,13 @@ def _time(header):
 
 
 def _set_stamp(stamp, t):
+    # To the nearest nanosecond, so that a stamp read from one message and
+    # written to another is the same stamp: cut off, 12.34 s would be
+    # 12.339999999
     sec = int(math.floor(t))
-    nsec = min(int((t - sec) * 1e9), 999999999)
+    nsec = int(round((t - sec) * 1e9))
+    if nsec >= 1000000000:
+        sec, nsec = sec + 1, nsec - 1000000000
     if _ros1(stamp):
         stamp.secs, stamp.nsecs = sec, nsec
     else:
