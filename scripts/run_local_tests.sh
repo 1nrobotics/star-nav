@@ -151,6 +151,38 @@ results=()
 result_groups=()
 failed=0
 
+# What a ROS 2 mission step has running next to this script: its container
+# and its simulator. They are stopped when the step ends and when the script
+# does, by Ctrl-C too
+active_container=""
+active_sim=""
+stop_active() {
+  if [[ -n "${active_container}" ]]; then
+    docker rm -f "${active_container}" >/dev/null 2>&1
+    active_container=""
+  fi
+  if [[ -n "${active_sim}" ]]; then
+    kill "${active_sim}" 2>/dev/null
+    wait "${active_sim}" 2>/dev/null
+    active_sim=""
+  fi
+}
+trap stop_active EXIT
+trap 'echo; echo "Stopped."; exit 130' INT HUP
+trap 'exit 143' TERM
+
+# waited <log> <command...>: runs the command, which prints to the log, and
+# waits for it, with its status. Ctrl-C ends the wait at once, where a
+# command in the foreground would be waited for to its end (a container's
+# first process does not take Ctrl-C), and the script's end stops the
+# container
+waited() {
+  local log="$1"
+  shift
+  "$@" >"${log}" 2>&1 &
+  wait $!
+}
+
 # record <name> <status> [note]
 record() {
   results+=("$(printf '%-22s %s %s' "$1" "$2" "${3:-}")")
@@ -269,7 +301,8 @@ ros2_ready() {
 
 # ros2_mission <name>: the Lite3's mission with the lite planner under ROS 2,
 # ${repeat} times. The simulator runs here and is new for each run; the
-# nodes run in the ROS 2 container, on this computer's network
+# nodes run in the ROS 2 container, on this computer's network, in the ROS
+# domain of the other mission steps (47, unless ROS_DOMAIN_ID is set)
 ros2_mission() {
   local name="$1" i j log sim container="star_nav_${1}_$$" passed=0 note
   for ((i = 1; i <= repeat; i++)); do
@@ -283,6 +316,8 @@ ros2_mission() {
     "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" --robot lite3 --world house \
       --map-size 50 50 --sensor lidar --no-viewer >"${log%.log}.sim.log" 2>&1 &
     sim=$!
+    active_sim="${sim}"
+    active_container="${container}"
     for ((j = 0; j < 150; j++)); do
       if grep -q "ZeroMQ:" "${log%.log}.sim.log" || ! kill -0 "${sim}" 2>/dev/null; then break; fi
       sleep 0.2
@@ -290,16 +325,15 @@ ros2_mission() {
     if ! grep -q "ZeroMQ:" "${log%.log}.sim.log"; then
       echo "The simulator did not start (is another one running?):"
       tail -n 5 "${log%.log}.sim.log"
-    elif timeout 1200 docker run --rm --name "${container}" --network host \
+    elif waited "${log}" timeout -k 10 1200 docker run --rm --name "${container}" \
+        --network host -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-47}" \
         -v "${repo}:/star-nav:ro" "${ros2_image}" \
-        /star-nav/planner/lite/test/ros2_mission.sh --mission >"${log}" 2>&1; then
+        /star-nav/planner/lite/test/ros2_mission.sh --mission; then
       passed=$((passed + 1))
     else
       tail -n 30 "${log}"
     fi
-    docker rm -f "${container}" >/dev/null 2>&1
-    kill "${sim}" 2>/dev/null
-    wait "${sim}" 2>/dev/null
+    stop_active
   done
   if [[ ${repeat} -gt 1 ]]; then
     note="${passed}/${repeat} passed"
@@ -382,17 +416,19 @@ ros2_smoke() {
       # shellcheck disable=SC2086
       "${repo}/star_nav_bringup/scripts/mujoco_sim.sh" ${sim_args} >"${log%.log}.sim.log" 2>&1 &
       sim=$!
+      active_sim="${sim}"
       for ((j = 0; j < 150; j++)); do
         if grep -q "ZeroMQ:" "${log%.log}.sim.log" || ! kill -0 "${sim}" 2>/dev/null; then break; fi
         sleep 0.2
       done
     fi
+    active_container="star_nav_${name}_$$"
     if [[ "${here}" != nodes ]] && ! grep -q "ZeroMQ:" "${log%.log}.sim.log"; then
       echo "The simulator did not start (is another one running?):"
       tail -n 5 "${log%.log}.sim.log"
-    elif STAR_NAV_ROS2_DOCKER="${docker_args}" \
-        ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-47}" timeout 1500 "${repo}/scripts/ros2/run.sh" \
-        python3 -m star_nav_ros.rostest "${pkg}" "$@" "${given[@]}" >"${log}" 2>&1; then
+    elif STAR_NAV_ROS2_DOCKER="${docker_args}" ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-47}" \
+        waited "${log}" timeout -k 10 1500 "${repo}/scripts/ros2/run.sh" \
+        python3 -m star_nav_ros.rostest "${pkg}" "$@" "${given[@]}"; then
       passed=$((passed + 1))
     else
       tail -n 30 "${log}"
@@ -400,11 +436,7 @@ ros2_smoke() {
       fall="$(fall_in "${log%.log}.sim.log")"
       if [[ -n "${fall}" ]]; then falls=$((falls + 1)); fi
     fi
-    docker rm -f "star_nav_${name}_$$" >/dev/null 2>&1
-    if [[ -n "${sim}" ]]; then
-      kill "${sim}" 2>/dev/null
-      wait "${sim}" 2>/dev/null
-    fi
+    stop_active
   done
   if [[ ${repeat} -gt 1 ]]; then
     note="${passed}/${repeat} passed"
