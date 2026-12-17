@@ -145,6 +145,28 @@ class TerrainTest(unittest.TestCase):
         self.assertFalse(occ[m.cell((1.5, 0.0))])
         self.assertTrue(occ[m.cell((1.02, -0.48))])
 
+    def test_what_is_seen_overhead_before_the_floor_under_it_is_not_an_obstacle(self):
+        # A door's lintel in one scan, the floor under it in a later one
+        m = self.terrain(robot_height=0.55)
+        m.insert(0.0, (0.0, 0.0), floor(1, 2, -0.5, 0.5, 2.0))
+        self.assertFalse(m.obstacles().any())
+        for i in range(3):
+            m.insert(0.1 * (i + 1), (0.0, 0.0), floor(-2, 3, -2, 2))
+        self.assertFalse(m.obstacles().any())
+        # And the other way round, and both at once
+        m = self.terrain(robot_height=0.55)
+        m.insert(0.0, (0.0, 0.0), floor(-2, 3, -2, 2))
+        m.insert(0.1, (0.0, 0.0), floor(1, 2, -0.5, 0.5, 2.0))
+        self.assertFalse(m.obstacles().any())
+
+    def test_a_wall_whose_foot_is_seen_later_stays_an_obstacle(self):
+        m = self.terrain(robot_height=0.55)
+        m.insert(0.0, (0.0, 0.0), wall(2.02, -1, 1, 1.0, z0=0.25))
+        m.insert(0.1, (0.0, 0.0), floor(-2, 3, -2, 2))
+        occ = m.obstacles()
+        self.assertTrue(occ[m.cell((2.02, 0.0))])
+        self.assertFalse(occ[m.cell((1.0, 0.0))])
+
     def test_returns_far_from_the_robot_are_left_out(self):
         m = self.terrain(max_range=3.0)
         m.insert(0.0, (0.0, 0.0), np.concatenate([wall(2.02, -1, 1, 1.0), wall(4.02, -1, 1, 1.0)]))

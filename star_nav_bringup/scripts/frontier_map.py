@@ -107,10 +107,16 @@ class FrontierMap(Grid):
         ij, ok = self._cells(pts[:, :2])
         flat = ij[ok, 0] * self.shape[1] + ij[ok, 1]
         z = pts[ok, 2].astype(np.float32)
-        ground = self.ground.ravel()
+        ground, top = self.ground.ravel(), self.top.ravel()
+        cells = np.unique(flat)
+        was = ground[cells]
         np.minimum.at(ground, flat, z)
+        # All that was seen of the cell is overhead of the ground found now
+        # (a door's lintel in one scan, the floor under it in a later one):
+        # its top is not one of an obstacle
+        top[cells[was > ground[cells] + self.robot_height]] = -np.inf
         band = z <= ground[flat] + self.robot_height
-        np.maximum.at(self.top.ravel(), flat[band], z[band])
+        np.maximum.at(top, flat[band], z[band])
 
         # Seen: under the rays that do not climb. A ray that ends above the
         # sensor (the top of a wall, a table top) says nothing about the

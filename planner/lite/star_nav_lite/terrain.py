@@ -14,6 +14,12 @@ A ramp and steps up to ``max_step`` are neither. These are the rules of
 star_nav_bringup's frontier map, which the Lite3 and the T1 explore the
 house with.
 
+The scans may come in any order: a cell of which only something overhead
+was seen (a door's lintel, the ceiling) and then the floor under it starts
+again from the floor. What is left of the order: a cell whose lowest return
+so far was within the robot's height of the ground found later keeps its
+top, and stays an obstacle.
+
 Nothing is forgotten by default: the world is taken to stand still. With
 ``forget`` (seconds), a tall cell that got no return above ``max_step`` for
 that long is ground again, as long as the robot is between ``forget_near``
@@ -58,10 +64,15 @@ class TerrainMap(Grid):
             ij, ok = self.cells(pts[:, :2])
             flat = ij[ok, 0] * self.shape[1] + ij[ok, 1]
             z = pts[ok, 2].astype(np.float32)
-            ground = self.ground.ravel()
+            ground, top = self.ground.ravel(), self.top.ravel()
+            cells = np.unique(flat)
+            was = ground[cells]
             np.minimum.at(ground, flat, z)
+            # All that was seen of the cell is overhead of the ground found
+            # now: its top is not one of an obstacle
+            top[cells[was > ground[cells] + self.robot_height]] = -np.inf
             band = z <= ground[flat] + self.robot_height
-            np.maximum.at(self.top.ravel(), flat[band], z[band])
+            np.maximum.at(top, flat[band], z[band])
             high = band & (z > ground[flat] + self.max_step)
             self.hit.ravel()[flat[high]] = now
         if self.forget > 0.0:
