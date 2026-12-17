@@ -423,6 +423,19 @@ def arguments(filename):
     return out
 
 
+def given_arguments(declared, configurations):
+    """The arguments to read a launch file with, of what ROS 2's launch was
+    given (name -> text). ``declared``: the file's own (``arguments``).
+
+    An argument left at the file's default is not given: the file works its
+    default out itself (it may refer to other arguments). One the file does
+    not declare is given: a file it includes with ``pass_all_args`` may
+    take it, as under roslaunch."""
+    defaults = {name: default for name, default, _ in declared}
+    return {name: value for name, value in configurations.items()
+            if name not in defaults or value != defaults[name]}
+
+
 # -- ROS 2 -------------------------------------------------------------------
 
 def _ros2_name(name):
@@ -533,11 +546,7 @@ def description(package, launch_file):
     declared = arguments(filename)
 
     def start(context):
-        # An argument left at the file's default is not given: the file
-        # works its default out itself (it may refer to other arguments)
-        given = {name: context.launch_configurations[name] for name, default, _ in declared
-                 if name in context.launch_configurations
-                 and context.launch_configurations[name] != default}
+        given = given_arguments(declared, context.launch_configurations)
         folder = tempfile.mkdtemp(prefix="star_nav_launch_")
         return actions(read(filename, given), folder)
 

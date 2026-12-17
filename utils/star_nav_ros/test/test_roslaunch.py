@@ -32,7 +32,9 @@ ARGUMENTS = {
     "exploration_lite3.launch": [
         [], ["planner:=lite"], ["planner:=cmu", "world:=forest", "lidar:=mid360"],
         ["explore:=frontier", "viewer:=false", "start_sim:=false"],
-        ["world:=rooms", "seed:=7", "explore:=frontier", "use_rviz:=true"]],
+        ["world:=rooms", "seed:=7", "explore:=frontier", "use_rviz:=true"],
+        # Arguments of the file it includes with pass_all_args
+        ["map_size_x:=30.0", "cmu_path_scale:=0.8", "use_sim_time:=false"]],
     "exploration_t1.launch": [[], ["planner:=lite"], ["explore:=frontier"]],
     "exploration_mujoco.launch": [
         [], ["sensor:=lidar"], ["explore:=frontier"], ["viewer:=false", "start_sim:=false"]],
@@ -142,6 +144,21 @@ class ReaderTest(unittest.TestCase):
         args = {name: default for name, default, _ in reader.arguments(path)}
         self.assertEqual(args["planner"], "auto")
         self.assertEqual(args["world"], "house")
+
+    def test_the_arguments_given_under_ros_2(self):
+        """What ros2 launch was given, for the reader: not an argument at
+        the file's default; one the file does not declare too, for a file
+        it includes with pass_all_args."""
+        path = os.path.join(PACKAGES.get_path("star_nav_bringup"), "launch",
+                            "exploration_lite3.launch")
+        declared = reader.arguments(path)
+        self.assertNotIn("map_size_x", [name for name, _, _ in declared])
+        given = reader.given_arguments(declared, {
+            "planner": "auto", "world": "forest", "start_sim": "false", "map_size_x": "30.0"})
+        self.assertEqual(given, {"world": "forest", "start_sim": "false", "map_size_x": "30.0"})
+        launch = reader.read(path, given, find=PACKAGES.get_path)
+        router = [n for n in launch.nodes if n.name == "cmu_waypoint_router"][0]
+        self.assertEqual(router.params["map_size_x"], 30.0)
 
 
 if __name__ == "__main__":
