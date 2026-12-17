@@ -88,7 +88,8 @@ export STAR_NAV_ROS2_DOCKER="-v ${HOME}/.cache/star_nav/cmu_paths:/cmu_paths:ro 
 ```
 
 The robot stands until the mission is started. The arguments are those of
-the ROS 1 launch files:
+the ROS 1 launch files, an argument of a file they include among them
+(`map_size_x:=30.0`), as with `roslaunch`:
 
 | For | Change |
 |---|---|
@@ -385,6 +386,35 @@ What did change under ROS 1, in the code and not in its use:
   nothing reads it), and its two `.test` files give the route as text
   (`"0.0 1.8; 0.0 2.6"`), since ROS 2 has no parameter that is a list of
   lists.
+- The nodes in Python are on the bus: the walking robots' router, turn
+  guard, frontier explorer and trace recorder, the console's gateway and
+  the mission tests. The bus gives every publisher a queue of 5 messages
+  and every subscription one of 1 (odometry, scans, maps: only the newest
+  counts) or of 10; each node had its own numbers, from 1 to 100. A node
+  gets values and not messages, so a message that a node passes on is
+  written again from what the bus reads of it: the turn guard's `/cmd_vel`
+  has an empty `frame_id` (it was the planner's `vehicle`; nothing reads
+  it) and the planner's stamp, and a scan's points that are not finite
+  numbers are left out.
+- The router sends the robot's frame on `/tf` with a publisher of the bus,
+  not with tf2's broadcaster.
+- The frontier explorer sends its map twice a second whether or not
+  somebody takes it. Before, it sent it only to a subscriber.
+- The mission tests start when the first odometry and the explorer's first
+  state have come. Before, they waited for odometry and for the explorer
+  to subscribe to the trigger.
+- `exploration_node` handles its callbacks in one thread (it had four), and
+  is built as `Release` with CMake's own flags for it, when no build type
+  is given (it set `Release` and `-O3 -Wall -g` itself).
+- EGO's `traj_server` sends one more command when a trajectory has ended,
+  at rest at its end; then nothing, as before
+  ([QUADROTOR.md](QUADROTOR.md#planner-faults) has the fault it ends).
+- The console installs `console_camera.py` with its other modules, and
+  the MuJoCo bridge times its warning of a simulator that sends nothing on
+  this computer's steady clock (it was `ros::WallTime`).
+
+The list is of 2026-12-16, after a review of the port that found the first
+one too short.
 
 ## Results
 

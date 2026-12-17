@@ -108,7 +108,7 @@ takes the place of `exploration_manager` and sends the planner its goals.
 
   | Per scan | What is kept |
   |---|---|
-  | Every return | The cell's lowest return (the ground) and its highest within `robot_height` above that |
+  | Every return | The cell's lowest return (the ground) and its highest within `robot_height` above that. A cell of which only something overhead was seen, and the floor under it later, starts again from the floor |
   | Rays that end no higher than the lidar, up to 8 m, at most 4,000 a scan | The cells under the ray are *seen* |
   | The robot | The cells within 0.5 m of it are seen (the lidar does not look under the robot) |
 
@@ -220,6 +220,7 @@ MuJoCo simulator on the computer itself; the limits are those of ROS 1;
 | `lite3_smoke.test` (house, CMU planner), 2 runs | 2 passed: 12/12 waypoints, 0 contacts, 144 s and 159 s |
 | The same in three runs of the whole test script (`lite3-ros2`, 2026-12-10) | 2 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m, the step took 145 s both times. In the second run the Lite3 fell at the corridor's steps on the mission's last leg, 148.8 s into the simulation, and waypoint 11 timed out ([Limitations](#limitations)) |
 | The same, 10 runs with the poses, the goals, the router's waypoints and its routes recorded (`STAR_NAV_TRACE`), after that fall | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. On the last leg the router's waypoint lay east of the corridor's west wall in 5 of them, for 0.7 to 2.0 s ([Limitations](#limitations)) |
+| `lite3-ros2` on 2026-12-16, with the changes a review of the port led to ([The lite planner](#the-lite-planner)): the whole test script, 12 runs of the mission with the trace, and the whole script again | 13 of 14 passed. In the whole script's first run waypoint 11 timed out with the Lite3 2.39 m from home, no contact and no fall; the turn guard's only line on that leg came 57.6 s into it. The 12 traced runs passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. In 11 of them the guard changed its first command 13.8 to 15.6 s into the last leg and the leg took 25.5 to 31.4 s; in one it changed none, and the leg took 49.7 s ([Limitations](#limitations)). The whole script's second run passed, every step of it (39 of 39) |
 | The same 10 traced runs under ROS 1 | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. The waypoint lay there in 2 of them, one waypoint each |
 | Every `legged` step under ROS 1 next to its step under ROS 2, in the whole test script (2026-12-10) | [ROS2.md](ROS2.md#the-whole-script-ros-1-next-to-ros-2) has the numbers, step by step |
 | `frontier_smoke.test` (house, no waypoints), 2 runs | 2 passed: 18 frontiers both times, 98.6 % of the house seen, home within 0.23 m and 0.24 m, 0 contacts |
@@ -228,7 +229,8 @@ MuJoCo simulator on the computer itself; the limits are those of ROS 1;
 | The steps under ROS 1 with the same sources (`cmu-unit`, `lite-unit`, `lite3`, `lite3-lite`, `frontier`, `console-lite3`), 1 run (2026-12-10) | passed |
 
 These runs show that the missions run under ROS 2. Of how often one fails
-there they say little: `lite3_smoke.test` failed once in 15 runs there, with a fall, and in no run under ROS 1
+there they say little: `lite3_smoke.test` failed once in 15 runs there, with a fall, and once in
+14 on 2026-12-16, with the last leg's timeout, and in no run under ROS 1
 (the cause is in a file both ROS run, [Limitations](#limitations)); the
 turn guard's 335 runs and the house's 65 are under ROS 1.
 
@@ -359,6 +361,14 @@ Faults the ROS 2 checks found, and what was done (2026-12-07 and 2026-12-08):
 | At a goal it could not reach the robot stopped (`unreachable`), then started again slowly and crept towards the wall, again and again | The planning (`navigator.py`), under ROS 1 too | It stays stopped until a route ends elsewhere; `test_node.py` |
 | A goal 0.25 to 0.32 m ahead of the standing Lite3 was never reached (state `moving` for 30 s, 0.00 to 0.01 m walked): the speed towards a near goal was below what the policy walks at | The planning, under ROS 1 too | The setting `min_vel`, 0.25 m/s for the Lite3; `test_node.py`, and a check of `lite3-lite-ros2` |
 | 1 run of 6: a goal sent once, as soon as the checker saw the planner's state, was lost; the planner had not yet found the checker's publisher | The checker (`ros2_live.py`), not the planner | It waits until the planner has subscribed. 0 of 8 runs since. RViz does not have this: it has been up for a while before a person sets a goal |
+
+Faults a review of the ROS 2 port found by reading the code (2026-12-15),
+and what was done (2026-12-16). No mission had shown either:
+
+| Fault | Where | Fix |
+|---|---|---|
+| A cell of which one scan saw only something overhead (a door's lintel, the ceiling) and a later scan the floor stayed an obstacle for the rest of the run: it kept the top the first scan gave it | The lite planner's map (`terrain.py`), under ROS 1 too. The frontier map (`frontier_map.py`) had the same lines, with either planner and for the quadrotor | The cell starts again from the floor; `test_core.py`, `test_frontier_map.py`. A wall whose foot is seen later stays an obstacle |
+| A time written into a message's stamp was cut off below the nanosecond, not rounded (12.34 s became 12.339999999 s). The turn guard sends a command on with the stamp it came with, and the trace recorder pairs the two by it: of the stamps on the simulator's 2 ms steps about half came out 1 ns early, and where the guard had changed such a command the trace gave the command sent as the planner's, without `sv`, `sy`, `sw` | The layer's messages (`rosio/convert.py`), under ROS 1 too, since the guard and the recorder are on the bus (the ROS 2 port; `main` does not have it) | Rounded; `test_convert.py` writes and reads every stamp of five minutes at 2 ms |
 
 What these runs do not show:
 
@@ -541,6 +551,24 @@ mission unless the row says otherwise.
   the steps taken upwards of the item above. Waypoint 11 timed out and the
   test failed. That is 1 of the 15 runs of `lite3_smoke.test` under ROS 2
   (2026-12-09 and 2026-12-10).
+
+  The same leg failed once more without a fall: `lite3-ros2` in the whole
+  test script on 2026-12-16. No contact; the turn guard, which speaks 14 to
+  16 s into this leg in a run that passes, spoke once, 57.6 s into it, at
+  (0.91, 2.04); waypoint 11 timed out with the Lite3 2.39 m from home. Of
+  12 traced runs after it, all passed, one shows what happens: the guard
+  changed no command, the Lite3 walked on from the mouth to the foot of the
+  steps (x 1.3 to 1.6 m, y 1.2 to 1.3 m), where the path follower turned it
+  on the spot; it turned 0.8 rad in 24 s there, walked out and was home
+  49.7 s into the leg, of the 60 s a waypoint may take. With the whole
+  script's second run, which passed, that is 1 of 14 runs failed and 2 of
+  14 with the guard silent at the mouth. Why it is
+  silent was measured on the branch of pull request #79, not in these
+  runs: under ROS 2 the guard and the router take the terrain map as a
+  sensor's, best effort, and about one map in 16 reached them. The changes
+  made that day ([The lite planner](#the-lite-planner)) reach this mission
+  in one place, a command's stamp, by a nanosecond at most; no node of the
+  mission and not the simulator acts on it.
   No run under ROS 1 has shown it (65 on 2026-11-30, the 10 traced ones and
   the whole script's). In the traced runs the router's waypoint lay east of
   the corridor's west wall, 9.3 to 11.3 s into the leg, in 5 of 10 under

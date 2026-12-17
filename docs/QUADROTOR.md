@@ -76,6 +76,14 @@ The map is on `/frontier_explorer/map` (`nav_msgs/OccupancyGrid`), separate
 from EGO's voxel map. EGO flies straight to each goal through its own map;
 nothing plans a route (see [Limitations](#limitations)).
 
+A cell of which a scan saw only something overhead, and a later scan the
+ground under it, starts again from the ground; before 2026-12-16 it stayed
+an obstacle for the rest of the run. A review of the ROS 2 port found that
+by reading the code, in the map both types use
+([QUADRUPED.md](QUADRUPED.md#the-lite-planner)); no flight had shown it.
+`mujoco-frontier` and `mujoco-frontier-ros2` pass with the change (two runs
+of each, in the whole test script).
+
 ## Measured
 
 Frontier exploration in MuJoCo, seed 1 (2026-11-27; times are simulated,

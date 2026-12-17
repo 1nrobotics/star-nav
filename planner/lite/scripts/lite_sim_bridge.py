@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Star Nav's MuJoCo simulator on ROS topics, for a walking robot under
-either ROS version (mujoco_bridge is the full bridge, and ROS 1 only):
+either ROS version (mujoco_bridge is the full bridge):
 
   simulator state  ->  odom     nav_msgs/Odometry, frame world
   simulator lidar  ->  cloud    sensor_msgs/PointCloud2, frame world
