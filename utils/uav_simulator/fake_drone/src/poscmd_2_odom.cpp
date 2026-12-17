@@ -2,18 +2,18 @@
 #include <math.h>
 #include <random>
 #include <eigen3/Eigen/Dense>
-#include <ros/ros.h>
-#include <nav_msgs/Odometry.h>
-#include "quadrotor_msgs/PositionCommand.h"
+#include <star_nav_ros/ros.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <quadrotor_msgs/msg/position_command.hpp>
 
-ros::Subscriber _cmd_sub;
-ros::Publisher  _odom_pub;
+snr::Subscriber _cmd_sub;
+snr::Publisher<nav_msgs::msg::Odometry>  _odom_pub;
 
-quadrotor_msgs::PositionCommand _cmd;
+quadrotor_msgs::msg::PositionCommand _cmd;
 double _init_x, _init_y, _init_z;
 
 bool rcv_cmd = false;
-void rcvPosCmdCallBack(const quadrotor_msgs::PositionCommand cmd)
+void rcvPosCmdCallBack(const quadrotor_msgs::msg::PositionCommand& cmd)
 {	
 	rcv_cmd = true;
 	_cmd    = cmd;
@@ -21,8 +21,8 @@ void rcvPosCmdCallBack(const quadrotor_msgs::PositionCommand cmd)
 
 void pubOdom()
 {	
-	nav_msgs::Odometry odom;
-	odom.header.stamp    = ros::Time::now();
+	nav_msgs::msg::Odometry odom;
+	odom.header.stamp    = snr::now();
 	odom.header.frame_id = "world";
 
 	if(rcv_cmd)
@@ -80,23 +80,23 @@ void pubOdom()
 
 int main (int argc, char** argv) 
 {        
-    ros::init (argc, argv, "odom_generator");
-    ros::NodeHandle nh( "~" );
+    snr::init (argc, argv, "odom_generator");
+    snr::Node nh( "~" );
 
-    nh.param("init_x", _init_x,  0.0);
-    nh.param("init_y", _init_y,  0.0);
-    nh.param("init_z", _init_z,  0.0);
+    snr::param("init_x", _init_x,  0.0);
+    snr::param("init_y", _init_y,  0.0);
+    snr::param("init_z", _init_z,  0.0);
 
-    _cmd_sub  = nh.subscribe( "command", 1, rcvPosCmdCallBack );
-    _odom_pub = nh.advertise<nav_msgs::Odometry>("odometry", 1);                      
+    _cmd_sub  = nh.subscribe<quadrotor_msgs::msg::PositionCommand>( "command", 1, rcvPosCmdCallBack );
+    _odom_pub = nh.advertise<nav_msgs::msg::Odometry>("odometry", 1);                      
 
-    ros::Rate rate(100);
-    bool status = ros::ok();
+    snr::Rate rate(100);
+    bool status = snr::ok();
     while(status) 
     {
 		pubOdom();                   
-        ros::spinOnce();
-        status = ros::ok();
+        snr::spin_some();
+        status = snr::ok();
         rate.sleep();
     }
 

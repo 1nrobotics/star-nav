@@ -32,7 +32,8 @@
     <test test-name="console_lite3_smoke" pkg="star_nav_console" type="console_smoke_test.py" time-limit="420.0">
         <param name="grpc_address" value="127.0.0.1:$(arg grpc_port)"/>
         <param name="web_address" value="127.0.0.1:$(arg web_port)"/>
-        <rosparam param="route">[[0.0, 1.8], [0.0, 2.6]]</rosparam>
+        <param name="proto" value="$(find star_nav_console)/proto/console.proto"/>
+        <param name="route" value="0.0 1.8; 0.0 2.6"/>
         <param name="camera" value="true"/>
     </test>
 </launch>

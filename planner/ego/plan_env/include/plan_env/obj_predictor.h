@@ -28,11 +28,11 @@
 
 #include <Eigen/Eigen>
 #include <algorithm>
-#include <geometry_msgs/PoseStamped.h>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <iostream>
 #include <list>
-#include <ros/ros.h>
-#include <visualization_msgs/Marker.h>
+#include <star_nav_ros/ros.h>
+#include <visualization_msgs/msg/marker.hpp>
 
 using std::cout;
 using std::endl;
@@ -51,7 +51,7 @@ class PolynomialPrediction {
 private:
   vector<Eigen::Matrix<double, 6, 1>> polys;
   double t1, t2;  // start / end
-  ros::Time global_start_time_;
+  snr::Time global_start_time_;
 
 public:
   PolynomialPrediction(/* args */) {
@@ -66,7 +66,7 @@ public:
     this->t1 = t1;
     this->t2 = t2;
   }
-  void setGlobalStartTime(ros::Time global_start_time) {
+  void setGlobalStartTime(snr::Time global_start_time) {
     global_start_time_ = global_start_time;
   }
 
@@ -87,7 +87,7 @@ public:
 
   Eigen::Vector3d evaluateConstVel(double t) {
     Eigen::Matrix<double, 2, 1> tv;
-    tv << 1.0, pow(t-global_start_time_.toSec(), 1);
+    tv << 1.0, pow(t-global_start_time_.seconds(), 1);
 
     // cout << t-global_start_time_.toSec() << endl;
 
@@ -103,16 +103,16 @@ class ObjHistory {
 public:
   int skip_num_;
   int queue_size_;
-  ros::Time global_start_time_;
+  snr::Time global_start_time_;
 
   ObjHistory() {
   }
   ~ObjHistory() {
   }
 
-  void init(int id, int skip_num, int queue_size, ros::Time global_start_time);
+  void init(int id, int skip_num, int queue_size, snr::Time global_start_time);
 
-  void poseCallback(const geometry_msgs::PoseStampedConstPtr& msg);
+  void poseCallback(const geometry_msgs::msg::PoseStamped& msg);
 
   void clear() {
     history_.clear();
@@ -132,15 +132,15 @@ private:
 /* ========== predict future trajectory using history ========== */
 class ObjPredictor {
 private:
-  ros::NodeHandle node_handle_;
+  snr::Node node_handle_;
 
   int obj_num_;
   double lambda_;
   double predict_rate_;
 
-  vector<ros::Subscriber> pose_subs_;
-  ros::Subscriber marker_sub_;
-  ros::Timer predict_timer_;
+  vector<snr::Subscriber> pose_subs_;
+  snr::Subscriber marker_sub_;
+  snr::Timer predict_timer_;
   vector<shared_ptr<ObjHistory>> obj_histories_;
 
   /* share data with planner */
@@ -148,15 +148,15 @@ private:
   ObjScale obj_scale_;
   vector<bool> scale_init_;
 
-  void markerCallback(const visualization_msgs::MarkerConstPtr& msg);
+  void markerCallback(const visualization_msgs::msg::Marker& msg);
 
-  void predictCallback(const ros::TimerEvent& e);
+  void predictCallback();
   void predictPolyFit();
   void predictConstVel();
 
 public:
   ObjPredictor(/* args */);
-  ObjPredictor(ros::NodeHandle& node);
+  ObjPredictor(const snr::Node& node);
   ~ObjPredictor();
 
   void init();

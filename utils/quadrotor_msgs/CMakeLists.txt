@@ -1,5 +1,21 @@
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.5)
 project(quadrotor_msgs)
+
+# Under ROS 2: the message Star Nav uses (the planner's setpoint) and no
+# more. The other messages and the encode/decode libraries are for the
+# flight controllers of the hardware branches, which are ROS 1.
+if("$ENV{ROS_VERSION}" STREQUAL "2")
+  find_package(ament_cmake REQUIRED)
+  find_package(rosidl_default_generators REQUIRED)
+  find_package(std_msgs REQUIRED)
+  find_package(geometry_msgs REQUIRED)
+  rosidl_generate_interfaces(${PROJECT_NAME}
+    "msg/PositionCommand.msg"
+    DEPENDENCIES std_msgs geometry_msgs)
+  ament_export_dependencies(rosidl_default_runtime)
+  ament_package()
+  return()
+endif()
 
 find_package(catkin REQUIRED COMPONENTS
   #armadillo

@@ -4,37 +4,28 @@ Used by sim_smoke_test.py with the MuJoCo simulator, whose bridge publishes the
 exact obstacle geometry on /mujoco/obstacles (pillars as cylinders, rings as the
 polyline of capsules the simulator builds). Distances are to the nearest
 surface: the ground plane, a pillar or a ring tube.
+
+It meets ROS through the bus the test gives it (star_nav_lite.rosio): the same
+file under ROS 1 and ROS 2.
 """
 
-import os
-import sys
 import threading
 
 import numpy as np
-import rospy
-from nav_msgs.msg import Odometry
-from sensor_msgs.msg import PointCloud2
-from visualization_msgs.msg import Marker, MarkerArray
-
-# nav_utils.py: in scripts/ in the source tree, in lib/star_nav_bringup once
-# installed.
-_HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path += [os.path.join(_HERE, "..", "scripts"),
-             os.path.join(_HERE, "..", "..", "..", "lib", "star_nav_bringup")]
-from nav_utils import cloud_fields  # noqa: E402
 
 
 class World(object):
-    def __init__(self, markers):
+    def __init__(self, shapes):
+        """shapes: the bus's Shape values of the obstacles topic."""
         pillars, segments = [], []
         self.tube = 0.0
-        for m in markers.markers:
-            if m.type == Marker.CYLINDER:
-                pillars.append((m.pose.position.x, m.pose.position.y, m.scale.x / 2.0, m.scale.z))
-            elif m.type == Marker.LINE_STRIP:
-                pts = np.array([(p.x, p.y, p.z) for p in m.points])
+        for shape in shapes:
+            if shape.kind == "cylinder":
+                pillars.append((shape.pos[0], shape.pos[1], shape.size[0] / 2.0, shape.size[2]))
+            elif shape.kind == "line" and len(shape.points) > 1:
+                pts = np.asarray(shape.points, float)
                 segments.append(np.concatenate([pts[:-1], pts[1:]], axis=1))
-                self.tube = m.scale.x / 2.0
+                self.tube = shape.size[0] / 2.0
         self.pillars = np.array(pillars).reshape(-1, 4)
         self.segments = np.concatenate(segments) if segments else np.zeros((0, 6))
 
@@ -85,9 +76,10 @@ class MapAccuracyMonitor(object):
                  height
     """
 
-    def __init__(self, obstacles_topic, map_topic, odom_topic, cloud_topic="",
+    def __init__(self, bus, obstacles_topic, map_topic, odom_topic, cloud_topic="",
                  cloud_tol=0.02, phantom_tol=0.45, recall_radius=2.5, recall_tol=0.25,
                  period=1.0):
+        self.bus = bus
         self.lock = threading.Lock()
         self.world = None
         self.pos = None
@@ -96,19 +88,18 @@ class MapAccuracyMonitor(object):
         self.phantom_tol = phantom_tol
         self.recall_radius = recall_radius
         self.recall_tol = recall_tol
-        self.period = rospy.Duration(period)
-        self.last_cloud = rospy.Time(0)
-        self.last_map = rospy.Time(0)
+        self.period = period
+        self.last_cloud = 0.0
+        self.last_map = 0.0
         self.active = False
         self.stats = dict(cloud_points=0, cloud_bad=0, cloud_max=0.0,
                           voxels=0, phantoms=0, pillars=0, pillars_seen=0)
-        rospy.Subscriber(obstacles_topic, MarkerArray, self._on_world, queue_size=1)
-        rospy.Subscriber(odom_topic, Odometry, self._on_odom, queue_size=1)
-        rospy.Subscriber(map_topic, PointCloud2, self._on_map, queue_size=1,
-                         buff_size=2 ** 24)
+        # Latched: the simulator's bridge sends the world once
+        bus.subscribe("shapes", obstacles_topic, self._on_world, latched=True)
+        bus.subscribe("odom", odom_topic, self._on_odom, sensor=True)
+        bus.subscribe("cloud", map_topic, self._on_map, sensor=True)
         if cloud_topic:
-            rospy.Subscriber(cloud_topic, PointCloud2, self._on_cloud, queue_size=1,
-                             buff_size=2 ** 24)
+            bus.subscribe("cloud", cloud_topic, self._on_cloud, sensor=True)
 
     def start(self):
         with self.lock:
@@ -119,32 +110,31 @@ class MapAccuracyMonitor(object):
             self.active = False
             return dict(self.stats)
 
-    def _on_world(self, msg):
-        world = World(msg)
+    def _on_world(self, shapes):
+        world = World(shapes.shapes)
         with self.lock:
             self.world = world
 
-    def _on_odom(self, msg):
-        p = msg.pose.pose.position
+    def _on_odom(self, odom):
         with self.lock:
-            self.pos = np.array([p.x, p.y, p.z])
+            self.pos = np.array(odom.pos, float)
 
     def _ready(self, stamp_attr):
         with self.lock:
             if not self.active or self.world is None or self.pos is None:
                 return None
-            now = rospy.Time.now()
+            now = self.bus.now()
             if now - getattr(self, stamp_attr) < self.period:
                 return None
             setattr(self, stamp_attr, now)
             return self.world, self.pos.copy()
 
-    def _on_cloud(self, msg):
+    def _on_cloud(self, cloud):
         ready = self._ready("last_cloud")
         if ready is None:
             return
         world, _ = ready
-        pts = cloud_fields(msg).astype(float)
+        pts = cloud.points.astype(float)
         if len(pts) > 4000:
             pts = pts[np.random.choice(len(pts), 4000, replace=False)]
         d = world.distance(pts)
@@ -154,12 +144,12 @@ class MapAccuracyMonitor(object):
             s["cloud_bad"] += int((d > self.cloud_tol).sum())
             s["cloud_max"] = max(s["cloud_max"], float(d.max()) if len(d) else 0.0)
 
-    def _on_map(self, msg):
+    def _on_map(self, cloud):
         ready = self._ready("last_map")
         if ready is None:
             return
         world, pos = ready
-        vox = cloud_fields(msg).astype(float)
+        vox = cloud.points.astype(float)
         if not len(vox):
             return
         sample = vox if len(vox) <= 5000 else vox[np.random.choice(len(vox), 5000, replace=False)]

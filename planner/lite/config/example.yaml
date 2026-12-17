@@ -1,0 +1,84 @@
+# A robot's settings for Star Nav's lite planner: copy this file, change what
+# differs on your robot, and give the node the copy:
+#
+#   rosrun star_nav_lite lite_nav_node.py _profile:=/path/to/robot.yaml
+#   ros2 run star_nav_lite lite_nav_node.py --ros-args -p profile:=/path/to/robot.yaml
+#
+# Every setting is here with its default. A parameter given to the node
+# replaces the value of this file. Lengths in m, speeds in m/s, turn rates in
+# rad/s, times in s.
+
+# -- The robot ---------------------------------------------------------------
+# The box around it, legs and all: nothing may come into it
+robot_length: 0.6
+robot_width: 0.4
+# Lidar returns higher than this above the ground are overhead (a table top),
+# not obstacles: at least the robot's height
+robot_height: 0.55
+# A route passes no nearer to an obstacle than this (the robot's centre)
+robot_radius: 0.25
+# Before it turns on the spot the robot steps to where its centre is this far
+# from every obstacle: what it reaches with a leg in a turn, and 0.1 m (a
+# corner of the box above is 0.36 m from the centre). 0: it turns where it
+# stands
+turn_room: 0.45
+# The highest step it walks up or down; what rises more is an obstacle
+max_step: 0.09
+# The fastest it is sent forward, and the fastest it is turned
+max_vel: 0.5
+max_turn: 0.7
+# The slowest it is sent to walk: no command to walk is smaller. A walking
+# policy stands still on a command below its slowest walk; set this above it
+min_vel: 0.1
+# How fast its forward speed may grow (m/s2)
+max_acc: 1.0
+
+# -- The map -----------------------------------------------------------------
+# A grid of this size around this point of the odometry's frame. Goals and
+# the robot have to stay inside it
+map_size_x: 50.0
+map_size_y: 50.0
+map_center_x: 0.0
+map_center_y: 0.0
+# Size of a cell
+resolution: 0.1
+# Returns further than this from the robot are left out
+max_range: 8.0
+# An obstacle further than 1.5 m from the robot that the lidar has not seen
+# for this long is forgotten (people, doors). 0: nothing is forgotten
+forget: 0.0
+
+# -- The route ---------------------------------------------------------------
+# Where there is room the route stays this far from obstacles
+clearance: 0.5
+# The robot walks at the point this far along its route
+look_ahead: 1.0
+# It has arrived this near to the goal
+goal_tolerance: 0.2
+# A new route at least this often
+replan_period: 2.0
+
+# -- Safety ------------------------------------------------------------------
+# No odometry, or no scan, for this long: the robot is sent to a stop
+odom_timeout: 0.5
+scan_timeout: 1.0
+# A person's command (cmd_manual) keeps the planner's away for this long
+manual_timeout: 0.5
+# A person's command walks the robot no nearer to an obstacle than this.
+# 0: it is not checked
+manual_clearance: 0.1
+
+# -- The node ----------------------------------------------------------------
+# The frame of the odometry, the goals, the route and the map
+frame: world
+# world: the scans are in that frame (FAST-LIO's /cloud_registered, the
+# simulator's). body: in the robot's own, and the odometry places them
+cloud_frame: world
+# Commands a second, and looks at the route a second
+rate: 20.0
+plan_rate: 5.0
+# cmd_vel as geometry_msgs/TwistStamped; false: geometry_msgs/Twist
+cmd_stamped: true
+# The map on ~map (nav_msgs/OccupancyGrid), one every map_period
+publish_map: true
+map_period: 1.0

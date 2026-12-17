@@ -33,26 +33,38 @@
 #target_link_libraries(odom_visualization pose_utils)
 
 #----------------------------------
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.5)
 project(odom_visualization)
 
 set(CMAKE_BUILD_TYPE "Release")
 set(CMAKE_CXX_FLAGS "-O3 -Wall -g")
-ADD_COMPILE_OPTIONS(-std=c++11 )
-ADD_COMPILE_OPTIONS(-std=c++14 )
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# One source for ROS 1 and ROS 2 (star_nav_ros)
+set(ROS_PACKAGES
+  star_nav_ros
+  sensor_msgs
+  nav_msgs
+  geometry_msgs
+  visualization_msgs
+  quadrotor_msgs
+  tf2
+  tf2_ros
+  pose_utils
+)
 
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
-find_package(catkin REQUIRED COMPONENTS
-  roscpp
-  sensor_msgs
-  nav_msgs
-  visualization_msgs
-  quadrotor_msgs
-  tf
-  pose_utils
-)
+if("$ENV{ROS_VERSION}" STREQUAL "2")
+  find_package(ament_cmake REQUIRED)
+  foreach(package ${ROS_PACKAGES})
+    find_package(${package} REQUIRED)
+  endforeach()
+else()
+  find_package(catkin REQUIRED COMPONENTS ${ROS_PACKAGES})
+endif()
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -127,12 +139,14 @@ find_package(catkin REQUIRED COMPONENTS
 ## LIBRARIES: libraries you create in this project that dependent projects also need
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
+if(NOT "$ENV{ROS_VERSION}" STREQUAL "2")
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES irobot_msgs
 #  CATKIN_DEPENDS geometry_msgs nav_msgs
 #  DEPENDS system_lib
 )
+endif()
 
 ###########
 ## Build ##
@@ -161,11 +175,20 @@ add_executable(odom_visualization src/odom_visualization.cpp)
 # add_dependencies(multi_map_visualization multi_map_server_messages_cpp)
 
 ## Specify libraries to link a library or executable target against
-target_link_libraries(odom_visualization
-   ${catkin_LIBRARIES}
-   ${ARMADILLO_LIBRARIES}
-   ${pose_utils_LIBRARIES}
-)
+if("$ENV{ROS_VERSION}" STREQUAL "2")
+  ament_target_dependencies(odom_visualization ${ROS_PACKAGES})
+  target_link_libraries(odom_visualization
+     ${ARMADILLO_LIBRARIES}
+  )
+else()
+  target_link_libraries(odom_visualization
+     ${catkin_LIBRARIES}
+     ${ARMADILLO_LIBRARIES}
+     ${pose_utils_LIBRARIES}
+  )
+  # The messages of quadrotor_msgs are made first
+  add_dependencies(odom_visualization ${catkin_EXPORTED_TARGETS})
+endif()
 
 #############
 ## Install ##
@@ -182,9 +205,18 @@ target_link_libraries(odom_visualization
 # )
 
 ## Mark executables and/or libraries for installation
-install(TARGETS odom_visualization
-  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-)
+if("$ENV{ROS_VERSION}" STREQUAL "2")
+  install(TARGETS odom_visualization
+    RUNTIME DESTINATION lib/${PROJECT_NAME}
+  )
+  # The default mesh_resource is package://odom_visualization/meshes/...
+  install(DIRECTORY meshes DESTINATION share/${PROJECT_NAME})
+  ament_package()
+else()
+  install(TARGETS odom_visualization
+    RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+  )
+endif()
 
 ## Mark cpp header files for installation
 # install(DIRECTORY include/${PROJECT_NAME}/

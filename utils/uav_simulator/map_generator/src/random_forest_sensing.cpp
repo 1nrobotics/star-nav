@@ -3,13 +3,12 @@
 #include <pcl_conversions/pcl_conversions.h>
 #include <iostream>
 
-#include <geometry_msgs/PoseStamped.h>
-#include <geometry_msgs/Vector3.h>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/vector3.hpp>
 #include <math.h>
-#include <nav_msgs/Odometry.h>
-#include <ros/console.h>
-#include <ros/ros.h>
-#include <sensor_msgs/PointCloud2.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <star_nav_ros/ros.h>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <Eigen/Eigen>
 #include <random>
 
@@ -24,7 +23,7 @@ uniform_real_distribution<double> rand_w;
 uniform_real_distribution<double> rand_h;
 uniform_real_distribution<double> rand_inf;
 
-ros::Publisher _all_map_pub;
+snr::Publisher<sensor_msgs::msg::PointCloud2> _all_map_pub;
 
 int _obs_num;
 double _x_size, _y_size, _z_size;
@@ -41,7 +40,7 @@ uniform_real_distribution<double> rand_radius2_;
 uniform_real_distribution<double> rand_theta_;
 uniform_real_distribution<double> rand_z_;
 
-sensor_msgs::PointCloud2 globalMap_pcd;
+sensor_msgs::msg::PointCloud2 globalMap_pcd;
 pcl::PointCloud<pcl::PointXYZ> cloudMap;
 
 void RandomMapGenerateCylinder() {
@@ -61,7 +60,7 @@ void RandomMapGenerateCylinder() {
   rand_z_ = uniform_real_distribution<double>(z_l_, z_h_);
 
   // generate polar obs
-  for (int i = 0; i < _obs_num && ros::ok(); i++) {
+  for (int i = 0; i < _obs_num && snr::ok(); i++) {
     double x, y, w, h, inf;
     x = rand_x(eng);
     y = rand_y(eng);
@@ -160,7 +159,7 @@ void RandomMapGenerateCylinder() {
   cloudMap.height = 1;
   cloudMap.is_dense = true;
 
-  ROS_WARN("Finished generate random map ");
+  SNR_WARN("Finished generate random map ");
 }
 
 void pubSensedPoints() {
@@ -170,39 +169,41 @@ void pubSensedPoints() {
 }
 
 int main(int argc, char** argv) {
-  ros::init(argc, argv, "random_map_sensing");
-  ros::NodeHandle n("~");
+  snr::init(argc, argv, "random_map_sensing");
+  snr::Node n("~");
 
-  _all_map_pub = n.advertise<sensor_msgs::PointCloud2>("/map_generator/global_cloud", 1);
+  // Latched, as the MuJoCo bridge sends its world: who subscribes for the
+  // last one (the console) gets it from either simulator
+  _all_map_pub = n.advertise<sensor_msgs::msg::PointCloud2>("/map_generator/global_cloud", 1, true);
 
-  n.param("init_state_x", _init_x, 0.0);
-  n.param("init_state_y", _init_y, 0.0);
+  snr::param("init_state_x", _init_x, 0.0);
+  snr::param("init_state_y", _init_y, 0.0);
 
-  n.param("map/x_size", _x_size, 50.0);
-  n.param("map/y_size", _y_size, 50.0);
-  n.param("map/z_size", _z_size, 5.0);
-  n.param("map/obs_num", _obs_num, 30);
-  n.param("map/resolution", _resolution, 0.1);
-  n.param("map/circle_num", circle_num_, 30);
+  snr::param("map/x_size", _x_size, 50.0);
+  snr::param("map/y_size", _y_size, 50.0);
+  snr::param("map/z_size", _z_size, 5.0);
+  snr::param("map/obs_num", _obs_num, 30);
+  snr::param("map/resolution", _resolution, 0.1);
+  snr::param("map/circle_num", circle_num_, 30);
 
-  n.param("ObstacleShape/lower_rad", _w_l, 0.3);
-  n.param("ObstacleShape/upper_rad", _w_h, 0.8);
-  n.param("ObstacleShape/lower_hei", _h_l, 3.0);
-  n.param("ObstacleShape/upper_hei", _h_h, 7.0);
+  snr::param("ObstacleShape/lower_rad", _w_l, 0.3);
+  snr::param("ObstacleShape/upper_rad", _w_h, 0.8);
+  snr::param("ObstacleShape/lower_hei", _h_l, 3.0);
+  snr::param("ObstacleShape/upper_hei", _h_h, 7.0);
 
-  n.param("ObstacleShape/radius_l", radius_l_, 7.0);
-  n.param("ObstacleShape/radius_h", radius_h_, 7.0);
-  n.param("ObstacleShape/z_l", z_l_, 7.0);
-  n.param("ObstacleShape/z_h", z_h_, 7.0);
-  n.param("ObstacleShape/theta", theta_, 7.0);
+  snr::param("ObstacleShape/radius_l", radius_l_, 7.0);
+  snr::param("ObstacleShape/radius_h", radius_h_, 7.0);
+  snr::param("ObstacleShape/z_l", z_l_, 7.0);
+  snr::param("ObstacleShape/z_h", z_h_, 7.0);
+  snr::param("ObstacleShape/theta", theta_, 7.0);
 
-  n.param("sensing/radius", _sensing_range, 10.0);
-  n.param("sensing/rate", _sense_rate, 10.0);
+  snr::param("sensing/radius", _sensing_range, 10.0);
+  snr::param("sensing/rate", _sense_rate, 10.0);
 
-  n.param("min_distance", _min_dist, 1.0);
-  n.param("start_clearance", _start_clearance, 1.5);
+  snr::param("min_distance", _min_dist, 1.0);
+  snr::param("start_clearance", _start_clearance, 1.5);
   int seed_param;
-  n.param("ObstacleShape/seed", seed_param, 0);  // 0: random map every run
+  snr::param("ObstacleShape/seed", seed_param, 0);  // 0: random map every run
 
   _x_l = -_x_size / 2.0;
   _x_h = +_x_size / 2.0;
@@ -213,7 +214,7 @@ int main(int argc, char** argv) {
   _obs_num = min(_obs_num, (int)_x_size * 10);
   _z_limit = _z_size;
 
-  ros::Duration(0.5).sleep();
+  snr::sleep_clock(0.5);
 
   // A drawn seed fits an int, so the logged "seed=N" can be passed back as
   // map_seed:=N. Negative seeds are taken as their unsigned value, which
@@ -224,11 +225,11 @@ int main(int argc, char** argv) {
 
   RandomMapGenerateCylinder();
 
-  ros::Rate loop_rate(_sense_rate);
+  snr::Rate loop_rate(_sense_rate);
 
-  while (ros::ok()) {
+  while (snr::ok()) {
     pubSensedPoints();
-    ros::spinOnce();
+    snr::spin_some();
     loop_rate.sleep();
   }
 }

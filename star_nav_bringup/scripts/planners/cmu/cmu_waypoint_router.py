@@ -25,6 +25,9 @@ RViz can show them.
   terrain_map (sensor_msgs/PointCloud2, intensity = height above the ground)
     ->  way_point (geometry_msgs/PointStamped), route (nav_msgs/Path),
         tf: odometry frame -> vehicle
+
+The same file is the node under ROS 1 and ROS 2: it meets ROS through the
+bus of star_nav_lite.rosio.
 """
 
 import heapq
@@ -33,16 +36,18 @@ import os
 import sys
 
 import numpy as np
-import rospy
-import tf2_ros
-from geometry_msgs.msg import PointStamped, PoseStamped, TransformStamped
-from nav_msgs.msg import Odometry, Path
-from sensor_msgs.msg import PointCloud2
 
 # nav_utils.py: two folders up in the source tree, next to this file once
 # installed.
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from nav_utils import Grid, cloud_fields, dilate  # noqa: E402
+here = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(here, "..", ".."))
+from nav_utils import Grid, dilate  # noqa: E402
+
+try:
+    from star_nav_lite import rosio
+except ImportError:  # from the source tree, without a built workspace
+    sys.path.append(os.path.join(here, "..", "..", "..", "..", "planner", "lite"))
+    from star_nav_lite import rosio
 
 
 def find_route(blocked, cost, start, goal, max_nodes=200000):
@@ -150,79 +155,57 @@ class Router(Grid):
 
 class RouterNode:
 
-    def __init__(self):
+    def __init__(self, bus):
+        self.bus = bus
+        param = bus.param
         self.router = Router(
-            size_x=rospy.get_param("~map_size_x", 50.0),
-            size_y=rospy.get_param("~map_size_y", 50.0),
-            resolution=rospy.get_param("~resolution", 0.1),
-            robot_radius=rospy.get_param("~robot_radius", 0.25),
-            clearance=rospy.get_param("~clearance", 0.5),
-            look_ahead=rospy.get_param("~look_ahead", 3.0),
-            refresh_radius=rospy.get_param("~refresh_radius", 3.5))
-        self.obstacle_height = rospy.get_param("~obstacle_height", 0.15)
-        self.vehicle_frame = rospy.get_param("~vehicle_frame", "vehicle")
+            size_x=param("map_size_x", 50.0), size_y=param("map_size_y", 50.0),
+            resolution=param("resolution", 0.1), robot_radius=param("robot_radius", 0.25),
+            clearance=param("clearance", 0.5), look_ahead=param("look_ahead", 3.0),
+            refresh_radius=param("refresh_radius", 3.5))
+        self.obstacle_height = param("obstacle_height", 0.15)
+        self.vehicle_frame = param("vehicle_frame", "vehicle")
         self.pos = None
         self.goal = None
         self.frame = "world"
 
-        self.way_point_pub = rospy.Publisher("way_point", PointStamped, queue_size=5)
-        self.route_pub = rospy.Publisher("route", Path, queue_size=2)
-        self.tf_pub = tf2_ros.TransformBroadcaster()
-        rospy.Subscriber("goal", PoseStamped, self.on_goal, queue_size=5)
-        rospy.Subscriber("odom", Odometry, self.on_odom, queue_size=1)
-        rospy.Subscriber("terrain_map", PointCloud2, self.on_terrain, queue_size=1,
-                         buff_size=2 ** 24)
-        rospy.Timer(rospy.Duration(1.0 / rospy.get_param("~rate", 4.0)), self.replan)
+        self.send_way_point = bus.advertise("point", "way_point")
+        self.send_route = bus.advertise("path", "route")
+        self.send_frame = bus.advertise("tf", "/tf")
+        bus.subscribe("pose", "goal", self.on_goal)
+        bus.subscribe("odom", "odom", self.on_odom, sensor=True)
+        bus.subscribe("terrain", "terrain_map", self.on_terrain, sensor=True)
+        bus.timer(1.0 / param("rate", 4.0), self.replan)
 
-    def on_goal(self, msg):
-        self.goal = msg.pose.position
+    def on_goal(self, goal):
+        self.goal = goal.pos
         self.replan()
 
-    def on_odom(self, msg):
-        p, q = msg.pose.pose.position, msg.pose.pose.orientation
-        self.pos = np.array([p.x, p.y])
-        self.frame = msg.header.frame_id
-        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y),
-                         1.0 - 2.0 * (q.y * q.y + q.z * q.z))
-        t = TransformStamped()
-        t.header = msg.header
-        t.child_frame_id = self.vehicle_frame
-        t.transform.translation.x = p.x
-        t.transform.translation.y = p.y
-        t.transform.translation.z = p.z
-        t.transform.rotation.z = math.sin(yaw / 2.0)
-        t.transform.rotation.w = math.cos(yaw / 2.0)
-        self.tf_pub.sendTransform(t)
+    def on_odom(self, odom):
+        self.pos = np.array(odom.pos[:2])
+        self.frame = odom.frame
+        self.send_frame(rosio.Frame(odom.t, odom.frame, self.vehicle_frame, odom.pos,
+                                    rosio.quat_of(rosio.yaw_of(odom.quat))))
 
-    def on_terrain(self, msg):
+    def on_terrain(self, cloud):
         if self.pos is None:
             return
-        pts = cloud_fields(msg, ("x", "y", "z", "intensity"))
+        pts = cloud.points
         self.router.update(pts[pts[:, 3] > self.obstacle_height, :2], self.pos)
 
-    def replan(self, _=None):
+    def replan(self):
         if self.pos is None or self.goal is None:
             return
         goal = self.goal
-        way_point, route = self.router.plan(self.pos, [goal.x, goal.y])
-        stamp = rospy.Time.now()
-        msg = PointStamped()
-        msg.header.stamp = stamp
-        msg.header.frame_id = self.frame
-        msg.point.x, msg.point.y, msg.point.z = way_point[0], way_point[1], goal.z
-        self.way_point_pub.publish(msg)
-        path = Path()
-        path.header = msg.header
-        for x, y in (route if route is not None else []):
-            pose = PoseStamped()
-            pose.header = msg.header
-            pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = x, y, goal.z
-            pose.pose.orientation.w = 1.0
-            path.poses.append(pose)
-        self.route_pub.publish(path)
+        way_point, route = self.router.plan(self.pos, goal[:2])
+        now = self.bus.now()
+        self.send_way_point(rosio.Point(now, self.frame, (way_point[0], way_point[1], goal[2])))
+        points = np.zeros((0, 3)) if route is None else np.column_stack(
+            [np.asarray(route, float).reshape(-1, 2), np.full(len(route), goal[2])])
+        self.send_route(rosio.Route(now, self.frame, points))
 
 
 if __name__ == "__main__":
-    rospy.init_node("cmu_waypoint_router")
-    RouterNode()
-    rospy.spin()
+    bus = rosio.connect("cmu_waypoint_router")
+    RouterNode(bus)
+    bus.spin()

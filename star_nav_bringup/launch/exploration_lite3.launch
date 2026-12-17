@@ -24,6 +24,9 @@
     <arg name="max_step" default="0.09"/>
     <arg name="obstacles_inflation" default="0.3"/>
     <arg name="max_vel" value="0.6"/>
+    <!-- Its walking policy stands still on a command of 0.2 m/s or less
+         (measured, docs/QUADRUPED.md) -->
+    <arg name="min_vel" value="0.25"/>
 
     <!-- The rest is in exploration_ground.launch, which takes more options
          than these -->
@@ -41,6 +44,8 @@
     <!-- Lidar model (uniform or mid360); house or forest -->
     <arg name="lidar" default="uniform"/>
     <arg name="world" default="house"/>
+    <!-- auto (cmu), cmu or lite: docs/PLANNER_INTERFACE.md -->
+    <arg name="planner" default="auto"/>
     <arg name="exploration_width" default="9.0"/>
     <arg name="exploration_height" default="9.0"/>
     <arg name="line_spacing" default="3.0"/>

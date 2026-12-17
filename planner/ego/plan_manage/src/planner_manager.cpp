@@ -1,7 +1,7 @@
 // #include <fstream>
 #include <plan_manage/planner_manager.h>
 #include <thread>
-#include "visualization_msgs/Marker.h" // zx-todo
+#include <visualization_msgs/msg/marker.hpp> // zx-todo
 
 namespace ego_planner
 {
@@ -12,18 +12,18 @@ namespace ego_planner
 
   EGOPlannerManager::~EGOPlannerManager() {}
 
-  void EGOPlannerManager::initPlanModules(ros::NodeHandle &nh, PlanningVisualization::Ptr vis)
+  void EGOPlannerManager::initPlanModules(const snr::Node &nh, PlanningVisualization::Ptr vis)
   {
     /* read algorithm parameters */
 
-    nh.param("manager/max_vel", pp_.max_vel_, -1.0);
-    nh.param("manager/max_acc", pp_.max_acc_, -1.0);
-    nh.param("manager/max_jerk", pp_.max_jerk_, -1.0);
-    nh.param("manager/feasibility_tolerance", pp_.feasibility_tolerance_, 0.0);
-    nh.param("manager/control_points_distance", pp_.ctrl_pt_dist, -1.0);
-    nh.param("manager/planning_horizon", pp_.planning_horizen_, 5.0);
-    nh.param("manager/use_distinctive_trajs", pp_.use_distinctive_trajs, false);
-    nh.param("manager/drone_id", pp_.drone_id, -1);
+    snr::param("manager/max_vel", pp_.max_vel_, -1.0);
+    snr::param("manager/max_acc", pp_.max_acc_, -1.0);
+    snr::param("manager/max_jerk", pp_.max_jerk_, -1.0);
+    snr::param("manager/feasibility_tolerance", pp_.feasibility_tolerance_, 0.0);
+    snr::param("manager/control_points_distance", pp_.ctrl_pt_dist, -1.0);
+    snr::param("manager/planning_horizon", pp_.planning_horizen_, 5.0);
+    snr::param("manager/use_distinctive_trajs", pp_.use_distinctive_trajs, false);
+    snr::param("manager/drone_id", pp_.drone_id, -1);
 
     local_data_.traj_id_ = 0;
     grid_map_.reset(new GridMap);
@@ -51,22 +51,22 @@ namespace ego_planner
                                         Eigen::Vector3d local_target_vel, bool flag_polyInit, bool flag_randomPolyTraj)
   {
     static int count = 0;
-    ROS_DEBUG("[EGO] Replan iteration %d starting", count++);
+    SNR_DEBUG("[EGO] Replan iteration %d starting", count++);
     // cout.precision(3);
     // cout << "start: " << start_pt.transpose() << ", " << start_vel.transpose() << "\ngoal:" << local_target_pt.transpose() << ", " << local_target_vel.transpose()
     //      << endl;
 
     if ((start_pt - local_target_pt).norm() < 0.2)
     {
-      ROS_INFO("[EGO] Close to goal");
+      SNR_INFO("[EGO] Close to goal");
       continous_failures_count_++;
       return false;
     }
 
     bspline_optimizer_->setLocalTargetPt(local_target_pt);
 
-    ros::Time t_start = ros::Time::now();
-    ros::Duration t_init, t_opt, t_refine;
+    snr::Time t_start = snr::now();
+    snr::Duration t_init, t_opt, t_refine;
 
     /*** STEP 1: INIT ***/
     double ts = (start_pt - local_target_pt).norm() > 0.1 ? pp_.ctrl_pt_dist / pp_.max_vel_ * 1.5 : pp_.ctrl_pt_dist / pp_.max_vel_ * 5; // pp_.ctrl_pt_dist / pp_.max_vel_ is too tense, and will surely exceed the acc/vel limits
@@ -140,7 +140,7 @@ namespace ego_planner
       {
 
         double t;
-        double t_cur = (ros::Time::now() - local_data_.start_time_).toSec();
+        double t_cur = (snr::now() - local_data_.start_time_).seconds();
 
         vector<double> pseudo_arc_length;
         vector<Eigen::Vector3d> segment_point;
@@ -178,7 +178,7 @@ namespace ego_planner
             }
             else
             {
-              ROS_ERROR("pseudo_arc_length is empty, return!");
+              SNR_ERROR("pseudo_arc_length is empty, return!");
               continous_failures_count_++;
               return false;
             }
@@ -238,8 +238,8 @@ namespace ego_planner
     vector<std::pair<int, int>> segments;
     segments = bspline_optimizer_->initControlPoints(ctrl_pts, true);
 
-    t_init = ros::Time::now() - t_start;
-    t_start = ros::Time::now();
+    t_init = snr::now() - t_start;
+    t_start = snr::now();
 
     /*** STEP 2: OPTIMIZE ***/
     bool flag_step_1_success = false;
@@ -249,7 +249,7 @@ namespace ego_planner
     {
       // cout << "enter" << endl;
       std::vector<ControlPoints> trajs = bspline_optimizer_->distinctiveTrajs(segments);
-      ROS_DEBUG("multi-trajs=%lu", trajs.size());
+      SNR_DEBUG("multi-trajs=%lu", trajs.size());
 
       double final_cost, min_cost = 999999.0;
       for (int i = trajs.size() - 1; i >= 0; i--)
@@ -257,7 +257,7 @@ namespace ego_planner
         if (bspline_optimizer_->BsplineOptimizeTrajRebound(ctrl_pts_temp, final_cost, trajs[i], ts))
         {
 
-          ROS_DEBUG("traj %lu success.", trajs.size() - i);
+          SNR_DEBUG("traj %lu success.", trajs.size() - i);
 
           flag_step_1_success = true;
           if (final_cost < min_cost)
@@ -276,23 +276,23 @@ namespace ego_planner
         }
         else
         {
-          ROS_DEBUG("traj %lu failed.", trajs.size() - i);
+          SNR_DEBUG("traj %lu failed.", trajs.size() - i);
         }
       }
 
-      t_opt = ros::Time::now() - t_start;
+      t_opt = snr::now() - t_start;
 
       visualization_->displayMultiInitPathList(vis_trajs, 0.2); // This visuallization will take up several milliseconds.
     }
     else
     {
       flag_step_1_success = bspline_optimizer_->BsplineOptimizeTrajRebound(ctrl_pts, ts);
-      t_opt = ros::Time::now() - t_start;
+      t_opt = snr::now() - t_start;
       //static int vis_id = 0;
       visualization_->displayInitPathList(point_set, 0.2, 0);
     }
 
-    ROS_DEBUG("plan_success=%d", flag_step_1_success);
+    SNR_DEBUG("plan_success=%d", flag_step_1_success);
     if (!flag_step_1_success)
     {
       visualization_->displayOptimalList(ctrl_pts, 0);
@@ -300,7 +300,7 @@ namespace ego_planner
       return false;
     }
 
-    t_start = ros::Time::now();
+    t_start = snr::now();
 
     UniformBspline pos = UniformBspline(ctrl_pts, 3, ts);
     pos.setPhysicalLimits(pp_.max_vel_, pp_.max_acc_, pp_.feasibility_tolerance_);
@@ -314,7 +314,7 @@ namespace ego_planner
       bool flag_step_2_success = true;
       if (!pos.checkFeasibility(ratio, false))
       {
-        ROS_DEBUG("Need to reallocate time.");
+        SNR_DEBUG("Need to reallocate time.");
 
         Eigen::MatrixXd optimal_control_points;
         flag_step_2_success = refineTrajAlgo(pos, start_end_derivatives, ratio, ts, optimal_control_points);
@@ -335,22 +335,22 @@ namespace ego_planner
       if (print_once)
       {
         print_once = false;
-        ROS_ERROR("IN SWARM MODE, REFINE DISABLED!");
+        SNR_ERROR("IN SWARM MODE, REFINE DISABLED!");
       }
     }
 
-    t_refine = ros::Time::now() - t_start;
+    t_refine = snr::now() - t_start;
 
     // save planned results
-    updateTrajInfo(pos, ros::Time::now());
+    updateTrajInfo(pos, snr::now());
 
     static double sum_time = 0;
     static int count_success = 0;
-    sum_time += (t_init + t_opt + t_refine).toSec();
+    sum_time += (t_init + t_opt + t_refine).seconds();
     count_success++;
-    ROS_DEBUG("total time:%.3f, optimize:%.3f, refine:%.3f, avg:%.3f", 
-              (t_init + t_opt + t_refine).toSec(), (t_init + t_opt).toSec(), 
-              t_refine.toSec(), sum_time / count_success);
+    SNR_DEBUG("total time:%.3f, optimize:%.3f, refine:%.3f, avg:%.3f", 
+              (t_init + t_opt + t_refine).seconds(), (t_init + t_opt).seconds(), 
+              t_refine.seconds(), sum_time / count_success);
 
     // success. YoY
     continous_failures_count_ = 0;
@@ -365,18 +365,18 @@ namespace ego_planner
       control_points.col(i) = stop_pos;
     }
 
-    updateTrajInfo(UniformBspline(control_points, 3, 1.0), ros::Time::now());
+    updateTrajInfo(UniformBspline(control_points, 3, 1.0), snr::now());
 
     return true;
   }
 
   bool EGOPlannerManager::checkCollision(int drone_id)
   {
-    if (local_data_.start_time_.toSec() < 1e9) // It means my first planning has not started
+    if (local_data_.start_time_.seconds() < 1e9) // It means my first planning has not started
       return false;
 
-    double my_traj_start_time = local_data_.start_time_.toSec();
-    double other_traj_start_time = swarm_trajs_buf_[drone_id].start_time_.toSec();
+    double my_traj_start_time = local_data_.start_time_.seconds();
+    double other_traj_start_time = swarm_trajs_buf_[drone_id].start_time_.seconds();
 
     double t_start = max(my_traj_start_time, other_traj_start_time);
     double t_end = min(my_traj_start_time + local_data_.duration_ * 2 / 3, other_traj_start_time + swarm_trajs_buf_[drone_id].duration_);
@@ -466,7 +466,7 @@ namespace ego_planner
     else
       return false;
 
-    auto time_now = ros::Time::now();
+    auto time_now = snr::now();
     global_data_.setGlobalTraj(gl_traj, time_now);
 
     return true;
@@ -530,7 +530,7 @@ namespace ego_planner
     else
       return false;
 
-    auto time_now = ros::Time::now();
+    auto time_now = snr::now();
     global_data_.setGlobalTraj(gl_traj, time_now);
 
     return true;
@@ -557,7 +557,7 @@ namespace ego_planner
     return success;
   }
 
-  void EGOPlannerManager::updateTrajInfo(const UniformBspline &position_traj, const ros::Time time_now)
+  void EGOPlannerManager::updateTrajInfo(const UniformBspline &position_traj, const snr::Time time_now)
   {
     local_data_.start_time_ = time_now;
     local_data_.position_traj_ = position_traj;

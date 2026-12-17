@@ -4,7 +4,9 @@ How the MuJoCo simulator is organized: its layers, how a robot plugs into
 it, its sensors and its main loop. Then what is still weak, and the plan:
 what has been done and what comes next. For running it, see
 [SIMULATION.md](SIMULATION.md) and [mujoco_sim/README.md](../mujoco_sim/README.md);
-for the robots, [QUADRUPED.md](QUADRUPED.md) and [HUMANOID.md](HUMANOID.md).
+for the robots, [QUADRUPED.md](QUADRUPED.md) and [HUMANOID.md](HUMANOID.md);
+for the whole of Star Nav, of which the simulator is one layer,
+[ARCHITECTURE.md](ARCHITECTURE.md).
 Written November 2026.
 
 ## Layers
@@ -30,7 +32,7 @@ Written November 2026.
 └──────────────────────────────┬───────────────────────────────────┘
      ZeroMQ PUB: state, depth, lidar, image, world  SUB: cmd, vel
 ┌──────────────────────────────┴───────────────────────────────────┐
-│ mujoco_bridge/ (C++, ROS 1)                                      │
+│ mujoco_bridge/ (C++, ROS 1 and ROS 2)                            │
 │   state → Odometry         depth → Image (16UC1) + camera_pose   │
 │   lidar → PointCloud2 (world frame) + lidar_pose                 │
 │   image → Image (rgb8)                                           │
@@ -46,6 +48,7 @@ Written November 2026.
 │     planner.xml                the robot type's planner:         │
 │     └ planners/ego.xml         aerial (the quadrotor)            │
 │     └ planners/cmu.xml         legged (Lite3, T1)                │
+│     └ planners/lite.xml        legged, with planner:=lite        │
 └──────────────────────────────────────────────────────────────────┘
 ```
 

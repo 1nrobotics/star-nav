@@ -26,36 +26,41 @@ import urllib.request
 import cv2
 import grpc
 import numpy as np
-import rospy
-import rostest
+from star_nav_lite import rosio
 
 PKG = "star_nav_console"
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The console's modules: in the repository, or installed beside this file
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import console_rpc  # noqa: E402
 
 
 class ConsoleSmokeTest(unittest.TestCase):
 
-    def setUp(self):
-        self.grpc_address = rospy.get_param("~grpc_address", "127.0.0.1:50051")
-        self.web_address = rospy.get_param("~web_address", "127.0.0.1:8090")
-        self.route = rospy.get_param("~route")  # [[x, y, z], ...]; z = 0: the travel height
-        self.expected_waypoints = rospy.get_param("~expected_waypoints", 12)
-        self.startup_timeout = rospy.get_param("~startup_timeout", 90.0)
-        self.settle_time = rospy.get_param("~settle_time", 5.0)
-        self.route_timeout = rospy.get_param("~route_timeout", 120.0)
-        # Manual control: a legged robot turns, then walks; the quadrotor flies
-        self.turn = rospy.get_param("~turn", 0.5)  # rad/s, to the left
-        self.turn_angle = rospy.get_param("~turn_angle", 1.45)  # rad, within 8 s
-        self.walk = rospy.get_param("~walk", 0.3)  # m/s
-        self.min_walk = rospy.get_param("~min_walk", 0.4)  # m in 3 s
-        self.min_flight = rospy.get_param("~min_flight", 1.5)  # m in 3 s
-        self.hold_radius = rospy.get_param("~hold_radius", 0.15)  # m
-        self.camera = rospy.get_param("~camera", False)  # the simulation sends images
+    bus = None  # set where the test starts
 
-        proto = os.path.join(HERE, "..", "proto", "console.proto")
-        self.pb = console_rpc.load_proto(proto)
+    def setUp(self):
+        param = self.bus.param
+        self.grpc_address = param("grpc_address", "127.0.0.1:50051")
+        self.web_address = param("web_address", "127.0.0.1:8090")
+        # "x y z; x y z": waypoints; without z, or z = 0: the travel height
+        self.route = [[float(v) for v in point.split()]
+                      for point in param("route", "").split(";") if point.strip()]
+        self.expected_waypoints = param("expected_waypoints", 12)
+        self.startup_timeout = param("startup_timeout", 90.0)
+        self.settle_time = param("settle_time", 5.0)
+        self.route_timeout = param("route_timeout", 120.0)
+        # Manual control: a legged robot turns, then walks; the quadrotor flies
+        self.turn = param("turn", 0.5)  # rad/s, to the left
+        self.turn_angle = param("turn_angle", 1.45)  # rad, within 8 s
+        self.walk = param("walk", 0.3)  # m/s
+        self.min_walk = param("min_walk", 0.4)  # m in 3 s
+        self.min_flight = param("min_flight", 1.5)  # m in 3 s
+        self.hold_radius = param("hold_radius", 0.15)  # m
+        self.camera = param("camera", False)  # the simulation sends images
+
+        self.pb = console_rpc.load_proto(
+            param("proto", os.path.join(HERE, "..", "proto", "console.proto")))
         self.client = console_rpc.Client(self.pb, self.grpc_address)
         self.latest = None
         self.closed = False
@@ -89,7 +94,7 @@ class ConsoleSmokeTest(unittest.TestCase):
         """Waits until test(state) holds; fails with ``what`` when it does not
         in time. Returns the state."""
         end = time.monotonic() + timeout
-        while time.monotonic() < end and not rospy.is_shutdown():
+        while time.monotonic() < end and self.bus.ok():
             state = self.latest
             if state is not None and test(state):
                 return state
@@ -155,8 +160,8 @@ class ConsoleSmokeTest(unittest.TestCase):
         self.assertTrue(self.latest.camera)
         stamps = [i.stamp for i in images]
         self.assertEqual(stamps, sorted(set(stamps)), "camera: an image sent twice")
-        rospy.loginfo("[console_smoke] camera: %d x %d, %d images in %.1f s, %d bytes",
-                      image.width, image.height, len(images), span, len(image.data))
+        self.bus.log("[console_smoke] camera: %d x %d, %d images in %.1f s, %d bytes"
+                     % (image.width, image.height, len(images), span, len(image.data)))
 
     # -- the test ----------------------------------------------------------------
 
@@ -176,8 +181,8 @@ class ConsoleSmokeTest(unittest.TestCase):
         aerial = info.robot_type == "aerial"
         self.assertEqual(info.teleop_frame, pb.WORLD if aerial else pb.BODY)
         self.assertGreater(info.max_speed, 0.0)
-        rospy.loginfo("[console_smoke] %s %s, planner %s, at most %.2f m/s",
-                      info.robot_type, info.robot or "robot", info.planner, info.max_speed)
+        self.bus.log("[console_smoke] %s %s, planner %s, at most %.2f m/s"
+                     % (info.robot_type, info.robot or "robot", info.planner, info.max_speed))
         with urllib.request.urlopen("http://%s/" % self.web_address, timeout=5.0) as page:
             self.assertIn(b"console.mjs", page.read())
         with urllib.request.urlopen("http://%s/schema.json" % self.web_address,
@@ -214,8 +219,8 @@ class ConsoleSmokeTest(unittest.TestCase):
             # No command of nothing: the connection is lost, the commands end
         self.wait_for("manual control ends", lambda s: not s.manual, 2.0)
         self.assert_holds("after manual control")
-        rospy.loginfo("[console_smoke] manual control: from (%.2f %.2f) to (%.2f %.2f)",
-                      start[0], start[1], *self.position()[:2])
+        self.bus.log("[console_smoke] manual control: from (%.2f %.2f) to (%.2f %.2f)"
+                     % (start[0], start[1], *self.position()[:2]))
 
         # 3. A route
         points = [pb.Point(x=p[0], y=p[1], z=p[2] if len(p) > 2 else 0.0) for p in self.route]
@@ -235,7 +240,7 @@ class ConsoleSmokeTest(unittest.TestCase):
         last = state.route.waypoints[-1]
         away = math.dist(self.position()[:2], (last.x, last.y))
         self.assertLess(away, 0.6, "route done %.2f m from its last waypoint" % away)
-        rospy.loginfo("[console_smoke] route done at (%.2f %.2f %.2f)", *self.position())
+        self.bus.log("[console_smoke] route done at (%.2f %.2f %.2f)" % self.position())
         if self.camera:
             # Where it now looks along the house, not at a wall
             self.check_camera()
@@ -259,7 +264,7 @@ class ConsoleSmokeTest(unittest.TestCase):
         self.wait_for("the mission ends", lambda s: not s.mission_active, 5.0)
         self.assert_holds("after Stop")
         self.assertEqual(self.latest.mission_state, "WAIT_TRIGGER")
-        rospy.loginfo("[console_smoke] stopped at (%.2f %.2f %.2f)", *self.position())
+        self.bus.log("[console_smoke] stopped at (%.2f %.2f %.2f)" % self.position())
 
         # 6. Contacts and the map
         state = self.latest
@@ -272,5 +277,13 @@ class ConsoleSmokeTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    rospy.init_node("console_smoke_test")
-    rostest.rosrun(PKG, "console_smoke", ConsoleSmokeTest)
+    # Under rostest with ROS 1; with ROS 2 a program that ends with 0 when
+    # it passed (star_nav_ros.rostest starts it)
+    ConsoleSmokeTest.bus = rosio.connect("console_smoke_test")
+    if ConsoleSmokeTest.bus.version == 1:
+        import rostest
+        rostest.rosrun(PKG, "console_smoke", ConsoleSmokeTest)
+    else:
+        passed = unittest.TextTestRunner(verbosity=2).run(
+            unittest.defaultTestLoader.loadTestsFromTestCase(ConsoleSmokeTest)).wasSuccessful()
+        sys.exit(0 if passed else 1)

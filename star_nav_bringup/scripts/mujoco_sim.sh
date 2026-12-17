@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Starts the standalone MuJoCo simulator (mujoco_sim) from roslaunch.
+# Starts the standalone MuJoCo simulator (mujoco_sim) from roslaunch, or from
+# ROS 2's launch.
 #
 # The simulator needs Python >= 3.11 with mujoco, numpy and pyzmq; it does not
 # use ROS. The interpreter is taken from MUJOCO_SIM_PYTHON, else from the
@@ -9,6 +10,11 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "${here}/../.." && pwd)"
+# Installed by a ROS 2 build, this file is no longer in the repository: the
+# build wrote down where that is.
+if [[ ! -d "${repo}/mujoco_sim" && -f "${here}/../../share/star_nav_bringup/repository" ]]; then
+  repo="$(cat "${here}/../../share/star_nav_bringup/repository")"
+fi
 python="${MUJOCO_SIM_PYTHON:-${repo}/mujoco_sim/.venv/bin/python}"
 
 if [[ ! -x "${python}" ]]; then

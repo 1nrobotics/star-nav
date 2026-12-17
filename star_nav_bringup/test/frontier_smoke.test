@@ -21,6 +21,8 @@
     <arg name="lidar" default="uniform"/>
     <arg name="world" default="house"/>
     <arg name="seed" default="1"/>
+    <!-- auto (cmu), cmu or lite -->
+    <arg name="planner" default="auto"/>
     <arg name="min_coverage" default="0.95"/>
     <arg name="not_counted" default="[]"/>
 
@@ -33,6 +35,7 @@
         <arg name="lidar" value="$(arg lidar)"/>
         <arg name="world" value="$(arg world)"/>
         <arg name="seed" value="$(arg seed)"/>
+        <arg name="planner" value="$(arg planner)"/>
         <arg name="explore" value="frontier"/>
     </include>
 

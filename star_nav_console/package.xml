@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<package format="2">
+<package format="3">
   <name>star_nav_console</name>
   <version>0.1.0</version>
   <description>
@@ -7,12 +7,18 @@
     page for browsers) to start the mission, send waypoints, watch the robot
     and its camera, and drive it by hand, on the planner's interface.
   </description>
+
   <maintainer email="dev@1nrobotics.com">1nRobotics</maintainer>
   <license>MIT</license>
 
-  <buildtool_depend>catkin</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 1">catkin</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake</buildtool_depend>
 
-  <exec_depend>rospy</exec_depend>
+  <!-- The gateway and its test meet ROS through the bus of
+       star_nav_lite.rosio -->
+  <exec_depend>star_nav_lite</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 1">rospy</exec_depend>
+  <exec_depend condition="$ROS_VERSION == 2">rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
@@ -23,7 +29,14 @@
   <exec_depend>python3-grpc-tools</exec_depend>
   <exec_depend>python3-protobuf</exec_depend>
   <exec_depend>python3-opencv</exec_depend>
+  <!-- launch/console.launch.py -->
+  <exec_depend condition="$ROS_VERSION == 2">star_nav_ros</exec_depend>
 
-  <test_depend>rostest</test_depend>
+  <test_depend condition="$ROS_VERSION == 1">rostest</test_depend>
   <test_depend>star_nav_bringup</test_depend>
+
+  <export>
+    <build_type condition="$ROS_VERSION == 1">catkin</build_type>
+    <build_type condition="$ROS_VERSION == 2">ament_cmake</build_type>
+  </export>
 </package>

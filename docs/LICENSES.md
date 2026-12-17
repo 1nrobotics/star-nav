@@ -24,6 +24,7 @@ packages with their own license file are marked.
 | `planner/ego/bspline_opt`, `path_searching`, `plan_env`, `plan_manage`, `traj_utils` | GPLv3 | EGO-Planner / Fast-Planner |
 | `planner/exploration_manager` | MIT (`LICENSE`) | original |
 | `planner/cmu/local_planner`, `terrain_analysis` | BSD | CMU autonomous_exploration_development_environment |
+| `planner/lite` (`star_nav_lite`) | MIT (`LICENSE`) | original |
 | `utils/uav_simulator/local_sensing`, `map_generator`, `fake_drone` | GPLv3 | EGO-Planner simulator |
 | `utils/uav_simulator/odom_visualization` | BSD | upstream simulator |
 | `utils/quadrotor_msgs` | BSD | upstream |
@@ -31,6 +32,7 @@ packages with their own license file are marked.
 | `star_nav_bringup`, `utils/rviz_gcs_plugin` | MIT (`LICENSE`) | original |
 | `mujoco_sim`, `mujoco_bridge` | MIT (`LICENSE`) | original |
 | `star_nav_console` | MIT (`LICENSE`) | original |
+| `utils/star_nav_ros` | MIT (`LICENSE`) | original |
 
 Notes:
 
@@ -59,6 +61,12 @@ Notes:
   This is CMU's planner for ground vehicles. CMU's planner for aerial
   vehicles (aerial_navigation_development_environment) is under a CMU
   non-commercial license and is not in this repository.
+- `planner/lite` uses NumPy (BSD-3-Clause), PyYAML (MIT) and the ROS client
+  library of the ROS version it runs under (rospy, BSD; rclpy, Apache-2.0),
+  installed as dependencies and not vendored. Its design was compared with
+  two other navigation stacks (Zhishen's RoamerX Lite, BSD-3-Clause; Manifold
+  Tech's Odin Nav Stack, Apache-2.0 and, its second version, GPLv3); no code
+  of theirs was copied.
 - `star_nav_console` uses gRPC for Python (grpcio and grpcio-tools,
   Apache-2.0), protobuf (BSD-3-Clause) and OpenCV for its JPEG encoding
   (`python3-opencv`; BSD-3-Clause up to 4.4, Apache-2.0 from 4.5), installed

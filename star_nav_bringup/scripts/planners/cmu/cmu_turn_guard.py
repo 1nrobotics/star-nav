@@ -32,6 +32,9 @@ manual_blocked says so. A turn is not checked.
   cmd_manual (geometry_msgs/TwistStamped, body frame)
     ->  cmd_vel (geometry_msgs/TwistStamped: forward, sideways, turn rate),
         manual_blocked (std_msgs/Bool, with every manual command)
+
+The same file is the node under ROS 1 and ROS 2: it meets ROS through the
+bus of star_nav_lite.rosio.
 """
 
 import math
@@ -40,16 +43,13 @@ import sys
 import time
 
 import numpy as np
-import rospy
-from geometry_msgs.msg import TwistStamped
-from nav_msgs.msg import Odometry
-from sensor_msgs.msg import PointCloud2
-from std_msgs.msg import Bool
 
-# nav_utils.py: two folders up in the source tree, next to this file once
-# installed.
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from nav_utils import cloud_fields  # noqa: E402
+try:
+    from star_nav_lite import rosio
+except ImportError:  # from the source tree, without a built workspace
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "..", "..", "..", "..", "planner", "lite"))
+    from star_nav_lite import rosio
 
 # A turn on the spot, as the path follower commands it: no speed forward
 # (m/s) and a turn rate (rad/s).
@@ -140,76 +140,74 @@ class Manual:
 
 class GuardNode:
 
-    def __init__(self):
+    def __init__(self, bus):
+        self.bus = bus
+        param = bus.param
         self.guard = Guard(
-            turn_room=rospy.get_param("~turn_room", 0.0),
-            reach=rospy.get_param("~reach", 0.40),
-            step_speed=rospy.get_param("~step_speed", 0.3),
-            patience=rospy.get_param("~patience", 3.0))
-        self.obstacle_height = rospy.get_param("~obstacle_height", 0.15)
+            turn_room=param("turn_room", 0.0), reach=param("reach", 0.40),
+            step_speed=param("step_speed", 0.3), patience=param("patience", 3.0))
+        self.obstacle_height = param("obstacle_height", 0.15)
         self.pose = None  # x, y, yaw
         self.points = None  # obstacles round the robot, (n, 2)
+        self.said = -1e9  # when the log last had a line of this node
 
         self.manual = Manual(
-            timeout=rospy.get_param("~manual_timeout", 0.5),
-            clearance=rospy.get_param("~manual_clearance", 0.1),
-            length=rospy.get_param("~length", 0.6), width=rospy.get_param("~width", 0.4))
+            timeout=param("manual_timeout", 0.5), clearance=param("manual_clearance", 0.1),
+            length=param("length", 0.6), width=param("width", 0.4))
 
-        self.pub = rospy.Publisher("cmd_vel", TwistStamped, queue_size=5, tcp_nodelay=True)
-        self.blocked_pub = rospy.Publisher("manual_blocked", Bool, queue_size=5)
-        rospy.Subscriber("cmd_planned", TwistStamped, self.on_command, queue_size=5,
-                         tcp_nodelay=True)
-        rospy.Subscriber("cmd_manual", TwistStamped, self.on_manual, queue_size=5,
-                         tcp_nodelay=True)
+        self.send = bus.advertise("velocity", "cmd_vel")
+        self.send_blocked = bus.advertise("bool", "manual_blocked")
+        bus.subscribe("velocity", "cmd_planned", self.on_command)
+        bus.subscribe("velocity", "cmd_manual", self.on_manual)
         if self.guard.turn_room > 0.0 or self.manual.clearance > 0.0:
-            rospy.Subscriber("odom", Odometry, self.on_odom, queue_size=1)
-            rospy.Subscriber("terrain_map", PointCloud2, self.on_terrain, queue_size=1,
-                             buff_size=2 ** 24)
+            bus.subscribe("odom", "odom", self.on_odom, sensor=True)
+            bus.subscribe("terrain", "terrain_map", self.on_terrain, sensor=True)
 
-    def on_odom(self, msg):
-        p, q = msg.pose.pose.position, msg.pose.pose.orientation
-        self.pose = (p.x, p.y, math.atan2(2.0 * (q.w * q.z + q.x * q.y),
-                                          1.0 - 2.0 * (q.y * q.y + q.z * q.z)))
+    def say(self, text):
+        """One line in two seconds at most."""
+        if time.monotonic() - self.said >= 2.0:
+            self.said = time.monotonic()
+            self.bus.log("[turn_guard] " + text)
 
-    def on_terrain(self, msg):
+    def on_odom(self, odom):
+        self.pose = (odom.pos[0], odom.pos[1], rosio.yaw_of(odom.quat))
+
+    def on_terrain(self, cloud):
         if self.pose is None:
             return
-        pts = cloud_fields(msg, ("x", "y", "intensity"))
-        pts = pts[pts[:, 2] > self.obstacle_height, :2]
+        pts = cloud.points[cloud.points[:, 3] > self.obstacle_height, :2]
         # A step is a few cm: what is within reach of it and no more.
         near = ((pts - np.array(self.pose[:2])) ** 2).sum(1) < 1.5 ** 2
         self.points = pts[near].astype(float)
 
-    def on_manual(self, msg):
+    def on_manual(self, cmd):
         self.manual.given(time.monotonic())
         pose = self.pose
         free = pose is None or self.manual.free(
-            msg.twist.linear.x, msg.twist.linear.y, pose[:2], pose[2], self.points)
+            cmd.forward, cmd.sideways, pose[:2], pose[2], self.points)
         if not free:
-            msg.twist.linear.x = msg.twist.linear.y = 0.0
-            rospy.loginfo_throttle(2.0, "[turn_guard] manual command stopped: an obstacle "
-                                   "within %.2f m of the way" % self.manual.clearance)
-        self.pub.publish(msg)
-        self.blocked_pub.publish(Bool(not free))
+            cmd = cmd._replace(forward=0.0, sideways=0.0)
+            self.say("manual command stopped: an obstacle within %.2f m of the way"
+                     % self.manual.clearance)
+        self.send(cmd)
+        self.send_blocked(not free)
 
-    def on_command(self, msg):
+    def on_command(self, cmd):
         if self.manual.holds(time.monotonic()):
             return
         pose = self.pose
         if pose is None:
-            self.pub.publish(msg)
+            self.send(cmd)
             return
         (forward, sideways, turn), room = self.guard.command(
-            rospy.get_time(), msg.twist.linear.x, msg.twist.angular.z, pose[:2], pose[2],
-            self.points)
+            self.bus.now(), cmd.forward, cmd.turn, pose[:2], pose[2], self.points)
         if room is not None:
-            rospy.loginfo_throttle(2.0, "[turn_guard] %.2f m of room at (%.2f, %.2f): stepping "
-                                   "away before the turn" % (room, pose[0], pose[1]))
-        msg.twist.linear.x, msg.twist.linear.y, msg.twist.angular.z = forward, sideways, turn
-        self.pub.publish(msg)
+            self.say("%.2f m of room at (%.2f, %.2f): stepping away before the turn"
+                     % (room, pose[0], pose[1]))
+        self.send(cmd._replace(forward=forward, sideways=sideways, turn=turn))
 
 
 if __name__ == "__main__":
-    rospy.init_node("cmu_turn_guard")
-    GuardNode()
-    rospy.spin()
+    bus = rosio.connect("cmu_turn_guard")
+    GuardNode(bus)
+    bus.spin()

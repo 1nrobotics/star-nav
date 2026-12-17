@@ -1,16 +1,17 @@
 #include <iostream>
 #include <string>
-#include "ros/ros.h"
-#include "tf/transform_broadcaster.h"
-#include "nav_msgs/Odometry.h"
-#include "geometry_msgs/PoseWithCovarianceStamped.h"
-#include "geometry_msgs/PoseStamped.h"
-#include "nav_msgs/Path.h"
-#include "sensor_msgs/Range.h"
-#include "visualization_msgs/Marker.h"
+#include <star_nav_ros/ros.h>
+#include <star_nav_ros/tf.h>
+#include <tf2/LinearMath/Transform.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <sensor_msgs/msg/range.hpp>
+#include <visualization_msgs/msg/marker.hpp>
 #include "armadillo"
 #include "pose_utils.h"
-#include "quadrotor_msgs/PositionCommand.h"
+#include <quadrotor_msgs/msg/position_command.hpp>
 
 using namespace arma;
 using namespace std;
@@ -26,49 +27,68 @@ bool   cov_color  = false;
 bool   origin       = false;
 bool   isOriginSet  = false;
 colvec poseOrigin(6);
-ros::Publisher posePub;
-ros::Publisher pathPub;
-ros::Publisher velPub;
-ros::Publisher covPub;
-ros::Publisher covVelPub;
-ros::Publisher trajPub;
-ros::Publisher sensorPub;
-ros::Publisher meshPub;
-ros::Publisher heightPub;
-tf::TransformBroadcaster* broadcaster;
-geometry_msgs::PoseStamped poseROS;
-nav_msgs::Path             pathROS;
-visualization_msgs::Marker velROS;
-visualization_msgs::Marker covROS;
-visualization_msgs::Marker covVelROS;
-visualization_msgs::Marker trajROS;
-visualization_msgs::Marker sensorROS;
-visualization_msgs::Marker meshROS;
-sensor_msgs::Range         heightROS;
+snr::Publisher<geometry_msgs::msg::PoseStamped> posePub;
+snr::Publisher<nav_msgs::msg::Path> pathPub;
+snr::Publisher<visualization_msgs::msg::Marker> velPub;
+snr::Publisher<visualization_msgs::msg::Marker> covPub;
+snr::Publisher<visualization_msgs::msg::Marker> covVelPub;
+snr::Publisher<visualization_msgs::msg::Marker> trajPub;
+snr::Publisher<visualization_msgs::msg::Marker> sensorPub;
+snr::Publisher<visualization_msgs::msg::Marker> meshPub;
+snr::Publisher<sensor_msgs::msg::Range> heightPub;
+snr::TransformBroadcaster* broadcaster;
+geometry_msgs::msg::PoseStamped poseROS;
+nav_msgs::msg::Path             pathROS;
+visualization_msgs::msg::Marker velROS;
+visualization_msgs::msg::Marker covROS;
+visualization_msgs::msg::Marker covVelROS;
+visualization_msgs::msg::Marker trajROS;
+visualization_msgs::msg::Marker sensorROS;
+visualization_msgs::msg::Marker meshROS;
+sensor_msgs::msg::Range         heightROS;
 string _frame_id;
 int _drone_id;
 
-void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
+// A transform as the message the broadcaster takes
+static geometry_msgs::msg::TransformStamped stamped(const tf2::Transform& transform, const snr::Stamp& stamp,
+                                                    const string& frame, const string& child)
 {
-  if (msg->header.frame_id == string("null"))
+  geometry_msgs::msg::TransformStamped t;
+  t.header.stamp = stamp;
+  t.header.frame_id = frame;
+  t.child_frame_id = child;
+  t.transform.translation.x = transform.getOrigin().x();
+  t.transform.translation.y = transform.getOrigin().y();
+  t.transform.translation.z = transform.getOrigin().z();
+  const tf2::Quaternion q = transform.getRotation();
+  t.transform.rotation.x = q.x();
+  t.transform.rotation.y = q.y();
+  t.transform.rotation.z = q.z();
+  t.transform.rotation.w = q.w();
+  return t;
+}
+
+void odom_callback(const nav_msgs::msg::Odometry& msg)
+{
+  if (msg.header.frame_id == string("null"))
     return;
 
   colvec pose(6);  
-  pose(0) = msg->pose.pose.position.x;
-  pose(1) = msg->pose.pose.position.y;
-  pose(2) = msg->pose.pose.position.z;
+  pose(0) = msg.pose.pose.position.x;
+  pose(1) = msg.pose.pose.position.y;
+  pose(2) = msg.pose.pose.position.z;
   colvec q(4);
 
-  q(0)    = msg->pose.pose.orientation.w;
-  q(1)    = msg->pose.pose.orientation.x;
-  q(2)    = msg->pose.pose.orientation.y;
-  q(3)    = msg->pose.pose.orientation.z;
+  q(0)    = msg.pose.pose.orientation.w;
+  q(1)    = msg.pose.pose.orientation.x;
+  q(2)    = msg.pose.pose.orientation.y;
+  q(3)    = msg.pose.pose.orientation.z;
   pose.rows(3,5) = R_to_ypr(quaternion_to_R(q));
   colvec vel(3);
 
-  vel(0) = msg->twist.twist.linear.x;
-  vel(1) = msg->twist.twist.linear.y;
-  vel(2) = msg->twist.twist.linear.z;  
+  vel(0) = msg.twist.twist.linear.x;
+  vel(1) = msg.twist.twist.linear.y;
+  vel(2) = msg.twist.twist.linear.z;  
   
   if (origin && !isOriginSet)
   {
@@ -83,8 +103,8 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
   }
 
   // Pose
-  poseROS.header = msg->header;
-  poseROS.header.stamp = msg->header.stamp;
+  poseROS.header = msg.header;
+  poseROS.header.stamp = msg.header.stamp;
   poseROS.header.frame_id = string("world");
   poseROS.pose.position.x = pose(0);
   poseROS.pose.position.y = pose(1);
@@ -103,11 +123,11 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
   yprVel(2) = 0;
   q = R_to_quaternion(ypr_to_R(yprVel));    
   velROS.header.frame_id = string("world");
-  velROS.header.stamp = msg->header.stamp;
+  velROS.header.stamp = msg.header.stamp;
   velROS.ns = string("velocity");
   velROS.id = 0;
-  velROS.type = visualization_msgs::Marker::ARROW;
-  velROS.action = visualization_msgs::Marker::ADD;
+  velROS.type = visualization_msgs::msg::Marker::ARROW;
+  velROS.action = visualization_msgs::msg::Marker::ADD;
   velROS.pose.position.x = pose(0);
   velROS.pose.position.y = pose(1);
   velROS.pose.position.z = pose(2);
@@ -125,10 +145,10 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
   velPub.publish(velROS);
 
   // Path
-  static ros::Time prevt = msg->header.stamp;
-  if ((msg->header.stamp - prevt).toSec() > 0.1)
+  static snr::Time prevt = msg.header.stamp;
+  if ((snr::Time(msg.header.stamp) - prevt).seconds() > 0.1)
   {
-    prevt = msg->header.stamp;
+    prevt = msg.header.stamp;
     pathROS.header = poseROS.header;
     pathROS.poses.push_back(poseROS);
     pathPub.publish(pathROS);
@@ -138,9 +158,9 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
   double r = 1;
   double g = 1;
   double b = 1;
-  bool G = msg->twist.covariance[33];
-  bool V = msg->twist.covariance[34];
-  bool L = msg->twist.covariance[35];
+  bool G = msg.twist.covariance[33];
+  bool V = msg.twist.covariance[34];
+  bool L = msg.twist.covariance[35];
   if (cov_color)
   {
     r = G;
@@ -154,7 +174,7 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
     mat P(6,6);
     for (int j = 0; j < 6; j++)
       for (int i = 0; i < 6; i++)
-        P(i,j) = msg->pose.covariance[i+j*6];
+        P(i,j) = msg.pose.covariance[i+j*6];
     colvec eigVal;
     mat    eigVec;
     eig_sym(eigVal, eigVec, P.submat(0,0,2,2));
@@ -172,11 +192,11 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
       }
     }
     covROS.header.frame_id = string("world");
-    covROS.header.stamp = msg->header.stamp;
+    covROS.header.stamp = msg.header.stamp;
     covROS.ns = string("covariance");
     covROS.id = 0;
-    covROS.type = visualization_msgs::Marker::SPHERE;
-    covROS.action = visualization_msgs::Marker::ADD;
+    covROS.type = visualization_msgs::msg::Marker::SPHERE;
+    covROS.action = visualization_msgs::msg::Marker::ADD;
     covROS.pose.position.x = pose(0);
     covROS.pose.position.y = pose(1);
     covROS.pose.position.z = pose(2);
@@ -201,7 +221,7 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
     mat P(3,3);
     for (int j = 0; j < 3; j++)
       for (int i = 0; i < 3; i++)
-        P(i,j) = msg->twist.covariance[i+j*6];
+        P(i,j) = msg.twist.covariance[i+j*6];
     mat R = ypr_to_R(pose.rows(3,5));
     P = R * P * trans(R);
     colvec eigVal;
@@ -221,11 +241,11 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
       }
     }
     covVelROS.header.frame_id = string("world");
-    covVelROS.header.stamp = msg->header.stamp;
+    covVelROS.header.stamp = msg.header.stamp;
     covVelROS.ns = string("covariance_velocity");
     covVelROS.id = 0;
-    covVelROS.type = visualization_msgs::Marker::SPHERE;
-    covVelROS.action = visualization_msgs::Marker::ADD;
+    covVelROS.type = visualization_msgs::msg::Marker::SPHERE;
+    covVelROS.action = visualization_msgs::msg::Marker::ADD;
     covVelROS.pose.position.x = pose(0);
     covVelROS.pose.position.y = pose(1);
     covVelROS.pose.position.z = pose(2);
@@ -246,15 +266,15 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
 
   // Color Coded Trajectory
   static colvec ppose = pose;
-  static ros::Time pt = msg->header.stamp;
-  ros::Time t = msg->header.stamp;
-  if ((t - pt).toSec() > 0.5)
+  static snr::Time pt = msg.header.stamp;
+  snr::Time t = msg.header.stamp;
+  if ((t - pt).seconds() > 0.5)
   {
     trajROS.header.frame_id = string("world");
-    trajROS.header.stamp    = ros::Time::now();
+    trajROS.header.stamp    = snr::now();
     trajROS.ns              = string("trajectory");
-    trajROS.type            = visualization_msgs::Marker::LINE_LIST;
-    trajROS.action          = visualization_msgs::Marker::ADD;  
+    trajROS.type            = visualization_msgs::msg::Marker::LINE_LIST;
+    trajROS.action          = visualization_msgs::msg::Marker::ADD;  
     trajROS.pose.position.x    = 0;
     trajROS.pose.position.y    = 0;
     trajROS.pose.position.z    = 0;  
@@ -269,7 +289,7 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
     trajROS.color.g = 1.0;
     trajROS.color.b = 0.0;
     trajROS.color.a = 0.8;  
-    geometry_msgs::Point p;          
+    geometry_msgs::msg::Point p;          
     p.x = ppose(0);
     p.y = ppose(1);
     p.z = ppose(2);
@@ -278,7 +298,7 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
     p.y = pose(1);
     p.z = pose(2);
     trajROS.points.push_back(p);    
-    std_msgs::ColorRGBA color;
+    std_msgs::msg::ColorRGBA color;
     color.r = r;
     color.g = g;
     color.b = b;
@@ -292,10 +312,10 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
 
   // Sensor availability
   sensorROS.header.frame_id = string("world");
-  sensorROS.header.stamp    = msg->header.stamp;
+  sensorROS.header.stamp    = msg.header.stamp;
   sensorROS.ns              = string("sensor");
-  sensorROS.type            = visualization_msgs::Marker::TEXT_VIEW_FACING;
-  sensorROS.action          = visualization_msgs::Marker::ADD;  
+  sensorROS.type            = visualization_msgs::msg::Marker::TEXT_VIEW_FACING;
+  sensorROS.action          = visualization_msgs::msg::Marker::ADD;  
   sensorROS.pose.position.x = pose(0);
   sensorROS.pose.position.y = pose(1);
   sensorROS.pose.position.z = pose(2) + 1.0;
@@ -315,10 +335,10 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
   sensorPub.publish(sensorROS);
 
   // Laser height measurement
-  double H = msg->twist.covariance[32];
+  double H = msg.twist.covariance[32];
   heightROS.header.frame_id = string("height");
-  heightROS.header.stamp = msg->header.stamp;
-  heightROS.radiation_type = sensor_msgs::Range::ULTRASOUND;
+  heightROS.header.stamp = msg.header.stamp;
+  heightROS.radiation_type = sensor_msgs::msg::Range::ULTRASOUND;
   heightROS.field_of_view = 5.0 * M_PI / 180.0;
   heightROS.min_range = -100;
   heightROS.max_range =  100;
@@ -327,18 +347,18 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
 
   // Mesh model                                                  
   meshROS.header.frame_id = _frame_id;
-  meshROS.header.stamp = msg->header.stamp; 
+  meshROS.header.stamp = msg.header.stamp; 
   meshROS.ns = "mesh";
   meshROS.id = 0;
-  meshROS.type = visualization_msgs::Marker::MESH_RESOURCE;
-  meshROS.action = visualization_msgs::Marker::ADD;
-  meshROS.pose.position.x = msg->pose.pose.position.x;
-  meshROS.pose.position.y = msg->pose.pose.position.y;
-  meshROS.pose.position.z = msg->pose.pose.position.z;
-  q(0) = msg->pose.pose.orientation.w;
-  q(1) = msg->pose.pose.orientation.x;
-  q(2) = msg->pose.pose.orientation.y;
-  q(3) = msg->pose.pose.orientation.z;
+  meshROS.type = visualization_msgs::msg::Marker::MESH_RESOURCE;
+  meshROS.action = visualization_msgs::msg::Marker::ADD;
+  meshROS.pose.position.x = msg.pose.pose.position.x;
+  meshROS.pose.position.y = msg.pose.pose.position.y;
+  meshROS.pose.position.z = msg.pose.pose.position.z;
+  q(0) = msg.pose.pose.orientation.w;
+  q(1) = msg.pose.pose.orientation.x;
+  q(2) = msg.pose.pose.orientation.y;
+  q(3) = msg.pose.pose.orientation.z;
   if (cross_config)
   {
     colvec ypr = R_to_ypr(quaternion_to_R(q));
@@ -362,23 +382,23 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
   // TF for raw sensor visualization
   if (tf45)
   {
-    tf::Transform transform;
-    transform.setOrigin(tf::Vector3(pose(0), pose(1), pose(2)));
-    transform.setRotation(tf::Quaternion(q(1), q(2), q(3), q(0)));
+    tf2::Transform transform;
+    transform.setOrigin(tf2::Vector3(pose(0), pose(1), pose(2)));
+    transform.setRotation(tf2::Quaternion(q(1), q(2), q(3), q(0)));
 
-    tf::Transform transform45;
-    transform45.setOrigin(tf::Vector3(0, 0, 0));
+    tf2::Transform transform45;
+    transform45.setOrigin(tf2::Vector3(0, 0, 0));
     colvec y45 = zeros<colvec>(3);
     y45(0) = 45.0 * M_PI/180;
     colvec q45 = R_to_quaternion(ypr_to_R(y45));  
-    transform45.setRotation(tf::Quaternion(q45(1), q45(2), q45(3), q45(0)));  
+    transform45.setRotation(tf2::Quaternion(q45(1), q45(2), q45(3), q45(0)));  
 
-    tf::Transform transform90;
-    transform90.setOrigin(tf::Vector3(0, 0, 0));
+    tf2::Transform transform90;
+    transform90.setOrigin(tf2::Vector3(0, 0, 0));
     colvec p90 = zeros<colvec>(3);
     p90(1) = 90.0 * M_PI/180;
     colvec q90 = R_to_quaternion(ypr_to_R(p90));  
-    transform90.setRotation(tf::Quaternion(q90(1), q90(2), q90(3), q90(0)));  
+    transform90.setRotation(tf2::Quaternion(q90(1), q90(2), q90(3), q90(0)));  
 
     string base_s   = _drone_id == -1 ? string("base")   : string("base")  +std::to_string(_drone_id);
     string laser_s  = _drone_id == -1 ? string("laser")  : string("laser") +std::to_string(_drone_id);
@@ -386,14 +406,14 @@ void odom_callback(const nav_msgs::Odometry::ConstPtr& msg)
     string height_s = _drone_id == -1 ? string("height") : string("height")+std::to_string(_drone_id);
 
 
-    broadcaster->sendTransform(tf::StampedTransform(transform,   msg->header.stamp, string("world"), base_s));      
-    broadcaster->sendTransform(tf::StampedTransform(transform45, msg->header.stamp, base_s, laser_s));          
-    broadcaster->sendTransform(tf::StampedTransform(transform45, msg->header.stamp, base_s, vision_s));          
-    broadcaster->sendTransform(tf::StampedTransform(transform90, msg->header.stamp, base_s, height_s));          
+    broadcaster->send(stamped(transform,   msg.header.stamp, string("world"), base_s));      
+    broadcaster->send(stamped(transform45, msg.header.stamp, base_s, laser_s));          
+    broadcaster->send(stamped(transform45, msg.header.stamp, base_s, vision_s));          
+    broadcaster->send(stamped(transform90, msg.header.stamp, base_s, height_s));          
   } 
 }
 
-void cmd_callback(const quadrotor_msgs::PositionCommand cmd)
+void cmd_callback(const quadrotor_msgs::msg::PositionCommand& cmd)
 {   
   if (cmd.header.frame_id == string("null"))
     return;
@@ -414,8 +434,8 @@ void cmd_callback(const quadrotor_msgs::PositionCommand cmd)
   meshROS.header.stamp = cmd.header.stamp; 
   meshROS.ns = "mesh";
   meshROS.id = 0;
-  meshROS.type = visualization_msgs::Marker::MESH_RESOURCE;
-  meshROS.action = visualization_msgs::Marker::ADD;
+  meshROS.type = visualization_msgs::msg::Marker::MESH_RESOURCE;
+  meshROS.action = visualization_msgs::msg::Marker::ADD;
   meshROS.pose.position.x = cmd.position.x;
   meshROS.pose.position.y = cmd.position.y;
   meshROS.pose.position.z = cmd.position.z;
@@ -443,41 +463,41 @@ void cmd_callback(const quadrotor_msgs::PositionCommand cmd)
 
 int main(int argc, char** argv)
 {
-  ros::init(argc, argv, "odom_visualization");
-  ros::NodeHandle n("~");
+  snr::init(argc, argv, "odom_visualization");
+  snr::Node n("~");
 
-  n.param("mesh_resource", mesh_resource, std::string("package://odom_visualization/meshes/hummingbird.mesh"));
-  n.param("color/r", color_r, 1.0);
-  n.param("color/g", color_g, 0.0);
-  n.param("color/b", color_b, 0.0);
-  n.param("color/a", color_a, 1.0);
-  n.param("origin", origin, false);  
-  n.param("robot_scale", scale, 2.0);    
-  n.param("frame_id",   _frame_id, string("world") ); 
+  snr::param("mesh_resource", mesh_resource, std::string("package://odom_visualization/meshes/hummingbird.mesh"));
+  snr::param("color/r", color_r, 1.0);
+  snr::param("color/g", color_g, 0.0);
+  snr::param("color/b", color_b, 0.0);
+  snr::param("color/a", color_a, 1.0);
+  snr::param("origin", origin, false);  
+  snr::param("robot_scale", scale, 2.0);    
+  snr::param("frame_id",   _frame_id, string("world") ); 
  
-  n.param("cross_config", cross_config, false);    
-  n.param("tf45", tf45, false);    
-  n.param("covariance_scale",    cov_scale,  100.0);
-  n.param("covariance_position", cov_pos,    false);    
-  n.param("covariance_velocity", cov_vel,    false);    
-  n.param("covariance_color",    cov_color,  false);  
-  n.param("drone_id",   _drone_id, -1);   
+  snr::param("cross_config", cross_config, false);    
+  snr::param("tf45", tf45, false);    
+  snr::param("covariance_scale",    cov_scale,  100.0);
+  snr::param("covariance_position", cov_pos,    false);    
+  snr::param("covariance_velocity", cov_vel,    false);    
+  snr::param("covariance_color",    cov_color,  false);  
+  snr::param("drone_id",   _drone_id, -1);   
   
-  ros::Subscriber sub_odom = n.subscribe("odom", 100,  odom_callback);
-  ros::Subscriber sub_cmd  = n.subscribe("cmd",  100,  cmd_callback);
-  posePub   = n.advertise<geometry_msgs::PoseStamped>("pose",                100, true);
-  pathPub   = n.advertise<nav_msgs::Path>(            "path",                100, true);
-  velPub    = n.advertise<visualization_msgs::Marker>("velocity",            100, true);
-  covPub    = n.advertise<visualization_msgs::Marker>("covariance",          100, true);
-  covVelPub = n.advertise<visualization_msgs::Marker>("covariance_velocity", 100, true);
-  trajPub   = n.advertise<visualization_msgs::Marker>("trajectory",          100, true);
-  sensorPub = n.advertise<visualization_msgs::Marker>("sensor",              100, true);
-  meshPub   = n.advertise<visualization_msgs::Marker>("robot",               100, true);  
-  heightPub = n.advertise<sensor_msgs::Range>(        "height",              100, true);  
-  tf::TransformBroadcaster b;
+  auto sub_odom = n.subscribe<nav_msgs::msg::Odometry>("odom", 100,  odom_callback);
+  auto sub_cmd = n.subscribe<quadrotor_msgs::msg::PositionCommand>("cmd",  100,  cmd_callback);
+  posePub   = n.advertise<geometry_msgs::msg::PoseStamped>("pose",                100, true);
+  pathPub   = n.advertise<nav_msgs::msg::Path>(            "path",                100, true);
+  velPub    = n.advertise<visualization_msgs::msg::Marker>("velocity",            100, true);
+  covPub    = n.advertise<visualization_msgs::msg::Marker>("covariance",          100, true);
+  covVelPub = n.advertise<visualization_msgs::msg::Marker>("covariance_velocity", 100, true);
+  trajPub   = n.advertise<visualization_msgs::msg::Marker>("trajectory",          100, true);
+  sensorPub = n.advertise<visualization_msgs::msg::Marker>("sensor",              100, true);
+  meshPub   = n.advertise<visualization_msgs::msg::Marker>("robot",               100, true);  
+  heightPub = n.advertise<sensor_msgs::msg::Range>(        "height",              100, true);  
+  snr::TransformBroadcaster b;
   broadcaster = &b;
 
-  ros::spin();
+  snr::spin();
 
   return 0;
 }

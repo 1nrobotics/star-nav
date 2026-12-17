@@ -1,38 +1,38 @@
 // Tests for GridMap's map update: incremental inflation, hit counting per
-// scan, point-cloud ray casting and the sliding map. Needs a ROS master
-// (test_grid_map.test); the callbacks are called directly, without spinning.
+// scan, point-cloud ray casting and the sliding map. Under ROS 1 it needs a
+// master (test_grid_map.test), under ROS 2 nothing; the callbacks are called
+// directly, without spinning.
 #include <gtest/gtest.h>
 
 #include <random>
 
-#include <boost/make_shared.hpp>
-#include <nav_msgs/Odometry.h>
+#include <nav_msgs/msg/odometry.hpp>
 #include <pcl_conversions/pcl_conversions.h>
 #include <plan_env/grid_map.h>
-#include <ros/ros.h>
+#include <star_nav_ros/ros.h>
 
 class GridMapTestAccess {
 public:
   explicit GridMapTestAccess(GridMap& map) : m_(map) {}
 
   void odom(const Eigen::Vector3d& p) {
-    nav_msgs::Odometry o;
+    nav_msgs::msg::Odometry o;
     o.pose.pose.position.x = p.x();
     o.pose.pose.position.y = p.y();
     o.pose.pose.position.z = p.z();
     o.pose.pose.orientation.w = 1.0;
-    m_.odomCallback(boost::make_shared<nav_msgs::Odometry>(o));
+    m_.odomCallback(o);
   }
 
   void cloud(const std::vector<Eigen::Vector3d>& pts) {
     pcl::PointCloud<pcl::PointXYZ> c;
     for (const auto& p : pts) c.push_back(pcl::PointXYZ(p.x(), p.y(), p.z()));
-    auto msg = boost::make_shared<sensor_msgs::PointCloud2>();
-    pcl::toROSMsg(c, *msg);
+    sensor_msgs::msg::PointCloud2 msg;
+    pcl::toROSMsg(c, msg);
     m_.cloudCallback(msg);
   }
 
-  void update() { m_.updateOccupancyCallback(ros::TimerEvent()); }
+  void update() { m_.updateOccupancyCallback(); }
 
   // One scan: cloud then the timer's update.
   void scan(const std::vector<Eigen::Vector3d>& pts) {
@@ -82,33 +82,34 @@ int test_count = 0;
 
 // A small map: 10 x 10 x 3 m at 0.1 m, inflation 1 voxel.
 std::unique_ptr<GridMap> makeMap(bool raycasting, int max_hits, bool sliding = false) {
-  ros::NodeHandle nh("~map" + std::to_string(test_count++));
-  nh.setParam("grid_map/resolution", 0.1);
-  nh.setParam("grid_map/map_size_x", 10.0);
-  nh.setParam("grid_map/map_size_y", 10.0);
-  nh.setParam("grid_map/map_size_z", 3.0);
-  nh.setParam("grid_map/ground_height", -0.5);
-  nh.setParam("grid_map/local_update_range_x", 5.5);
-  nh.setParam("grid_map/local_update_range_y", 5.5);
-  nh.setParam("grid_map/local_update_range_z", 3.0);
-  nh.setParam("grid_map/obstacles_inflation", 0.099);
-  nh.setParam("grid_map/skip_pixel", 2);
-  nh.setParam("grid_map/p_hit", 0.65);
-  nh.setParam("grid_map/p_miss", 0.35);
-  nh.setParam("grid_map/p_min", 0.12);
-  nh.setParam("grid_map/p_max", 0.90);
-  nh.setParam("grid_map/p_occ", 0.80);
-  nh.setParam("grid_map/min_ray_length", 0.1);
-  nh.setParam("grid_map/max_ray_length", 4.5);
-  nh.setParam("grid_map/local_map_margin", 10);
-  nh.setParam("grid_map/enable_pointcloud_raycasting", raycasting);
-  nh.setParam("grid_map/max_hits_per_update", max_hits);
-  nh.setParam("grid_map/sliding_map", sliding);
-  nh.setParam("grid_map/sliding_size_x", 6.0);
-  nh.setParam("grid_map/sliding_size_y", 6.0);
-  nh.setParam("grid_map/sliding_threshold", 0.5);
+  // The map reads the node's own parameters (snr::param): set there, before
+  // each map is made. Its topics are under a name of its own.
+  snr::set_param("grid_map/resolution", 0.1);
+  snr::set_param("grid_map/map_size_x", 10.0);
+  snr::set_param("grid_map/map_size_y", 10.0);
+  snr::set_param("grid_map/map_size_z", 3.0);
+  snr::set_param("grid_map/ground_height", -0.5);
+  snr::set_param("grid_map/local_update_range_x", 5.5);
+  snr::set_param("grid_map/local_update_range_y", 5.5);
+  snr::set_param("grid_map/local_update_range_z", 3.0);
+  snr::set_param("grid_map/obstacles_inflation", 0.099);
+  snr::set_param("grid_map/skip_pixel", 2);
+  snr::set_param("grid_map/p_hit", 0.65);
+  snr::set_param("grid_map/p_miss", 0.35);
+  snr::set_param("grid_map/p_min", 0.12);
+  snr::set_param("grid_map/p_max", 0.90);
+  snr::set_param("grid_map/p_occ", 0.80);
+  snr::set_param("grid_map/min_ray_length", 0.1);
+  snr::set_param("grid_map/max_ray_length", 4.5);
+  snr::set_param("grid_map/local_map_margin", 10);
+  snr::set_param("grid_map/enable_pointcloud_raycasting", raycasting);
+  snr::set_param("grid_map/max_hits_per_update", max_hits);
+  snr::set_param("grid_map/sliding_map", sliding);
+  snr::set_param("grid_map/sliding_size_x", 6.0);
+  snr::set_param("grid_map/sliding_size_y", 6.0);
+  snr::set_param("grid_map/sliding_threshold", 0.5);
   std::unique_ptr<GridMap> map(new GridMap);
-  map->initMap(nh);
+  map->initMap(snr::Node("~/map" + std::to_string(test_count++)));
   return map;
 }
 
@@ -238,7 +239,6 @@ TEST(GridMap, SlidingMapFollowsTheVehicleBeyondTheMapSize) {
 
 int main(int argc, char** argv) {
   testing::InitGoogleTest(&argc, argv);
-  ros::init(argc, argv, "test_grid_map");
-  ros::NodeHandle nh;
+  snr::init(argc, argv, "test_grid_map");
   return RUN_ALL_TESTS();
 }

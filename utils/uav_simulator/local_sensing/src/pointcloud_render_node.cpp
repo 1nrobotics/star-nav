@@ -1,13 +1,13 @@
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
 #include <pcl/filters/voxel_grid.h>
 #include <pcl/kdtree/kdtree_flann.h>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl/search/kdtree.h>
 #include <pcl_conversions/pcl_conversions.h>
-#include <ros/ros.h>
-#include <sensor_msgs/PointCloud2.h>
+#include <star_nav_ros/ros.h>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <Eigen/Dense>
 #include <fstream>
 #include <iostream>
@@ -17,21 +17,21 @@
 using namespace std;
 using namespace Eigen;
 
-ros::Publisher pub_cloud;
+snr::Publisher<sensor_msgs::msg::PointCloud2> pub_cloud;
 
-ros::Subscriber odom_sub;
-ros::Subscriber global_map_sub;
+snr::Subscriber odom_sub;
+snr::Subscriber global_map_sub;
 
-ros::Timer local_sensing_timer;
+snr::Timer local_sensing_timer;
 
 bool has_global_map(false);
 bool has_odom(false);
 
-nav_msgs::Odometry _odom;
+nav_msgs::msg::Odometry _odom;
 
 double sensing_horizon, sensing_rate;
 
-void rcvOdometryCallbck(const nav_msgs::Odometry& odom) {
+void rcvOdometryCallbck(const nav_msgs::msg::Odometry& odom) {
   /*if(!has_global_map)
     return;*/
   has_odom = true;
@@ -40,17 +40,17 @@ void rcvOdometryCallbck(const nav_msgs::Odometry& odom) {
 
 pcl::PointCloud<pcl::PointXYZ> _cloud_all_map, _local_map;
 pcl::VoxelGrid<pcl::PointXYZ> _voxel_sampler;
-sensor_msgs::PointCloud2 _local_map_pcd;
+sensor_msgs::msg::PointCloud2 _local_map_pcd;
 
 pcl::search::KdTree<pcl::PointXYZ> _kdtreeLocalMap;
 vector<int> _pointIdxRadiusSearch;
 vector<float> _pointRadiusSquaredDistance;
 
 void rcvGlobalPointCloudCallBack(
-    const sensor_msgs::PointCloud2& pointcloud_map) {
+    const sensor_msgs::msg::PointCloud2& pointcloud_map) {
   if (has_global_map) return;
 
-  ROS_WARN("Global Pointcloud received..");
+  SNR_WARN("Global Pointcloud received..");
 
   pcl::PointCloud<pcl::PointXYZ> cloud_input;
   pcl::fromROSMsg(pointcloud_map, cloud_input);
@@ -64,7 +64,7 @@ void rcvGlobalPointCloudCallBack(
   has_global_map = true;
 }
 
-void renderSensedPoints(const ros::TimerEvent& event) {
+void renderSensedPoints() {
   if (!has_global_map || !has_odom) return;
 
   Eigen::Quaterniond q;
@@ -121,31 +121,31 @@ void renderSensedPoints(const ros::TimerEvent& event) {
 }
 
 int main(int argc, char** argv) {
-  ros::init(argc, argv, "pcl_render");
-  ros::NodeHandle nh("~");
+  snr::init(argc, argv, "pcl_render");
+  snr::Node nh("~");
 
-  nh.getParam("sensing_horizon", sensing_horizon);
-  nh.getParam("sensing_rate", sensing_rate);
+  snr::get_param("sensing_horizon", sensing_horizon);
+  snr::get_param("sensing_rate", sensing_rate);
 
   // subscribe point cloud
-  global_map_sub = nh.subscribe("global_map", 1, rcvGlobalPointCloudCallBack);
-  odom_sub = nh.subscribe("odometry", 50, rcvOdometryCallbck);
+  global_map_sub = nh.subscribe<sensor_msgs::msg::PointCloud2>("global_map", 1, rcvGlobalPointCloudCallBack);
+  odom_sub = nh.subscribe<nav_msgs::msg::Odometry>("odometry", 50, rcvOdometryCallbck);
 
   // The points of the global map within sensing_horizon, ahead and at
   // about the vehicle's height, in the world frame: no depth image
   pub_cloud =
-      nh.advertise<sensor_msgs::PointCloud2>("pcl_render_node/cloud", 10);
+      nh.advertise<sensor_msgs::msg::PointCloud2>("pcl_render_node/cloud", 10);
 
   double sensing_duration = 1.0 / sensing_rate * 2.5;
 
   local_sensing_timer =
-      nh.createTimer(ros::Duration(sensing_duration), renderSensedPoints);
+      nh.timer(sensing_duration, renderSensedPoints);
 
-  ros::Rate rate(100);
-  bool status = ros::ok();
+  snr::Rate rate(100);
+  bool status = snr::ok();
   while (status) {
-    ros::spinOnce();
-    status = ros::ok();
+    snr::spin_some();
+    status = snr::ok();
     rate.sleep();
   }
 }

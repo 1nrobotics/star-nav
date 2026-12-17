@@ -1,49 +1,50 @@
 #include "bspline_opt/uniform_bspline.h"
-#include "nav_msgs/Odometry.h"
-#include "traj_utils/Bspline.h"
-#include "quadrotor_msgs/PositionCommand.h"
-#include "std_msgs/Empty.h"
-#include "visualization_msgs/Marker.h"
-#include <ros/ros.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <traj_utils/msg/bspline.hpp>
+#include <quadrotor_msgs/msg/position_command.hpp>
+#include <std_msgs/msg/empty.hpp>
+#include <visualization_msgs/msg/marker.hpp>
+#include <star_nav_ros/ros.h>
 
-ros::Publisher pos_cmd_pub;
+snr::Publisher<quadrotor_msgs::msg::PositionCommand> pos_cmd_pub;
 
-quadrotor_msgs::PositionCommand cmd;
+quadrotor_msgs::msg::PositionCommand cmd;
 double pos_gain[3] = {0, 0, 0};
 double vel_gain[3] = {0, 0, 0};
 
 using ego_planner::UniformBspline;
 
 bool receive_traj_ = false;
+bool hover_sent_ = false; // the command at rest that ends the current trajectory
 vector<UniformBspline> traj_;
 double traj_duration_;
-ros::Time start_time_;
+snr::Time start_time_;
 int traj_id_;
 
 // yaw control
 double last_yaw_, last_yaw_dot_;
 double time_forward_;
 
-void bsplineCallback(traj_utils::BsplineConstPtr msg)
+void bsplineCallback(const traj_utils::msg::Bspline& msg)
 {
   // parse pos traj
 
-  Eigen::MatrixXd pos_pts(3, msg->pos_pts.size());
+  Eigen::MatrixXd pos_pts(3, msg.pos_pts.size());
 
-  Eigen::VectorXd knots(msg->knots.size());
-  for (size_t i = 0; i < msg->knots.size(); ++i)
+  Eigen::VectorXd knots(msg.knots.size());
+  for (size_t i = 0; i < msg.knots.size(); ++i)
   {
-    knots(i) = msg->knots[i];
+    knots(i) = msg.knots[i];
   }
 
-  for (size_t i = 0; i < msg->pos_pts.size(); ++i)
+  for (size_t i = 0; i < msg.pos_pts.size(); ++i)
   {
-    pos_pts(0, i) = msg->pos_pts[i].x;
-    pos_pts(1, i) = msg->pos_pts[i].y;
-    pos_pts(2, i) = msg->pos_pts[i].z;
+    pos_pts(0, i) = msg.pos_pts[i].x;
+    pos_pts(1, i) = msg.pos_pts[i].y;
+    pos_pts(2, i) = msg.pos_pts[i].z;
   }
 
-  UniformBspline pos_traj(pos_pts, msg->order, 0.1);
+  UniformBspline pos_traj(pos_pts, msg.order, 0.1);
   pos_traj.setKnot(knots);
 
   // parse yaw traj
@@ -55,8 +56,8 @@ void bsplineCallback(traj_utils::BsplineConstPtr msg)
 
   //UniformBspline yaw_traj(yaw_pts, msg->order, msg->yaw_dt);
 
-  start_time_ = msg->start_time;
-  traj_id_ = msg->traj_id;
+  start_time_ = msg.start_time;
+  traj_id_ = msg.traj_id;
 
   traj_.clear();
   traj_.push_back(pos_traj);
@@ -66,9 +67,10 @@ void bsplineCallback(traj_utils::BsplineConstPtr msg)
   traj_duration_ = traj_[0].getTimeSum();
 
   receive_traj_ = true;
+  hover_sent_ = false;
 }
 
-std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, ros::Time &time_now, ros::Time &time_last)
+std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, snr::Time &time_now, snr::Time &time_last)
 {
   constexpr double PI = 3.1415926;
   constexpr double YAW_DOT_MAX_PER_SEC = PI / 2.0;  // 90 deg/s (reduced from 180 deg/s)
@@ -80,12 +82,12 @@ std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, ros:
   // With a simulated clock two timer callbacks can see the same time; dividing
   // by a zero interval gave NaN, which the low-pass filter below then kept
   // forever. Hold the last command until time moves on.
-  if ((time_now - time_last).toSec() <= 0.0)
+  if ((time_now - time_last).seconds() <= 0.0)
     return std::make_pair(last_yaw_, last_yaw_dot_);
 
   Eigen::Vector3d dir = t_cur + time_forward_ <= traj_duration_ ? traj_[0].evaluateDeBoorT(t_cur + time_forward_) - pos : traj_[0].evaluateDeBoorT(traj_duration_) - pos;
   double yaw_temp = dir.norm() > 0.1 ? atan2(dir(1), dir(0)) : last_yaw_;
-  double max_yaw_change = YAW_DOT_MAX_PER_SEC * (time_now - time_last).toSec();
+  double max_yaw_change = YAW_DOT_MAX_PER_SEC * (time_now - time_last).seconds();
   if (yaw_temp - last_yaw_ > PI)
   {
     if (yaw_temp - last_yaw_ - 2 * PI < -max_yaw_change)
@@ -102,7 +104,7 @@ std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, ros:
       if (yaw - last_yaw_ > PI)
         yawdot = -YAW_DOT_MAX_PER_SEC;
       else
-        yawdot = (yaw_temp - last_yaw_) / (time_now - time_last).toSec();
+        yawdot = (yaw_temp - last_yaw_) / (time_now - time_last).seconds();
     }
   }
   else if (yaw_temp - last_yaw_ < -PI)
@@ -121,7 +123,7 @@ std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, ros:
       if (yaw - last_yaw_ < -PI)
         yawdot = YAW_DOT_MAX_PER_SEC;
       else
-        yawdot = (yaw_temp - last_yaw_) / (time_now - time_last).toSec();
+        yawdot = (yaw_temp - last_yaw_) / (time_now - time_last).seconds();
     }
   }
   else
@@ -150,7 +152,7 @@ std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, ros:
       else if (yaw - last_yaw_ < -PI)
         yawdot = YAW_DOT_MAX_PER_SEC;
       else
-        yawdot = (yaw_temp - last_yaw_) / (time_now - time_last).toSec();
+        yawdot = (yaw_temp - last_yaw_) / (time_now - time_last).seconds();
     }
   }
 
@@ -166,19 +168,19 @@ std::pair<double, double> calculate_yaw(double t_cur, Eigen::Vector3d &pos, ros:
   return yaw_yawdot;
 }
 
-void cmdCallback(const ros::TimerEvent &e)
+void cmdCallback()
 {
   /* no publishing before receive traj_ */
   if (!receive_traj_)
     return;
 
-  ros::Time time_now = ros::Time::now();
-  double t_cur = (time_now - start_time_).toSec();
+  snr::Time time_now = snr::now();
+  double t_cur = (time_now - start_time_).seconds();
 
   Eigen::Vector3d pos(Eigen::Vector3d::Zero()), vel(Eigen::Vector3d::Zero()), acc(Eigen::Vector3d::Zero()), pos_f;
   std::pair<double, double> yaw_yawdot(0, 0);
 
-  static ros::Time time_last = ros::Time::now();
+  static snr::Time time_last = snr::now();
   if (t_cur < traj_duration_ && t_cur >= 0.0)
   {
     pos = traj_[0].evaluateDeBoorT(t_cur);
@@ -203,17 +205,25 @@ void cmdCallback(const ros::TimerEvent &e)
     yaw_yawdot.second = 0;
 
     pos_f = pos;
-    return;
+
+    /* One command at rest, then silence: a trajectory's last sample still
+       carries a speed, and whoever follows the commands (the lightweight
+       simulator's odometry is the command) would keep it for ever. Silence
+       after it, because a flight controller takes the end of the commands
+       as the end of the planner's control. */
+    if (hover_sent_)
+      return;
+    hover_sent_ = true;
   }
   else
   {
-    ROS_WARN("[Traj server]: invalid time.");
+    SNR_WARN("[Traj server]: invalid time.");
   }
   time_last = time_now;
 
   cmd.header.stamp = time_now;
   cmd.header.frame_id = "world";
-  cmd.trajectory_flag = quadrotor_msgs::PositionCommand::TRAJECTORY_STATUS_READY;
+  cmd.trajectory_flag = quadrotor_msgs::msg::PositionCommand::TRAJECTORY_STATUS_READY;
   cmd.trajectory_id = traj_id_;
 
   cmd.position.x = pos(0);
@@ -238,15 +248,15 @@ void cmdCallback(const ros::TimerEvent &e)
 
 int main(int argc, char **argv)
 {
-  ros::init(argc, argv, "traj_server");
+  snr::init(argc, argv, "traj_server");
   // ros::NodeHandle node;
-  ros::NodeHandle nh("~");
+  snr::Node nh("~");
 
-  ros::Subscriber bspline_sub = nh.subscribe("planning/bspline", 10, bsplineCallback);
+  auto bspline_sub = nh.subscribe<traj_utils::msg::Bspline>("planning/bspline", 10, bsplineCallback);
 
-  pos_cmd_pub = nh.advertise<quadrotor_msgs::PositionCommand>("/position_cmd", 50);
+  pos_cmd_pub = nh.advertise<quadrotor_msgs::msg::PositionCommand>("/position_cmd", 50);
 
-  ros::Timer cmd_timer = nh.createTimer(ros::Duration(0.01), cmdCallback);
+  snr::Timer cmd_timer = nh.timer(0.01, cmdCallback);
 
   /* control parameter */
   cmd.kx[0] = pos_gain[0];
@@ -257,15 +267,15 @@ int main(int argc, char **argv)
   cmd.kv[1] = vel_gain[1];
   cmd.kv[2] = vel_gain[2];
 
-  nh.param("traj_server/time_forward", time_forward_, -1.0);
+  snr::param("traj_server/time_forward", time_forward_, -1.0);
   last_yaw_ = 0.0;
   last_yaw_dot_ = 0.0;
 
-  ros::Duration(1.0).sleep();
+  snr::sleep_clock(1.0);
 
-  ROS_WARN("[Traj server]: ready.");
+  SNR_WARN("[Traj server]: ready.");
 
-  ros::spin();
+  snr::spin();
 
   return 0;
 }

@@ -15,6 +15,26 @@ no hardware branch for them yet ([QUADRUPED.md](QUADRUPED.md) and
 [HUMANOID.md](HUMANOID.md) list what a real robot still needs, such as
 odometry in place of the simulator's ground truth).
 
+## A walking or wheeled robot
+
+For a robot on the floor, `main` has the part that needs no vendor code: the
+lite planner ([planner/lite/README.md](../planner/lite/README.md)). It runs
+under ROS 1 and ROS 2, takes `nav_msgs/Odometry` and
+`sensor_msgs/PointCloud2` in one frame (what a lidar SLAM such as FAST-LIO
+publishes) and gives a body-frame velocity on `/cmd_vel`. It has run in
+simulation only.
+
+A hardware branch for such a robot adds the two things that are the robot's
+own, and nothing of the planner:
+
+- the lidar's driver and the SLAM that gives the odometry and the scans;
+- a driver from `/cmd_vel` to the robot's motion interface (the vendor's
+  SDK), with the robot's stand-up, stop and emergency-stop commands, and a
+  stop when `/cmd_vel` ends.
+
+The robot's sizes and limits go into a profile, a copy of
+`planner/lite/config/example.yaml`.
+
 ## What a hardware branch adds to `main`
 
 - `px4ctrl`: PX4 attitude/thrust controller over MAVROS. It consumes

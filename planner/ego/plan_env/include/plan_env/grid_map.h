@@ -5,23 +5,21 @@
 #include <Eigen/Eigen>
 #include <Eigen/StdVector>
 #include <cv_bridge/cv_bridge.h>
-#include <geometry_msgs/PoseStamped.h>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <iostream>
 #include <random>
-#include <nav_msgs/Odometry.h>
+#include <nav_msgs/msg/odometry.hpp>
 #include <queue>
-#include <ros/ros.h>
+#include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <star_nav_ros/ros.h>
+#include <star_nav_ros/sync.h>
 #include <tuple>
-#include <visualization_msgs/Marker.h>
+#include <visualization_msgs/msg/marker.hpp>
 
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl_conversions/pcl_conversions.h>
-
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
-#include <message_filters/sync_policies/exact_time.h>
-#include <message_filters/time_synchronizer.h>
 
 #include <plan_env/raycast.h>
 
@@ -129,7 +127,7 @@ struct MappingData {
   bool has_odom_, has_cloud_;
 
   // odom_depth_timeout_
-  ros::Time last_occ_update_time_;
+  snr::Time last_occ_update_time_;
   bool flag_depth_odom_timeout_;
   bool flag_use_depth_fusion;
 
@@ -188,7 +186,7 @@ public:
   inline bool isKnownFree(const Eigen::Vector3i& id);
   inline bool isKnownOccupied(const Eigen::Vector3i& id);
 
-  void initMap(ros::NodeHandle& nh);
+  void initMap(const snr::Node& nh);
 
   void publishMap();
   void publishMapInflate(bool all_info = false);
@@ -212,16 +210,16 @@ private:
   MappingData md_;
 
   // get depth image and camera pose
-  void depthPoseCallback(const sensor_msgs::ImageConstPtr& img,
-                         const geometry_msgs::PoseStampedConstPtr& pose);
-  void extrinsicCallback(const nav_msgs::OdometryConstPtr& odom);
-  void depthOdomCallback(const sensor_msgs::ImageConstPtr& img, const nav_msgs::OdometryConstPtr& odom);
-  void cloudCallback(const sensor_msgs::PointCloud2ConstPtr& img);
-  void odomCallback(const nav_msgs::OdometryConstPtr& odom);
+  void depthPoseCallback(const sensor_msgs::msg::Image& img,
+                         const geometry_msgs::msg::PoseStamped& pose);
+  void extrinsicCallback(const nav_msgs::msg::Odometry& odom);
+  void depthOdomCallback(const sensor_msgs::msg::Image& img, const nav_msgs::msg::Odometry& odom);
+  void cloudCallback(const sensor_msgs::msg::PointCloud2& img);
+  void odomCallback(const nav_msgs::msg::Odometry& odom);
 
   // update occupancy by raycasting
-  void updateOccupancyCallback(const ros::TimerEvent& /*event*/);
-  void visCallback(const ros::TimerEvent& /*event*/);
+  void updateOccupancyCallback();
+  void visCallback();
 
   // main update process
   void projectDepthImage();
@@ -245,23 +243,19 @@ private:
   // nav_msgs::Odometry> SyncPolicyImageOdom; typedef
   // message_filters::sync_policies::ExactTime<sensor_msgs::Image,
   // geometry_msgs::PoseStamped> SyncPolicyImagePose;
-  typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::Image, nav_msgs::Odometry>
-      SyncPolicyImageOdom;
-  typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::Image, geometry_msgs::PoseStamped>
-      SyncPolicyImagePose;
-  typedef shared_ptr<message_filters::Synchronizer<SyncPolicyImagePose>> SynchronizerImagePose;
-  typedef shared_ptr<message_filters::Synchronizer<SyncPolicyImageOdom>> SynchronizerImageOdom;
+  typedef shared_ptr<snr::ApproximateSync<sensor_msgs::msg::Image, geometry_msgs::msg::PoseStamped>> SynchronizerImagePose;
+  typedef shared_ptr<snr::ApproximateSync<sensor_msgs::msg::Image, nav_msgs::msg::Odometry>> SynchronizerImageOdom;
 
-  ros::NodeHandle node_;
-  shared_ptr<message_filters::Subscriber<sensor_msgs::Image>> depth_sub_;
-  shared_ptr<message_filters::Subscriber<geometry_msgs::PoseStamped>> pose_sub_;
-  shared_ptr<message_filters::Subscriber<nav_msgs::Odometry>> odom_sub_;
+  snr::Node node_;
+  shared_ptr<snr::SyncSubscriber<sensor_msgs::msg::Image>> depth_sub_;
+  shared_ptr<snr::SyncSubscriber<geometry_msgs::msg::PoseStamped>> pose_sub_;
+  shared_ptr<snr::SyncSubscriber<nav_msgs::msg::Odometry>> odom_sub_;
   SynchronizerImagePose sync_image_pose_;
   SynchronizerImageOdom sync_image_odom_;
 
-  ros::Subscriber indep_cloud_sub_, indep_odom_sub_, extrinsic_sub_;
-  ros::Publisher map_pub_, map_inf_pub_, depth_cloud_pub_;
-  ros::Timer occ_timer_, vis_timer_;
+  snr::Subscriber indep_cloud_sub_, indep_odom_sub_, extrinsic_sub_;
+  snr::Publisher<sensor_msgs::msg::PointCloud2> map_pub_, map_inf_pub_, depth_cloud_pub_;
+  snr::Timer occ_timer_, vis_timer_;
 
   //
   uniform_real_distribution<double> rand_noise_;

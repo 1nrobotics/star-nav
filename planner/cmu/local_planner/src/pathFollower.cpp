@@ -2,23 +2,20 @@
 #include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <ros/ros.h>
+#include <star_nav_ros/ros.h>
 
-#include <message_filters/subscriber.h>
-#include <message_filters/synchronizer.h>
-#include <message_filters/sync_policies/approximate_time.h>
 
-#include <std_msgs/Int8.h>
-#include <std_msgs/Float32.h>
-#include <nav_msgs/Path.h>
-#include <nav_msgs/Odometry.h>
-#include <geometry_msgs/TwistStamped.h>
-#include <sensor_msgs/Imu.h>
-#include <sensor_msgs/PointCloud2.h>
-#include <sensor_msgs/Joy.h>
+#include <std_msgs/msg/int8.hpp>
+#include <std_msgs/msg/float32.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <sensor_msgs/msg/joy.hpp>
 
-#include <tf/transform_datatypes.h>
-#include <tf/transform_broadcaster.h>
+#include <tf2/LinearMath/Matrix3x3.h>
+#include <tf2/LinearMath/Quaternion.h>
 
 #include <pcl_conversions/pcl_conversions.h>
 #include <pcl/point_cloud.h>
@@ -91,40 +88,40 @@ bool pathInit = false;
 bool navFwd = true;
 double switchTime = 0;
 
-nav_msgs::Path path;
+nav_msgs::msg::Path path;
 
-void odomHandler(const nav_msgs::Odometry::ConstPtr& odomIn)
+void odomHandler(const nav_msgs::msg::Odometry& odomIn)
 {
-  odomTime = odomIn->header.stamp.toSec();
+  odomTime = snr::seconds(odomIn.header.stamp);
 
   double roll, pitch, yaw;
-  geometry_msgs::Quaternion geoQuat = odomIn->pose.pose.orientation;
-  tf::Matrix3x3(tf::Quaternion(geoQuat.x, geoQuat.y, geoQuat.z, geoQuat.w)).getRPY(roll, pitch, yaw);
+  geometry_msgs::msg::Quaternion geoQuat = odomIn.pose.pose.orientation;
+  tf2::Matrix3x3(tf2::Quaternion(geoQuat.x, geoQuat.y, geoQuat.z, geoQuat.w)).getRPY(roll, pitch, yaw);
 
   vehicleRoll = roll;
   vehiclePitch = pitch;
   vehicleYaw = yaw;
-  vehicleX = odomIn->pose.pose.position.x - cos(yaw) * sensorOffsetX + sin(yaw) * sensorOffsetY;
-  vehicleY = odomIn->pose.pose.position.y - sin(yaw) * sensorOffsetX - cos(yaw) * sensorOffsetY;
-  vehicleZ = odomIn->pose.pose.position.z;
+  vehicleX = odomIn.pose.pose.position.x - cos(yaw) * sensorOffsetX + sin(yaw) * sensorOffsetY;
+  vehicleY = odomIn.pose.pose.position.y - sin(yaw) * sensorOffsetX - cos(yaw) * sensorOffsetY;
+  vehicleZ = odomIn.pose.pose.position.z;
 
   if ((fabs(roll) > inclThre * PI / 180.0 || fabs(pitch) > inclThre * PI / 180.0) && useInclToStop) {
-    stopInitTime = odomIn->header.stamp.toSec();
+    stopInitTime = snr::seconds(odomIn.header.stamp);
   }
 
-  if ((fabs(odomIn->twist.twist.angular.x) > inclRateThre * PI / 180.0 || fabs(odomIn->twist.twist.angular.y) > inclRateThre * PI / 180.0) && useInclRateToSlow) {
-    slowInitTime = odomIn->header.stamp.toSec();
+  if ((fabs(odomIn.twist.twist.angular.x) > inclRateThre * PI / 180.0 || fabs(odomIn.twist.twist.angular.y) > inclRateThre * PI / 180.0) && useInclRateToSlow) {
+    slowInitTime = snr::seconds(odomIn.header.stamp);
   }
 }
 
-void pathHandler(const nav_msgs::Path::ConstPtr& pathIn)
+void pathHandler(const nav_msgs::msg::Path& pathIn)
 {
-  int pathSize = pathIn->poses.size();
+  int pathSize = pathIn.poses.size();
   path.poses.resize(pathSize);
   for (int i = 0; i < pathSize; i++) {
-    path.poses[i].pose.position.x = pathIn->poses[i].pose.position.x;
-    path.poses[i].pose.position.y = pathIn->poses[i].pose.position.y;
-    path.poses[i].pose.position.z = pathIn->poses[i].pose.position.z;
+    path.poses[i].pose.position.x = pathIn.poses[i].pose.position.x;
+    path.poses[i].pose.position.y = pathIn.poses[i].pose.position.y;
+    path.poses[i].pose.position.z = pathIn.poses[i].pose.position.z;
   }
 
   vehicleXRec = vehicleX;
@@ -138,93 +135,92 @@ void pathHandler(const nav_msgs::Path::ConstPtr& pathIn)
   pathInit = true;
 }
 
-void joystickHandler(const sensor_msgs::Joy::ConstPtr& joy)
+void joystickHandler(const sensor_msgs::msg::Joy& joy)
 {
-  joyTime = ros::Time::now().toSec();
+  joyTime = snr::now().seconds();
 
-  joySpeedRaw = sqrt(joy->axes[3] * joy->axes[3] + joy->axes[4] * joy->axes[4]);
+  joySpeedRaw = sqrt(joy.axes[3] * joy.axes[3] + joy.axes[4] * joy.axes[4]);
   joySpeed = joySpeedRaw;
   if (joySpeed > 1.0) joySpeed = 1.0;
-  if (joy->axes[4] == 0) joySpeed = 0;
-  joyYaw = joy->axes[3];
+  if (joy.axes[4] == 0) joySpeed = 0;
+  joyYaw = joy.axes[3];
   if (joySpeed == 0 && noRotAtStop) joyYaw = 0;
 
-  if (joy->axes[4] < 0 && !twoWayDrive) {
+  if (joy.axes[4] < 0 && !twoWayDrive) {
     joySpeed = 0;
     joyYaw = 0;
   }
 
-  if (joy->axes[2] > -0.1) {
+  if (joy.axes[2] > -0.1) {
     autonomyMode = false;
   } else {
     autonomyMode = true;
   }
 }
 
-void speedHandler(const std_msgs::Float32::ConstPtr& speed)
+void speedHandler(const std_msgs::msg::Float32& speed)
 {
-  double speedTime = ros::Time::now().toSec();
+  double speedTime = snr::now().seconds();
 
   if (autonomyMode && speedTime - joyTime > joyToSpeedDelay && joySpeedRaw == 0) {
-    joySpeed = speed->data / maxSpeed;
+    joySpeed = speed.data / maxSpeed;
 
     if (joySpeed < 0) joySpeed = 0;
     else if (joySpeed > 1.0) joySpeed = 1.0;
   }
 }
 
-void stopHandler(const std_msgs::Int8::ConstPtr& stop)
+void stopHandler(const std_msgs::msg::Int8& stop)
 {
-  safetyStop = stop->data;
+  safetyStop = stop.data;
 }
 
 int main(int argc, char** argv)
 {
-  ros::init(argc, argv, "pathFollower");
-  ros::NodeHandle nh;
-  ros::NodeHandle nhPrivate = ros::NodeHandle("~");
+  snr::init(argc, argv, "pathFollower");
+  snr::Node nh;
 
-  nhPrivate.getParam("sensorOffsetX", sensorOffsetX);
-  nhPrivate.getParam("sensorOffsetY", sensorOffsetY);
-  nhPrivate.getParam("pubSkipNum", pubSkipNum);
-  nhPrivate.getParam("twoWayDrive", twoWayDrive);
-  nhPrivate.getParam("lookAheadDis", lookAheadDis);
-  nhPrivate.getParam("yawRateGain", yawRateGain);
-  nhPrivate.getParam("stopYawRateGain", stopYawRateGain);
-  nhPrivate.getParam("maxYawRate", maxYawRate);
-  nhPrivate.getParam("maxSpeed", maxSpeed);
-  nhPrivate.getParam("maxAccel", maxAccel);
-  nhPrivate.getParam("switchTimeThre", switchTimeThre);
-  nhPrivate.getParam("dirDiffThre", dirDiffThre);
-  nhPrivate.getParam("stopDisThre", stopDisThre);
-  nhPrivate.getParam("slowDwnDisThre", slowDwnDisThre);
-  nhPrivate.getParam("useInclRateToSlow", useInclRateToSlow);
-  nhPrivate.getParam("inclRateThre", inclRateThre);
-  nhPrivate.getParam("slowRate1", slowRate1);
-  nhPrivate.getParam("slowRate2", slowRate2);
-  nhPrivate.getParam("slowTime1", slowTime1);
-  nhPrivate.getParam("slowTime2", slowTime2);
-  nhPrivate.getParam("useInclToStop", useInclToStop);
-  nhPrivate.getParam("inclThre", inclThre);
-  nhPrivate.getParam("stopTime", stopTime);
-  nhPrivate.getParam("noRotAtStop", noRotAtStop);
-  nhPrivate.getParam("noRotAtGoal", noRotAtGoal);
-  nhPrivate.getParam("autonomyMode", autonomyMode);
-  nhPrivate.getParam("autonomySpeed", autonomySpeed);
-  nhPrivate.getParam("joyToSpeedDelay", joyToSpeedDelay);
+  snr::get_param("sensorOffsetX", sensorOffsetX);
+  snr::get_param("sensorOffsetY", sensorOffsetY);
+  snr::get_param("pubSkipNum", pubSkipNum);
+  snr::get_param("twoWayDrive", twoWayDrive);
+  snr::get_param("lookAheadDis", lookAheadDis);
+  snr::get_param("yawRateGain", yawRateGain);
+  snr::get_param("stopYawRateGain", stopYawRateGain);
+  snr::get_param("maxYawRate", maxYawRate);
+  snr::get_param("maxSpeed", maxSpeed);
+  snr::get_param("maxAccel", maxAccel);
+  snr::get_param("switchTimeThre", switchTimeThre);
+  snr::get_param("dirDiffThre", dirDiffThre);
+  snr::get_param("stopDisThre", stopDisThre);
+  snr::get_param("slowDwnDisThre", slowDwnDisThre);
+  snr::get_param("useInclRateToSlow", useInclRateToSlow);
+  snr::get_param("inclRateThre", inclRateThre);
+  snr::get_param("slowRate1", slowRate1);
+  snr::get_param("slowRate2", slowRate2);
+  snr::get_param("slowTime1", slowTime1);
+  snr::get_param("slowTime2", slowTime2);
+  snr::get_param("useInclToStop", useInclToStop);
+  snr::get_param("inclThre", inclThre);
+  snr::get_param("stopTime", stopTime);
+  snr::get_param("noRotAtStop", noRotAtStop);
+  snr::get_param("noRotAtGoal", noRotAtGoal);
+  snr::get_param("autonomyMode", autonomyMode);
+  snr::get_param("autonomySpeed", autonomySpeed);
+  snr::get_param("joyToSpeedDelay", joyToSpeedDelay);
 
-  ros::Subscriber subOdom = nh.subscribe<nav_msgs::Odometry> ("/state_estimation", 5, odomHandler);
+  auto subOdom = nh.subscribe<nav_msgs::msg::Odometry> ("/state_estimation", 5, odomHandler);
 
-  ros::Subscriber subPath = nh.subscribe<nav_msgs::Path> ("/path", 5, pathHandler);
+  auto subPath = nh.subscribe<nav_msgs::msg::Path> ("/path", 5, pathHandler);
 
-  ros::Subscriber subJoystick = nh.subscribe<sensor_msgs::Joy> ("/joy", 5, joystickHandler);
+  auto subJoystick = nh.subscribe<sensor_msgs::msg::Joy> ("/joy", 5, joystickHandler);
 
-  ros::Subscriber subSpeed = nh.subscribe<std_msgs::Float32> ("/speed", 5, speedHandler);
+  auto subSpeed = nh.subscribe<std_msgs::msg::Float32> ("/speed", 5, speedHandler);
 
-  ros::Subscriber subStop = nh.subscribe<std_msgs::Int8> ("/stop", 5, stopHandler);
+  auto subStop = nh.subscribe<std_msgs::msg::Int8> ("/stop", 5, stopHandler);
 
-  ros::Publisher pubSpeed = nh.advertise<geometry_msgs::TwistStamped> ("/cmd_vel", 5);
-  geometry_msgs::TwistStamped cmd_vel;
+  auto pubSpeed = nh.advertise<geometry_msgs::msg::TwistStamped> ("/cmd_vel", 5);
+  geometry_msgs::msg::TwistStamped cmd_vel;
   cmd_vel.header.frame_id = "vehicle";
 
   if (autonomyMode) {
@@ -234,10 +230,10 @@ int main(int argc, char** argv)
     else if (joySpeed > 1.0) joySpeed = 1.0;
   }
 
-  ros::Rate rate(100);
-  bool status = ros::ok();
+  snr::Rate rate(100);
+  bool status = snr::ok();
   while (status) {
-    ros::spinOnce();
+    snr::spin_some();
 
     if (pathInit) {
       float vehicleXRel = cos(vehicleYawRec) * (vehicleX - vehicleXRec) 
@@ -274,7 +270,7 @@ int main(int argc, char** argv)
       else if (dirDiff < -PI) dirDiff += 2 * PI;
 
       if (twoWayDrive) {
-        double time = ros::Time::now().toSec();
+        double time = snr::now().seconds();
         if (fabs(dirDiff) > PI / 2 && navFwd && time - switchTime > switchTimeThre) {
           navFwd = false;
           switchTime = time;
@@ -331,7 +327,7 @@ int main(int argc, char** argv)
 
       pubSkipCount--;
       if (pubSkipCount < 0) {
-        cmd_vel.header.stamp = ros::Time().fromSec(odomTime);
+        cmd_vel.header.stamp = snr::Time(odomTime);
         if (fabs(vehicleSpeed) <= maxAccel / 100.0) cmd_vel.twist.linear.x = 0;
         else cmd_vel.twist.linear.x = vehicleSpeed;
         cmd_vel.twist.angular.z = vehicleYawRate;
@@ -341,7 +337,7 @@ int main(int argc, char** argv)
       }
     }
 
-    status = ros::ok();
+    status = snr::ok();
     rate.sleep();
   }
 

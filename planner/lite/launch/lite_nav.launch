@@ -1,0 +1,33 @@
+<launch>
+    <!-- Star Nav's lite planner on its own, under ROS 1: for a robot that
+         gives odometry and lidar scans in one frame (a lidar SLAM) and takes
+         a velocity. Its ROS 2 twin is lite_nav.launch.py.
+
+         roslaunch star_nav_lite lite_nav.launch odom:=/Odometry cloud:=/cloud_registered frame:=camera_init
+
+         Within Star Nav's simulation the planner is started by
+         star_nav_bringup (planner:=lite), not by this file. -->
+    <!-- nav_msgs/Odometry and sensor_msgs/PointCloud2, both in "frame" -->
+    <arg name="odom" default="odom"/>
+    <arg name="cloud" default="cloud"/>
+    <arg name="frame" default="world"/>
+    <!-- geometry_msgs/PoseStamped in, geometry_msgs/TwistStamped out -->
+    <arg name="goal" default="/move_base_simple/goal"/>
+    <arg name="cmd_vel" default="/cmd_vel"/>
+    <!-- A person's command (TwistStamped): takes the planner's place -->
+    <arg name="cmd_manual" default="/cmd_vel_manual"/>
+    <!-- The robot's settings: a copy of config/example.yaml. Empty: defaults -->
+    <arg name="profile" default=""/>
+
+    <node pkg="star_nav_lite" type="lite_nav_node.py" name="lite_nav" output="screen">
+        <remap from="odom" to="$(arg odom)"/>
+        <remap from="cloud" to="$(arg cloud)"/>
+        <remap from="goal" to="$(arg goal)"/>
+        <remap from="cmd_vel" to="$(arg cmd_vel)"/>
+        <remap from="cmd_manual" to="$(arg cmd_manual)"/>
+        <remap from="manual_blocked" to="$(arg cmd_manual)/blocked"/>
+        <remap from="route" to="lite_nav/route"/>
+        <param name="profile" value="$(arg profile)"/>
+        <param name="frame" value="$(arg frame)"/>
+    </node>
+</launch>

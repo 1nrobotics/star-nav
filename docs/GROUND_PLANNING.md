@@ -481,7 +481,11 @@ exploration_manager goal ─► cmu_waypoint_router.py ─► /way_point ─┘ 
   on the other side of the wall between the rooms. The router stands in for
   CMU's global planners (FAR planner, TARE): it keeps a 0.1 m grid of the
   terrain map's obstacles (remembered beyond 3.5 m from the robot: static
-  worlds only), searches it with A* and gives the local planner the farthest
+  worlds only; nearer than that a cell without an obstacle point in the
+  terrain map is cleared, also where the lidar does not see, which can
+  open a route through a wall:
+  [QUADRUPED.md](QUADRUPED.md#limitations)), searches it with A* and gives
+  the local planner the farthest
   point of the route, up to 3 m along it, that is in a straight free line.
 - **Turn guard** (`star_nav_bringup/scripts/planners/cmu/cmu_turn_guard.py`,
   Star Nav's own): the path follower turns the robot on the spot wherever

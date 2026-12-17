@@ -1,0 +1,15 @@
+// Written by star_nav_ros/ros1/make_shims.py: ROS 2's name of this header, under ROS 1
+#ifndef STAR_NAV_ROS_STD_MSGS_MSG_INT8_HPP
+#define STAR_NAV_ROS_STD_MSGS_MSG_INT8_HPP
+
+#include <std_msgs/Int8.h>
+
+namespace std_msgs
+{
+namespace msg
+{
+using Int8 = ::std_msgs::Int8;
+}
+}  // namespace std_msgs
+
+#endif

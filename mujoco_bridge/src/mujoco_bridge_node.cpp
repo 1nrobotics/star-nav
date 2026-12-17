@@ -26,7 +26,7 @@
 //                        (the planner's paths, shown in the simulator's
 //                        viewer and recording)
 //
-// With /use_sim_time the bridge also publishes /clock from the simulator, so
+// With use_sim_time the bridge also publishes /clock from the simulator, so
 // the planning stack runs on simulated time and stays consistent with the
 // physics even when the simulator runs slower than real time.
 
@@ -41,18 +41,19 @@
 
 #include <zmq.h>
 
-#include <geometry_msgs/PoseStamped.h>
-#include <geometry_msgs/TwistStamped.h>
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
-#include <quadrotor_msgs/PositionCommand.h>
-#include <ros/ros.h>
-#include <rosgraph_msgs/Clock.h>
-#include <sensor_msgs/Image.h>
-#include <sensor_msgs/image_encodings.h>
-#include <sensor_msgs/point_cloud2_iterator.h>
-#include <std_msgs/UInt32.h>
-#include <visualization_msgs/MarkerArray.h>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <quadrotor_msgs/msg/position_command.hpp>
+#include <rosgraph_msgs/msg/clock.hpp>
+#include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/image_encodings.hpp>
+#include <sensor_msgs/point_cloud2_iterator.hpp>
+#include <std_msgs/msg/u_int32.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
+
+#include <star_nav_ros/ros.h>
 
 #include "protocol.h"
 
@@ -60,48 +61,47 @@ namespace mujoco_bridge {
 
 class Bridge {
  public:
-  explicit Bridge(ros::NodeHandle& nh, ros::NodeHandle& pnh) {
-    pnh.param<std::string>("state_address", state_address_, "tcp://127.0.0.1:5555");
-    pnh.param<std::string>("cmd_address", cmd_address_, "tcp://127.0.0.1:5556");
-    pnh.param<std::string>("world_frame", world_frame_, "world");
-    pnh.param<std::string>("camera_frame", camera_frame_, "camera");
-    pnh.param("cloud_resolution", cloud_resolution_, 0.1);
+  explicit Bridge(const snr::Node& nh) {
+    snr::param("state_address", state_address_, "tcp://127.0.0.1:5555");
+    snr::param("cmd_address", cmd_address_, "tcp://127.0.0.1:5556");
+    snr::param("world_frame", world_frame_, "world");
+    snr::param("camera_frame", camera_frame_, "camera");
+    snr::param("cloud_resolution", cloud_resolution_, 0.1);
     // Ring geometry in the simulator (scene.RING_SEGMENTS, scene.RING_TUBE).
-    pnh.param("ring_segments", ring_segments_, 24);
-    pnh.param("ring_tube", ring_tube_, 0.04);
+    snr::param("ring_segments", ring_segments_, 24);
+    snr::param("ring_tube", ring_tube_, 0.04);
 
-    odom_pub_ = nh.advertise<nav_msgs::Odometry>("odom", 50);
-    depth_pub_ = nh.advertise<sensor_msgs::Image>("depth", 5);
-    pose_pub_ = nh.advertise<geometry_msgs::PoseStamped>("camera_pose", 5);
-    image_pub_ = nh.advertise<sensor_msgs::Image>("image", 2);
-    cloud_pub_ = nh.advertise<sensor_msgs::PointCloud2>("global_cloud", 1, true);
-    contacts_pub_ = nh.advertise<std_msgs::UInt32>("contacts", 1, true);
-    obstacles_pub_ = nh.advertise<visualization_msgs::MarkerArray>("obstacles", 1, true);
-    lidar_pub_ = nh.advertise<sensor_msgs::PointCloud2>("lidar_cloud", 5);
-    lidar_pose_pub_ = nh.advertise<geometry_msgs::PoseStamped>("lidar_pose", 5);
-    sim_time_ = ros::Time::isSimTime();
-    if (sim_time_) clock_pub_ = nh.advertise<rosgraph_msgs::Clock>("/clock", 10);
-    cmd_sub_ = nh.subscribe("pos_cmd", 10, &Bridge::onCommand, this,
-                            ros::TransportHints().tcpNoDelay());
-    vel_sub_ = nh.subscribe("cmd_vel", 10, &Bridge::onVelocity, this,
-                            ros::TransportHints().tcpNoDelay());
+    odom_pub_ = nh.advertise<nav_msgs::msg::Odometry>("odom", 50);
+    depth_pub_ = nh.advertise<sensor_msgs::msg::Image>("depth", 5);
+    pose_pub_ = nh.advertise<geometry_msgs::msg::PoseStamped>("camera_pose", 5);
+    image_pub_ = nh.advertise<sensor_msgs::msg::Image>("image", 2);
+    cloud_pub_ = nh.advertise<sensor_msgs::msg::PointCloud2>("global_cloud", 1, true);
+    contacts_pub_ = nh.advertise<std_msgs::msg::UInt32>("contacts", 1, true);
+    obstacles_pub_ = nh.advertise<visualization_msgs::msg::MarkerArray>("obstacles", 1, true);
+    lidar_pub_ = nh.advertise<sensor_msgs::msg::PointCloud2>("lidar_cloud", 5);
+    lidar_pose_pub_ = nh.advertise<geometry_msgs::msg::PoseStamped>("lidar_pose", 5);
+    sim_time_ = snr::sim_time();
+    if (sim_time_) clock_pub_ = nh.advertise<rosgraph_msgs::msg::Clock>("/clock", 10);
+    cmd_sub_ = nh.subscribe("pos_cmd", 10, &Bridge::onCommand, this);
+    vel_sub_ = nh.subscribe("cmd_vel", 10, &Bridge::onVelocity, this);
     // The planner's paths, drawn in the simulator's viewer and recording.
     // Points in another frame than the world's are taken as in the robot's
     // (heading only, like CMU's "vehicle" frame). draw_height, if set, puts
     // every point at that height from the robot's body: a ground robot's
     // paths on the ground under it.
-    pnh.param("draw_height", draw_height_, draw_height_);
-    pnh.param("candidate_resolution", candidate_resolution_, 0.08);
-    plan_path_sub_ = nh.subscribe<nav_msgs::Path>(
-        "plan_path", 2, boost::bind(&Bridge::onPath, this, _1, kDrawPlan));
-    route_path_sub_ = nh.subscribe<nav_msgs::Path>(
-        "route_path", 2, boost::bind(&Bridge::onPath, this, _1, kDrawRoute));
+    snr::param("draw_height", draw_height_, draw_height_);
+    snr::param("candidate_resolution", candidate_resolution_, 0.08);
+    plan_path_sub_ = nh.subscribe<nav_msgs::msg::Path>(
+        "plan_path", 2, [this](const nav_msgs::msg::Path& path) { onPath(path, kDrawPlan); });
+    route_path_sub_ = nh.subscribe<nav_msgs::msg::Path>(
+        "route_path", 2, [this](const nav_msgs::msg::Path& path) { onPath(path, kDrawRoute); });
     plan_marker_sub_ = nh.subscribe("plan_marker", 2, &Bridge::onPlanMarker, this);
     candidates_sub_ = nh.subscribe("candidate_paths", 1, &Bridge::onCandidates, this);
     // The mission's waypoints (exploration_manager's markers, latched). Sent
     // again every second: the simulator may start after they are published.
-    waypoints_sub_ = nh.subscribe("waypoint_markers", 1, &Bridge::onWaypoints, this);
-    waypoints_timer_ = nh.createWallTimer(ros::WallDuration(1.0), &Bridge::sendWaypoints, this);
+    waypoints_sub_ =
+        nh.subscribe("waypoint_markers", 1, &Bridge::onWaypoints, this, snr::Qos::Latched);
+    waypoints_timer_ = nh.wall_timer(1.0, [this] { sendWaypoints(); });
 
     ctx_ = zmq_ctx_new();
     sub_ = zmq_socket(ctx_, ZMQ_SUB);
@@ -113,11 +113,11 @@ class Bridge {
     pub_ = zmq_socket(ctx_, ZMQ_PUB);
     if (zmq_connect(sub_, state_address_.c_str()) != 0 ||
         zmq_connect(pub_, cmd_address_.c_str()) != 0) {
-      ROS_FATAL("[mujoco_bridge] cannot connect: %s", zmq_strerror(zmq_errno()));
-      ros::shutdown();
+      SNR_FATAL("[mujoco_bridge] cannot connect: %s", zmq_strerror(zmq_errno()));
+      snr::shutdown();
       return;
     }
-    ROS_INFO("[mujoco_bridge] simulator at %s, commands to %s",
+    SNR_INFO("[mujoco_bridge] simulator at %s, commands to %s",
              state_address_.c_str(), cmd_address_.c_str());
     running_ = true;
     thread_ = std::thread(&Bridge::receiveLoop, this);
@@ -140,19 +140,19 @@ class Bridge {
   void receiveLoop() {
     zmq_pollitem_t item{sub_, 0, ZMQ_POLLIN, 0};
     std::vector<char> topic(16), payload;
-    ros::WallTime last_rx = ros::WallTime::now();
+    double last_rx = snr::wall_seconds();
     bool warned = false;
-    while (running_ && ros::ok()) {
+    while (running_ && snr::ok()) {
       if (zmq_poll(&item, 1, 100) <= 0) {
-        if (!warned && (ros::WallTime::now() - last_rx).toSec() > 3.0) {
-          ROS_WARN("[mujoco_bridge] no data from the simulator at %s yet",
+        if (!warned && snr::wall_seconds() - last_rx > 3.0) {
+          SNR_WARN("[mujoco_bridge] no data from the simulator at %s yet",
                    state_address_.c_str());
           warned = true;
         }
         continue;
       }
       if (!receive(topic, payload)) continue;
-      last_rx = ros::WallTime::now();
+      last_rx = snr::wall_seconds();
       warned = false;
       const std::string name(topic.data());
       if (name == kTopicState) {
@@ -198,12 +198,12 @@ class Bridge {
   template <typename T>
   bool checkHeader(const std::vector<char>& payload, const char* what, T* out) {
     if (payload.size() < sizeof(T)) {
-      ROS_WARN_THROTTLE(5.0, "[mujoco_bridge] short %s message", what);
+      SNR_WARN_THROTTLE(5.0, "[mujoco_bridge] short %s message", what);
       return false;
     }
     std::memcpy(out, payload.data(), sizeof(T));
     if (out->version != kProtocolVersion) {
-      ROS_ERROR_THROTTLE(5.0, "[mujoco_bridge] %s protocol version %u, expected %u",
+      SNR_ERROR_THROTTLE(5.0, "[mujoco_bridge] %s protocol version %u, expected %u",
                          what, out->version, kProtocolVersion);
       return false;
     }
@@ -212,26 +212,26 @@ class Bridge {
 
   // Maps simulator time onto ROS time. With /use_sim_time the simulator is the
   // clock; otherwise it is assumed to run in real time and is offset to now.
-  ros::Time stamp(double sim_t) {
+  snr::Time stamp(double sim_t) {
     if (sim_time_) {
-      const ros::Time t(sim_t);
-      const bool jumped_back = t + ros::Duration(1.0) < last_clock_;
-      if (jumped_back) ROS_WARN("[mujoco_bridge] simulator time jumped back (restarted?)");
+      const snr::Time t(sim_t);
+      const bool jumped_back = t + snr::Duration(1.0) < last_clock_;
+      if (jumped_back) SNR_WARN("[mujoco_bridge] simulator time jumped back (restarted?)");
       if (t > last_clock_ || jumped_back) {
-        rosgraph_msgs::Clock clock;
+        rosgraph_msgs::msg::Clock clock;
         clock.clock = t;
         clock_pub_.publish(clock);
         last_clock_ = t;
       }
       return t;
     }
-    const double now = ros::Time::now().toSec();
+    const double now = snr::now().seconds();
     if (!have_offset_ || std::fabs(now - (sim_t + offset_)) > 0.2) {
-      if (have_offset_) ROS_WARN("[mujoco_bridge] resynchronising simulator clock");
+      if (have_offset_) SNR_WARN("[mujoco_bridge] resynchronising simulator clock");
       offset_ = now - sim_t;
       have_offset_ = true;
     }
-    return ros::Time(sim_t + offset_);
+    return snr::Time(sim_t + offset_);
   }
 
   void onState(const std::vector<char>& payload) {
@@ -243,7 +243,7 @@ class Bridge {
       yaw_ = std::atan2(2.0 * (s.quat[0] * s.quat[3] + s.quat[1] * s.quat[2]),
                         1.0 - 2.0 * (s.quat[2] * s.quat[2] + s.quat[3] * s.quat[3]));
     }
-    nav_msgs::Odometry odom;
+    nav_msgs::msg::Odometry odom;
     odom.header.stamp = stamp(s.t);
     odom.header.frame_id = world_frame_;
     odom.child_frame_id = "base";
@@ -265,11 +265,11 @@ class Bridge {
 
     if (s.contacts != last_contacts_) {
       if (s.contacts > last_contacts_) {
-        ROS_WARN_THROTTLE(1.0, "[mujoco_bridge] robot collision (%u contact steps)",
+        SNR_WARN_THROTTLE(1.0, "[mujoco_bridge] robot collision (%u contact steps)",
                           s.contacts);
       }
       last_contacts_ = s.contacts;
-      std_msgs::UInt32 c;
+      std_msgs::msg::UInt32 c;
       c.data = s.contacts;
       contacts_pub_.publish(c);
     }
@@ -280,21 +280,21 @@ class Bridge {
     if (!checkHeader(payload, "depth", &h)) return;
     const size_t bytes = size_t(h.width) * h.height * sizeof(uint16_t);
     if (payload.size() != sizeof(h) + bytes) {
-      ROS_WARN_THROTTLE(5.0, "[mujoco_bridge] depth size mismatch");
+      SNR_WARN_THROTTLE(5.0, "[mujoco_bridge] depth size mismatch");
       return;
     }
-    const ros::Time t = stamp(h.t);
-    sensor_msgs::ImagePtr img(new sensor_msgs::Image);
-    img->header.stamp = t;
-    img->header.frame_id = camera_frame_;
-    img->width = h.width;
-    img->height = h.height;
-    img->encoding = sensor_msgs::image_encodings::TYPE_16UC1;
-    img->is_bigendian = 0;
-    img->step = h.width * sizeof(uint16_t);
-    img->data.assign(payload.begin() + sizeof(h), payload.end());
+    const snr::Time t = stamp(h.t);
+    sensor_msgs::msg::Image img;
+    img.header.stamp = t;
+    img.header.frame_id = camera_frame_;
+    img.width = h.width;
+    img.height = h.height;
+    img.encoding = sensor_msgs::image_encodings::TYPE_16UC1;
+    img.is_bigendian = 0;
+    img.step = h.width * sizeof(uint16_t);
+    img.data.assign(payload.begin() + sizeof(h), payload.end());
 
-    geometry_msgs::PoseStamped pose;
+    geometry_msgs::msg::PoseStamped pose;
     pose.header.stamp = t;
     pose.header.frame_id = world_frame_;
     pose.pose.position.x = h.pos[0];
@@ -314,18 +314,18 @@ class Bridge {
     if (!checkHeader(payload, "image", &h)) return;
     const size_t bytes = size_t(h.width) * h.height * 3;
     if (payload.size() != sizeof(h) + bytes) {
-      ROS_WARN_THROTTLE(5.0, "[mujoco_bridge] image size mismatch");
+      SNR_WARN_THROTTLE(5.0, "[mujoco_bridge] image size mismatch");
       return;
     }
-    sensor_msgs::ImagePtr img(new sensor_msgs::Image);
-    img->header.stamp = stamp(h.t);
-    img->header.frame_id = camera_frame_;
-    img->width = h.width;
-    img->height = h.height;
-    img->encoding = sensor_msgs::image_encodings::RGB8;
-    img->is_bigendian = 0;
-    img->step = h.width * 3;
-    img->data.assign(payload.begin() + sizeof(h), payload.end());
+    sensor_msgs::msg::Image img;
+    img.header.stamp = stamp(h.t);
+    img.header.frame_id = camera_frame_;
+    img.width = h.width;
+    img.height = h.height;
+    img.encoding = sensor_msgs::image_encodings::RGB8;
+    img.is_bigendian = 0;
+    img.step = h.width * 3;
+    img.data.assign(payload.begin() + sizeof(h), payload.end());
     image_pub_.publish(img);
   }
 
@@ -335,17 +335,17 @@ class Bridge {
     LidarHeader h;
     if (!checkHeader(payload, "lidar", &h)) return;
     if (payload.size() != sizeof(h) + size_t(h.count) * 3 * sizeof(float)) {
-      ROS_WARN_THROTTLE(5.0, "[mujoco_bridge] lidar size mismatch");
+      SNR_WARN_THROTTLE(5.0, "[mujoco_bridge] lidar size mismatch");
       return;
     }
-    const ros::Time t = stamp(h.t);
+    const snr::Time t = stamp(h.t);
     const double w = h.quat[0], x = h.quat[1], y = h.quat[2], z = h.quat[3];
     const double r[3][3] = {
         {1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
         {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
         {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
 
-    sensor_msgs::PointCloud2 cloud;
+    sensor_msgs::msg::PointCloud2 cloud;
     cloud.header.stamp = t;
     cloud.header.frame_id = world_frame_;
     sensor_msgs::PointCloud2Modifier mod(cloud);
@@ -361,7 +361,7 @@ class Bridge {
       }
     }
 
-    geometry_msgs::PoseStamped pose;
+    geometry_msgs::msg::PoseStamped pose;
     pose.header.stamp = t;
     pose.header.frame_id = world_frame_;
     pose.pose.position.x = h.pos[0];
@@ -380,7 +380,7 @@ class Bridge {
     WorldHeader h;
     if (!checkHeader(payload, "world", &h)) return;
     if (payload.size() != sizeof(h) + h.count * sizeof(ObstacleMsg)) {
-      ROS_WARN_THROTTLE(5.0, "[mujoco_bridge] world size mismatch");
+      SNR_WARN_THROTTLE(5.0, "[mujoco_bridge] world size mismatch");
       return;
     }
     if (payload == last_world_) return;  // unchanged; cloud is latched
@@ -412,8 +412,8 @@ class Bridge {
       }
     }
 
-    sensor_msgs::PointCloud2 cloud;
-    cloud.header.stamp = ros::Time::now();
+    sensor_msgs::msg::PointCloud2 cloud;
+    cloud.header.stamp = snr::now();
     cloud.header.frame_id = world_frame_;
     sensor_msgs::PointCloud2Modifier mod(cloud);
     mod.setPointCloud2FieldsByString(1, "xyz");
@@ -426,27 +426,27 @@ class Bridge {
     }
     cloud_pub_.publish(cloud);
     publishObstacles(payload, h.count);
-    ROS_INFO("[mujoco_bridge] world: %u obstacles, %zu cloud points", h.count,
+    SNR_INFO("[mujoco_bridge] world: %u obstacles, %zu cloud points", h.count,
              pts.size() / 3);
   }
 
   // Pillars as cylinders; rings as the same closed polyline of capsules the
   // simulator builds (marker width = tube diameter).
   void publishObstacles(const std::vector<char>& payload, uint32_t count) {
-    visualization_msgs::MarkerArray arr;
+    visualization_msgs::msg::MarkerArray arr;
     for (uint32_t i = 0; i < count; ++i) {
       ObstacleMsg o;
       std::memcpy(&o, payload.data() + sizeof(WorldHeader) + i * sizeof(o), sizeof(o));
-      visualization_msgs::Marker m;
+      visualization_msgs::msg::Marker m;
       m.header.frame_id = world_frame_;
-      m.header.stamp = ros::Time::now();
+      m.header.stamp = snr::now();
       m.id = int(i);
-      m.action = visualization_msgs::Marker::ADD;
+      m.action = visualization_msgs::msg::Marker::ADD;
       m.pose.orientation.w = 1.0;
       m.color.a = 1.0;
       if (o.kind == kPillar) {
         m.ns = "pillar";
-        m.type = visualization_msgs::Marker::CYLINDER;
+        m.type = visualization_msgs::msg::Marker::CYLINDER;
         m.pose.position.x = o.x;
         m.pose.position.y = o.y;
         m.pose.position.z = o.b / 2.0;
@@ -455,14 +455,14 @@ class Bridge {
         m.color.r = 0.35, m.color.g = 0.55, m.color.b = 0.3;
       } else {
         m.ns = "ring";
-        m.type = visualization_msgs::Marker::LINE_STRIP;
+        m.type = visualization_msgs::msg::Marker::LINE_STRIP;
         m.scale.x = 2.0 * ring_tube_;
         m.color.r = 0.85, m.color.g = 0.55, m.color.b = 0.2;
         const double c = std::cos(o.yaw), s = std::sin(o.yaw);
         for (int k = 0; k <= ring_segments_; ++k) {
           const double ang = 2.0 * M_PI * k / ring_segments_;
           const double ly = o.a * std::cos(ang), lz = o.b * std::sin(ang);
-          geometry_msgs::Point p;
+          geometry_msgs::msg::Point p;
           p.x = o.x - s * ly;
           p.y = o.y + c * ly;
           p.z = o.z + lz;
@@ -476,33 +476,33 @@ class Bridge {
 
   // -- ROS -> simulator ------------------------------------------------------
 
-  void onCommand(const quadrotor_msgs::PositionCommand::ConstPtr& msg) {
+  void onCommand(const quadrotor_msgs::msg::PositionCommand& msg) {
     CmdMsg c{};
     c.version = kProtocolVersion;
-    c.t = msg->header.stamp.toSec();
-    c.pos[0] = msg->position.x;
-    c.pos[1] = msg->position.y;
-    c.pos[2] = msg->position.z;
-    c.vel[0] = msg->velocity.x;
-    c.vel[1] = msg->velocity.y;
-    c.vel[2] = msg->velocity.z;
-    c.acc[0] = msg->acceleration.x;
-    c.acc[1] = msg->acceleration.y;
-    c.acc[2] = msg->acceleration.z;
-    c.yaw = msg->yaw;
-    c.yaw_rate = msg->yaw_dot;
+    c.t = snr::seconds(msg.header.stamp);
+    c.pos[0] = msg.position.x;
+    c.pos[1] = msg.position.y;
+    c.pos[2] = msg.position.z;
+    c.vel[0] = msg.velocity.x;
+    c.vel[1] = msg.velocity.y;
+    c.vel[2] = msg.velocity.z;
+    c.acc[0] = msg.acceleration.x;
+    c.acc[1] = msg.acceleration.y;
+    c.acc[2] = msg.acceleration.z;
+    c.yaw = msg.yaw;
+    c.yaw_rate = msg.yaw_dot;
     std::lock_guard<std::mutex> lock(pub_mutex_);
     zmq_send(pub_, kTopicCmd, std::strlen(kTopicCmd), ZMQ_SNDMORE);
     zmq_send(pub_, &c, sizeof(c), 0);
   }
 
-  void onVelocity(const geometry_msgs::TwistStamped::ConstPtr& msg) {
+  void onVelocity(const geometry_msgs::msg::TwistStamped& msg) {
     VelMsg v{};
     v.version = kProtocolVersion;
-    v.t = msg->header.stamp.toSec();
-    v.forward = msg->twist.linear.x;
-    v.sideways = msg->twist.linear.y;
-    v.turn = msg->twist.angular.z;
+    v.t = snr::seconds(msg.header.stamp);
+    v.forward = msg.twist.linear.x;
+    v.sideways = msg.twist.linear.y;
+    v.turn = msg.twist.angular.z;
     std::lock_guard<std::mutex> lock(pub_mutex_);
     zmq_send(pub_, kTopicVel, std::strlen(kTopicVel), ZMQ_SNDMORE);
     zmq_send(pub_, &v, sizeof(v), 0);
@@ -555,28 +555,28 @@ class Bridge {
     std::vector<float> points_;
   };
 
-  void onPath(const nav_msgs::Path::ConstPtr& msg, DrawLayer layer) {
-    Drawing drawing(this, msg->header.frame_id);
-    for (const auto& p : msg->poses) {
+  void onPath(const nav_msgs::msg::Path& msg, DrawLayer layer) {
+    Drawing drawing(this, msg.header.frame_id);
+    for (const auto& p : msg.poses) {
       drawing.add(p.pose.position.x, p.pose.position.y, p.pose.position.z);
     }
     drawing.send(layer);
   }
 
   // EGO-Planner's optimal_list: its line strip (the sphere list repeats it).
-  void onPlanMarker(const visualization_msgs::Marker::ConstPtr& msg) {
-    if (msg->type != visualization_msgs::Marker::LINE_STRIP) return;
-    Drawing drawing(this, msg->header.frame_id);
-    for (const auto& p : msg->points) drawing.add(p.x, p.y, p.z);
+  void onPlanMarker(const visualization_msgs::msg::Marker& msg) {
+    if (msg.type != visualization_msgs::msg::Marker::LINE_STRIP) return;
+    Drawing drawing(this, msg.header.frame_id);
+    for (const auto& p : msg.points) drawing.add(p.x, p.y, p.z);
     drawing.send(kDrawPlan);
   }
 
   // CMU's free_paths: the points of every path it could take. One point per
   // candidate_resolution cell is enough to show them.
-  void onCandidates(const sensor_msgs::PointCloud2::ConstPtr& msg) {
-    Drawing drawing(this, msg->header.frame_id);
+  void onCandidates(const sensor_msgs::msg::PointCloud2& msg) {
+    Drawing drawing(this, msg.header.frame_id);
     std::unordered_set<int64_t> seen;
-    sensor_msgs::PointCloud2ConstIterator<float> it(*msg, "x");
+    sensor_msgs::PointCloud2ConstIterator<float> it(msg, "x");
     for (; it != it.end(); ++it) {
       const int64_t ix = int64_t(std::floor(it[0] / candidate_resolution_));
       const int64_t iy = int64_t(std::floor(it[1] / candidate_resolution_));
@@ -588,20 +588,20 @@ class Bridge {
 
   // The mission's waypoints: the spheres of the markers, where they are (a
   // ground robot's are at its body's height).
-  void onWaypoints(const visualization_msgs::MarkerArray::ConstPtr& msg) {
+  void onWaypoints(const visualization_msgs::msg::MarkerArray& msg) {
     {
       std::lock_guard<std::mutex> lock(waypoints_mutex_);
       waypoints_.clear();
-      for (const auto& m : msg->markers) {
-        if (m.type != visualization_msgs::Marker::SPHERE) continue;
-        if (m.action != visualization_msgs::Marker::ADD) continue;
+      for (const auto& m : msg.markers) {
+        if (m.type != visualization_msgs::msg::Marker::SPHERE) continue;
+        if (m.action != visualization_msgs::msg::Marker::ADD) continue;
         waypoints_.push_back(m.pose.position);
       }
     }
-    sendWaypoints(ros::WallTimerEvent());
+    sendWaypoints();
   }
 
-  void sendWaypoints(const ros::WallTimerEvent&) {
+  void sendWaypoints() {
     Drawing drawing(this, world_frame_, false);
     {
       std::lock_guard<std::mutex> lock(waypoints_mutex_);
@@ -614,16 +614,21 @@ class Bridge {
   std::string state_address_, cmd_address_, world_frame_, camera_frame_;
   double cloud_resolution_ = 0.1;
 
-  ros::Publisher odom_pub_, depth_pub_, pose_pub_, cloud_pub_, contacts_pub_, clock_pub_;
-  ros::Publisher lidar_pub_, lidar_pose_pub_, obstacles_pub_, image_pub_;
+  snr::Publisher<nav_msgs::msg::Odometry> odom_pub_;
+  snr::Publisher<sensor_msgs::msg::Image> depth_pub_, image_pub_;
+  snr::Publisher<geometry_msgs::msg::PoseStamped> pose_pub_, lidar_pose_pub_;
+  snr::Publisher<sensor_msgs::msg::PointCloud2> cloud_pub_, lidar_pub_;
+  snr::Publisher<std_msgs::msg::UInt32> contacts_pub_;
+  snr::Publisher<visualization_msgs::msg::MarkerArray> obstacles_pub_;
+  snr::Publisher<rosgraph_msgs::msg::Clock> clock_pub_;
   int ring_segments_ = 24;
   double ring_tube_ = 0.04;
-  ros::Subscriber cmd_sub_, vel_sub_;
-  ros::Subscriber plan_path_sub_, route_path_sub_, plan_marker_sub_, candidates_sub_;
-  ros::Subscriber waypoints_sub_;
-  ros::WallTimer waypoints_timer_;
+  snr::Subscriber cmd_sub_, vel_sub_;
+  snr::Subscriber plan_path_sub_, route_path_sub_, plan_marker_sub_, candidates_sub_;
+  snr::Subscriber waypoints_sub_;
+  snr::Timer waypoints_timer_;
   std::mutex waypoints_mutex_;
-  std::vector<geometry_msgs::Point> waypoints_;
+  std::vector<geometry_msgs::msg::Point> waypoints_;
   double draw_height_ = std::nan("");
   double candidate_resolution_ = 0.08;
   std::mutex pose_mutex_;  // the robot's last pose, for the drawings
@@ -638,7 +643,7 @@ class Bridge {
   std::thread thread_;
 
   bool sim_time_ = false;
-  ros::Time last_clock_;
+  snr::Time last_clock_;
   bool have_offset_ = false;
   double offset_ = 0.0;
   uint32_t last_contacts_ = UINT32_MAX;  // publish the first value
@@ -648,9 +653,8 @@ class Bridge {
 }  // namespace mujoco_bridge
 
 int main(int argc, char** argv) {
-  ros::init(argc, argv, "mujoco_bridge");
-  ros::NodeHandle nh, pnh("~");
-  mujoco_bridge::Bridge bridge(nh, pnh);
-  ros::spin();
+  snr::init(argc, argv, "mujoco_bridge");
+  mujoco_bridge::Bridge bridge{snr::Node()};
+  snr::spin();
   return 0;
 }
