@@ -83,6 +83,16 @@ to be wrong.
   arrives and the numbers are ROS 1's: the guard within 0.25 s in 53 of
   53 turns at the mouth, 48 missions without a fault. Under ROS 1 the
   same code was never affected (TCP, a queue of one) (round 5).
+- **A trace recorded from 2026-12-09 to 2026-12-16 marks about half of
+  the commands a node changed** (`sv`, `sy`, `sw`): in those days a stamp
+  written through the bus was cut off below the nanosecond, and the
+  recorder pairs the planner's command with the guard's by the stamp. A
+  delay to the first changed command read from such a trace (`turns.py`)
+  is the true one or longer by a few commands: "within 0.25 s" holds, a
+  delay just above it may have been in time; a count of changed commands
+  is about half. Round 5's traces are such, under ROS 1 and ROS 2; rounds
+  1 to 4 were recorded before the guard and the recorder were on the bus
+  (found by a review, not by a round).
 - **A fault whose rate differs between ROS 1 and ROS 2, or between
   `--jobs`, in a file both run, is a difference in what the nodes
   receive** until the messages have been counted. "One file, so it can

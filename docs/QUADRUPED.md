@@ -220,7 +220,7 @@ MuJoCo simulator on the computer itself; the limits are those of ROS 1;
 | `lite3_smoke.test` (house, CMU planner), 2 runs | 2 passed: 12/12 waypoints, 0 contacts, 144 s and 159 s |
 | The same in three runs of the whole test script (`lite3-ros2`, 2026-12-10) | 2 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m, the step took 145 s both times. In the second run the Lite3 fell at the corridor's steps on the mission's last leg, 148.8 s into the simulation, and waypoint 11 timed out ([Limitations](#limitations)) |
 | The same, 10 runs with the poses, the goals, the router's waypoints and its routes recorded (`STAR_NAV_TRACE`), after that fall | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. On the last leg the router's waypoint lay east of the corridor's west wall in 5 of them, for 0.7 to 2.0 s ([Limitations](#limitations)) |
-| `lite3-ros2` on 2026-12-16, with the changes a review of the port led to ([The lite planner](#the-lite-planner)): the whole test script, 12 runs of the mission with the trace, and the whole script again | 13 of 14 passed. In the whole script's first run waypoint 11 timed out with the Lite3 2.39 m from home, no contact and no fall; the turn guard's only line on that leg came 57.6 s into it. The 12 traced runs passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. In 11 of them the guard changed its first command 13.8 to 15.6 s into the last leg and the leg took 25.5 to 31.4 s; in one it changed none, and the leg took 49.7 s ([Limitations](#limitations)). The whole script's second run passed, every step of it (39 of 39) |
+| `lite3-ros2` on 2026-12-16, with the changes a review of the port led to ([The lite planner](#the-lite-planner)) and without the repair of the router and the terrain map: the whole test script, 12 runs of the mission with the trace, and the whole script again | 13 of 14 passed. In the whole script's first run waypoint 11 timed out with the Lite3 2.39 m from home, no contact and no fall; the turn guard's only line on that leg came 57.6 s into it. The 12 traced runs passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. In 11 of them the guard changed its first command 13.8 to 15.6 s into the last leg and the leg took 25.5 to 31.4 s; in one it changed none, and the leg took 49.7 s ([The router's memory of walls](#the-routers-memory-of-walls)). The whole script's second run passed, every step of it (39 of 39) |
 | The same 10 traced runs under ROS 1 | 10 passed: 12/12 waypoints, 0 contacts, peak torso z 0.54 m. The waypoint lay there in 2 of them, one waypoint each |
 | The same 48 times with the terrain map subscribed reliably and the router counting maps (2026-12-11; 12 one at a time, 36 four at a time, each with the poses and the routes recorded) | 48 passed: 12/12 waypoints, 0 contacts, no fall; no route of the last leg through the corridor ([The router's memory of walls](#the-routers-memory-of-walls)) |
 | Every `legged` step under ROS 1 next to its step under ROS 2, in the whole test script (2026-12-10) | [ROS2.md](ROS2.md#the-whole-script-ros-1-next-to-ros-2) has the numbers, step by step |
@@ -388,6 +388,27 @@ its subscriber is TCP with a queue of one. With the terrain map arriving,
 the rule before did not show the fall either (24 of 24 missions): either
 repair removes it in these runs, and the route through a wall is wrong
 under both.
+
+The fault showed once more in code with neither repair, the port as it
+was merged: `lite3-ros2` in the whole test script on 2026-12-16, this
+time without a fall. No contact; the turn guard, which speaks 14 to 16 s
+into the last leg in a run that passes, spoke once, 57.6 s into it, at
+(0.91, 2.04); waypoint 11 timed out with the Lite3 2.39 m from home. Of 12
+traced runs after it, all passed, one shows that end: the guard changed no
+command, the Lite3 walked on from the mouth to the foot of the steps
+(x 1.3 to 1.6 m, y 1.2 to 1.3 m), where the path follower turned it on the
+spot; it turned 0.8 rad in 24 s there, walked out and was home 49.7 s into
+the leg, of the 60 s a waypoint may take. With the whole script's second
+run that day, which passed, that is 1 of 14 runs failed and 2 of 14 with
+the guard silent at the mouth. With both failures the fault showed in 2 of
+29 runs under ROS 2; the rule asks for 44 without it, and the 48 above
+stand. The whole test script with both repairs, 2026-12-18: 39 of 39 passed.
+
+The guard's delays in this section were read from traces recorded before
+a stamp's repair ([The lite planner](#the-lite-planner)): such a trace
+marks about half of the commands the guard changed, so a delay read from
+it is the true one or longer by a few commands. "Within 0.25 s" holds; the
+one delay of 0.3 s may have been in time.
 
 **Tried, and not taken**
 
