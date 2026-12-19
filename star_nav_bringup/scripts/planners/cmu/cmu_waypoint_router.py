@@ -8,8 +8,9 @@ node does, for the exploration manager's goals:
 
 * It keeps a 2D grid of the obstacles in CMU's terrain map (points higher
   than ``obstacle_height`` above the ground), which covers only the robot's
-  surroundings. Cells near the robot follow the terrain map; cells farther
-  away are remembered (static worlds only).
+  surroundings. Each terrain map counts for or against the cells it has
+  points in; a cell the map does not cover now (it is behind a wall, or
+  farther away) is remembered (static worlds only).
 * It searches the grid (A*) for a route from the robot to the goal, keeping
   ``robot_radius`` clear of obstacles and preferring ``clearance``. Cells
   never seen are free.
@@ -108,24 +109,58 @@ class Router(Grid):
     """The obstacle grid and the search on it (no ROS)."""
 
     def __init__(self, size_x=50.0, size_y=50.0, resolution=0.1, robot_radius=0.25,
-                 clearance=0.5, look_ahead=3.0, refresh_radius=3.5):
+                 clearance=0.5, look_ahead=3.0, refresh_radius=3.5, floor_maps=40,
+                 obstacle_maps=40):
         self.res = resolution
         self.origin = np.array([-size_x / 2.0, -size_y / 2.0])
         self.shape = (int(math.ceil(size_x / resolution)), int(math.ceil(size_y / resolution)))
         self.occ = np.zeros(self.shape, bool)
+        # Terrain maps that had the cell as an obstacle less those that had
+        # it as floor, between -floor_maps and obstacle_maps
+        self.count = np.zeros(self.shape, np.int16)
+        self.floor_maps = floor_maps
+        self.obstacle_maps = obstacle_maps
         self.robot_radius = robot_radius
         self.clearance = clearance
         self.look_ahead = look_ahead
         self.refresh_radius = refresh_radius
 
-    def update(self, obstacles_xy, robot_xy):
-        """Obstacle points now in the terrain map around ``robot_xy``."""
-        centres = self.origin + (np.indices(self.shape).transpose(1, 2, 0) + 0.5) * self.res
-        near = np.hypot(centres[..., 0] - robot_xy[0], centres[..., 1] - robot_xy[1]) < self.refresh_radius
-        self.occ[near] = False
-        ij = np.floor((np.asarray(obstacles_xy, float).reshape(-1, 2) - self.origin) / self.res).astype(int)
+    def cells(self, points_xy):
+        """The cells of the points that lie in the grid, as an index."""
+        ij = np.floor((np.asarray(points_xy, float).reshape(-1, 2) - self.origin) / self.res).astype(int)
         ok = (ij[:, 0] >= 0) & (ij[:, 0] < self.shape[0]) & (ij[:, 1] >= 0) & (ij[:, 1] < self.shape[1])
-        self.occ[ij[ok, 0], ij[ok, 1]] = True
+        return ij[ok, 0], ij[ok, 1]
+
+    def update(self, obstacles_xy, robot_xy, seen_xy=None):
+        """A terrain map around ``robot_xy``: its obstacle points and, in
+        ``seen_xy``, all its points.
+
+        A map with an obstacle point in a cell adds 1 to the cell's count, a
+        map with floor points only takes 1 off, at any distance. The cell is
+        an obstacle while the count is above 0. A cell the map does not
+        cover keeps its count, so a wall that another wall hides stays; and
+        one map does not decide a cell, because the terrain map has points
+        that are an obstacle from one place and floor from the next (the
+        platform beside a wall, seen from 4 m away).
+
+        Without ``seen_xy`` (the rule before): every cell nearer than
+        ``refresh_radius`` without an obstacle point is cleared, also where
+        the map has no point.
+        """
+        obstacle = np.zeros(self.shape, bool)
+        obstacle[self.cells(obstacles_xy)] = True
+        if seen_xy is None:
+            centres = self.origin + (np.indices(self.shape).transpose(1, 2, 0) + 0.5) * self.res
+            near = np.hypot(centres[..., 0] - robot_xy[0], centres[..., 1] - robot_xy[1]) < self.refresh_radius
+            self.count[near] = 0
+            self.count[obstacle] = 1
+        else:
+            floor = np.zeros(self.shape, bool)
+            floor[self.cells(seen_xy)] = True
+            self.count[obstacle] += 1
+            self.count[floor & ~obstacle] -= 1
+            np.clip(self.count, -self.floor_maps, self.obstacle_maps, out=self.count)
+        self.occ = self.count > 0
 
     def plan(self, robot_xy, goal_xy):
         """(waypoint, route): xy arrays; the goal and None without a route."""
@@ -162,8 +197,12 @@ class RouterNode:
             size_x=param("map_size_x", 50.0), size_y=param("map_size_y", 50.0),
             resolution=param("resolution", 0.1), robot_radius=param("robot_radius", 0.25),
             clearance=param("clearance", 0.5), look_ahead=param("look_ahead", 3.0),
-            refresh_radius=param("refresh_radius", 3.5))
+            refresh_radius=param("refresh_radius", 3.5),
+            floor_maps=param("floor_maps", 40), obstacle_maps=param("obstacle_maps", 40))
         self.obstacle_height = param("obstacle_height", 0.15)
+        # False: every cell near the robot follows the newest terrain map,
+        # also where the map has no point (the rule before; it forgets walls)
+        self.keep_unseen = param("keep_unseen", True)
         self.vehicle_frame = param("vehicle_frame", "vehicle")
         self.pos = None
         self.goal = None
@@ -174,7 +213,7 @@ class RouterNode:
         self.send_frame = bus.advertise("tf", "/tf")
         bus.subscribe("pose", "goal", self.on_goal)
         bus.subscribe("odom", "odom", self.on_odom, sensor=True)
-        bus.subscribe("terrain", "terrain_map", self.on_terrain, sensor=True)
+        bus.subscribe("terrain", "terrain_map", self.on_terrain, newest=True)
         bus.timer(1.0 / param("rate", 4.0), self.replan)
 
     def on_goal(self, goal):
@@ -191,7 +230,8 @@ class RouterNode:
         if self.pos is None:
             return
         pts = cloud.points
-        self.router.update(pts[pts[:, 3] > self.obstacle_height, :2], self.pos)
+        self.router.update(pts[pts[:, 3] > self.obstacle_height, :2], self.pos,
+                           pts[:, :2] if self.keep_unseen else None)
 
     def replan(self):
         if self.pos is None or self.goal is None:

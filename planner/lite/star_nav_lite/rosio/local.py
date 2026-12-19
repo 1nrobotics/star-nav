@@ -59,7 +59,7 @@ class LocalBus:
     def now(self):
         return self.hub.t
 
-    def subscribe(self, kind, topic, callback, sensor=False, latched=False):
+    def subscribe(self, kind, topic, callback, sensor=False, latched=False, newest=False):
         self.hub.subscribers.setdefault(self._name(topic), []).append(callback)
 
     def advertise(self, kind, topic, latched=False):

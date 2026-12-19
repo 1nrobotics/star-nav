@@ -161,7 +161,7 @@ class GuardNode:
         bus.subscribe("velocity", "cmd_manual", self.on_manual)
         if self.guard.turn_room > 0.0 or self.manual.clearance > 0.0:
             bus.subscribe("odom", "odom", self.on_odom, sensor=True)
-            bus.subscribe("terrain", "terrain_map", self.on_terrain, sensor=True)
+            bus.subscribe("terrain", "terrain_map", self.on_terrain, newest=True)
 
     def say(self, text):
         """One line in two seconds at most."""

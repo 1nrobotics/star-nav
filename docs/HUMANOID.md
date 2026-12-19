@@ -27,8 +27,9 @@ built, what was measured and what is still missing. The quadruped's page,
   by default; `world:=forest`). It is part of the `legged` group of
   `scripts/run_local_tests.sh`; what must hold, and how a fall in a test run
   is judged: [TESTING.md](TESTING.md). The same mission passes under ROS 2
-  Humble, in a container, from the same sources, launch file and test (15
-  runs, none with a fall, [below](#measured); [ROS2.md](ROS2.md)).
+  Humble, in a container, from the same sources, launch file and test, and
+  the T1 falls on the steps there as it does under ROS 1 (4 of 55 runs,
+  [below](#measured); [ROS2.md](ROS2.md)).
 - **Operator's console** ([CONSOLE.md](CONSOLE.md)): it drives the T1 as
   it drives the Lite3 (the same planner and turn guard), but has not been
   tested with the T1, under ROS 1 or ROS 2. `camera_rate:=10` renders the camera in its face for
@@ -125,6 +126,7 @@ noted; times are simulated):
 | `t1_smoke.test` under ROS 2 Humble ([ROS2.md](ROS2.md)), 1 run on 2026-12-09 and 1 on 2026-12-10 | 2 passed: 12/12, 0 contacts, reached the platform (peak trunk z 0.88 m and 0.87 m), 184 s and 179 s |
 | The same under ROS 2, 10 runs (`run_local_tests.sh --repeat 10 t1-ros2`, 2026-12-10), then 1 in the whole test script | 11 passed: 12/12, 0 contacts, reached the platform (peak trunk z 0.87 to 0.89 m), 177 to 190 s; no fall. With the 2 above: 13 of 13 under ROS 2, next to 8 falls in 36 runs under ROS 1 (the rows above, and `t1` in the same whole script, which passed: 12/12, 0 contacts, 181 s). The simulator and the policy are the same. If the T1 fell as often under ROS 2, 13 runs without a fall would come about once in 25 times (an exact test of the two counts: p = 0.07): a hint that it falls less often there, not a proof, and why it would was not looked for |
 | `t1` and `t1-ros2` in two more runs of the whole test script (2026-12-10) | 4 passed: 12/12, 0 contacts, peak trunk z 0.87 m under ROS 1 and 0.88 m under ROS 2 both times. With them 15 of 15 under ROS 2, next to 8 falls in 38 runs under ROS 1. If the T1 fell as often under ROS 2, 15 runs without a fall would come about once in 35 times (an exact test of the two counts: p = 0.06): still a hint, not a proof |
+| The mission under ROS 2 40 times on 2026-12-11, in the benches that compared the waypoint router's rule before and after ([QUADRUPED.md](QUADRUPED.md#the-routers-memory-of-walls); 10 runs of each rule, twice) | 36 passed; in 4 the T1 fell going down the steps, 75 to 78 s into the mission (3 with the rule before, 1 with the rule now). The same benches under ROS 1: 3 falls in 44 runs. So the 15 of 15 of the rows above were chance: the T1 falls on the steps under ROS 2 as well, 4 of 55 runs so far. With the rule now, its route on the last leg no longer leads through the corridor (0 of 20 runs; 19 of 19 before) and leg 7 goes through it as before (20 of 20) |
 | `t1_smoke.test`, 10 runs (`run_local_tests.sh --repeat 10 t1`) | 8 passed; in 2 the T1 fell going down the steps, about 75 s into the mission |
 | The same, 10 more runs (2026-11-27) | 9 passed; in 1 the T1 stumbled off the last step 73 s into the mission, leaned on the corridor's wall and fell 5 s later |
 | `exploration_t1.launch explore:=frontier` (house), 5 runs (2026-11-27; the first with the T1) | In all 5 no frontier was left and the T1 came home: 16 to 17 frontiers, 99.7 % of the floor inside the walls known, 80 to 84 s, 29 to 30 m walked, home within 0.21 to 0.30 m, no fall, 0 contacts. 2 more runs after the explorer stopped taking a turn on the spot for standing still: 15 and 17 frontiers, none given up, no fall, 0 contacts. No test runs it ([QUADRUPED.md](QUADRUPED.md#frontier-exploration-explorefrontier) describes the mission) |
