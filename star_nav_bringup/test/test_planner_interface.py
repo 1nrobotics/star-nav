@@ -72,10 +72,12 @@ def load(path, args):
 
 
 class Launch:
-    """What ``roslaunch exploration_<robot>.launch args`` would start."""
+    """What ``roslaunch exploration_<robot>.launch args`` would start, or
+    another launch file by its name."""
 
     def __init__(self, robot, *args):
-        cfg = load(os.path.join(LAUNCH, "exploration_%s.launch" % robot), args)
+        name = robot if robot.endswith(".launch") else "exploration_%s.launch" % robot
+        cfg = load(os.path.join(LAUNCH, name), args)
         self.nodes = {n.name: n for n in cfg.nodes}
         self.params = dict(cfg.params) if ROS2 else {k: p.value for k, p in cfg.params.items()}
 
@@ -172,6 +174,48 @@ class PlannerInterfaceTest(unittest.TestCase):
         self.assertEqual(nav["manual_blocked"], guard["manual_blocked"])
         # Its route where the viewer and the recorder take a route from
         self.assertEqual(nav["route"], bridge["route_path"])
+
+    def test_a_planner_on_odometry_from_elsewhere(self):
+        """navigation_ground.launch: the planner alone, on a SLAM's topics
+        and frame."""
+        odom, cloud = "/star_slam/local_odometry", "/star_slam/local_cloud"
+        for planner in BY_NAME["legged"]:
+            with self.subTest(planner=planner):
+                launch = Launch("navigation_ground.launch", "planner:=" + planner,
+                                "map_center_x:=5", "odom_timeout:=0.4")
+                self.check_backend(launch, planner, "legged")
+                self.assertEqual(set(launch.nodes), NODES[planner])
+                node = {"cmu": "cmu_waypoint_router", "lite": "lite_nav"}[planner]
+                self.assertEqual(launch.params["/%s/map_center_x" % node], 5)
+                guard = {"cmu": "cmu_turn_guard", "lite": "lite_nav"}[planner]
+                self.assertEqual(launch.params["/%s/odom_timeout" % guard], 0.4)
+        cmu = Launch("navigation_ground.launch", "planner:=cmu")
+        for node in ("terrainAnalysis", "localPlanner", "pathFollower"):
+            self.assertEqual(cmu.remaps(node)["/state_estimation"], odom)
+        for node in ("terrainAnalysis", "localPlanner"):
+            self.assertEqual(cmu.remaps(node)["/registered_scan"], cloud)
+        for node in ("cmu_turn_guard", "cmu_waypoint_router"):
+            self.assertEqual(cmu.remaps(node)["odom"], odom)
+        lite = Launch("navigation_ground.launch", "planner:=lite")
+        self.assertEqual(lite.remaps("lite_nav")["odom"], odom)
+        self.assertEqual(lite.remaps("lite_nav")["cloud"], cloud)
+        self.assertEqual(lite.params["/lite_nav/frame"], "local")
+        # Its robot is the Lite3 of exploration_lite3.launch, the map and the
+        # frame aside
+        for planner, nodes in (("cmu", NODES["cmu"]), ("lite", NODES["lite"])):
+            here = Launch("navigation_ground.launch", "planner:=" + planner).params
+            there = Launch("lite3", "planner:=" + planner).params
+            for key, value in here.items():
+                if key.split("/")[1] in nodes and key != "/lite_nav/frame":
+                    self.assertEqual(value, there[key], key)
+
+    def test_the_goal_ahead_is_asked_for(self):
+        launch = Launch("navigation_ground.launch", "goal_ahead:=2.5")
+        self.assertEqual(launch.params["/goal_ahead/distance"], 2.5)
+        self.assertEqual(launch.remaps("goal_ahead")["odom"], "/star_slam/local_odometry")
+        self.assertEqual(launch.remaps("goal_ahead")["goal"], "/move_base_simple/goal")
+        for robot in ("lite3", "t1"):
+            self.assertNotIn("goal_ahead", Launch(robot).nodes)
 
     def test_a_backend_is_one_launch_file(self):
         """Every backend of the table is launch/planners/<name>.xml, and
