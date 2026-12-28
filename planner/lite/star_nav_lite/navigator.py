@@ -48,6 +48,7 @@ DEFAULTS = {
     "map_center_y": 0.0,
     "resolution": 0.1,
     "max_range": 8.0,
+    "max_above": 1.0,
     "forget": 0.0,
     "clearance": 0.5,
     "look_ahead": 1.0,
@@ -142,6 +143,7 @@ class Navigator:
         self.blocked = np.zeros(self.map.shape, bool)
         self.costly = np.zeros(self.map.shape, bool)
         self.pose = None        # x, y, yaw
+        self.height = None      # the body's z, where the odometry's is known
         self.pose_at = None
         self.scan_at = None
         self.points = np.zeros((0, 2))  # obstacles within NEAR of the robot
@@ -160,9 +162,9 @@ class Navigator:
 
     # -- what comes in ---------------------------------------------------
 
-    def on_odom(self, now, x, y, yaw):
+    def on_odom(self, now, x, y, yaw, z=None):
         with self.lock:
-            self.pose, self.pose_at = (x, y, yaw), now
+            self.pose, self.pose_at, self.height = (x, y, yaw), now, z
 
     def on_scan(self, now, pts):
         """A scan's returns, (n, 3) in the world frame."""
@@ -176,7 +178,12 @@ class Navigator:
             dx, dy = pts[:, 0] - x, pts[:, 1] - y
             own = ((np.abs(c * dx + s * dy) < self.half[0] + 0.1)
                    & (np.abs(-s * dx + c * dy) < self.half[1] + 0.1))
-            self.map.insert(now, (x, y), pts[~own])
+            keep = ~own
+            if self.height is not None:
+                # Nor the ceiling: where the floor under it was not seen, its
+                # beams and lamps would be steps of a floor up there
+                keep &= pts[:, 2] < self.height + self.cfg["max_above"]
+            self.map.insert(now, (x, y), pts[keep])
             self.scan_at = now
             win = self.map.window((x, y), NEAR)
             cells = np.argwhere(self.map.obstacles(win)) + (win[0].start, win[1].start)
@@ -184,13 +191,18 @@ class Navigator:
 
     def on_goal(self, x, y):
         """Where to go; a new goal replaces the old one, and the goal the
-        robot has again changes nothing. None: nowhere."""
+        robot has again changes nothing. None: nowhere. The robot walks on
+        along the route it has until the new goal's is there (``plan``, a
+        fraction of a second), so it does not stop at every goal of a series
+        that keeps moving."""
         with self.lock:
             goal = None if x is None else (float(x), float(y))
             if goal is not None and goal == self.goal:
                 return
             self.goal = goal
-            self.route, self.plan_at, self.turning, self.short = None, None, False, False
+            self.plan_at = None
+            if goal is None or self.short:
+                self.route, self.turning, self.short = None, False, False
 
     def on_manual(self, now, forward, sideways, turn):
         """A person's command: ((forward, sideways, turn) to send, whether an
@@ -271,7 +283,8 @@ class Navigator:
         with self.lock:
             if goal is None or goal is not self.goal:
                 return False
-            if self.route is not None and abs(now - self.plan_at) < self.cfg["replan_period"]:
+            if (self.route is not None and self.plan_at is not None
+                    and abs(now - self.plan_at) < self.cfg["replan_period"]):
                 off = np.hypot(*(self.route - xy).T).min()
                 if off < STRAYED and not self._route_blocked(xy):
                     return False
@@ -280,7 +293,8 @@ class Navigator:
             start = self._free_cell(xy, seen_from=True)
             end = self._free_cell(goal)
             blocked = self.blocked.copy()
-            old = None if self.route is None or self.reached else self.route[-1]
+            old = self.route[-1] if (self.route is not None and self.plan_at is not None
+                                     and not self.reached) else None
         cells, reached = find_route(blocked, self.costly, start, end)
         route = self.map.point(np.array(cells)).reshape(-1, 2)
         if start == self.map.cell(xy):
@@ -348,6 +362,8 @@ class Navigator:
         left = float(np.hypot(*(self.route[-1] - pos)))
         if left < cfg["goal_tolerance"]:
             self.turning = False
+            if self.plan_at is None:
+                return STOP, "planning"  # the last goal's route is at its end
             return STOP, "arrived" if self.reached else "unreachable"
         if self.short:
             return STOP, "unreachable"
@@ -367,7 +383,7 @@ class Navigator:
         speed = max(min(speed, self.speed + cfg["max_acc"] * dt), slowest)
         if way_free(speed, 0.0, pos, yaw, points, self.box):
             return (speed, 0.0, turn), "moving"
-        if left < self.box[0] + cfg["goal_tolerance"]:
+        if left < self.box[0] + cfg["goal_tolerance"] and self.plan_at is not None:
             # At the route's end, with what the goal is next to ahead of the
             # robot: this is as near as it gets. It stays here until a route
             # ends elsewhere; a slower start would only creep nearer
