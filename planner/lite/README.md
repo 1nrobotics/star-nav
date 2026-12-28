@@ -29,6 +29,8 @@ a person's command (cmd_manual) ────────────────
   A cell is an obstacle when something stands on it higher than the step the
   robot climbs, or when its ground is a ledge higher than that step. A ramp
   and low stairs are floor; a table top above the robot is not in the way.
+  Returns more than `max_above` above the robot's body (a ceiling) are left
+  out.
 - **Route** (`grid.py`). A* over the grid, no nearer to an obstacle than
   `robot_radius` and, where there is room, `clearance` away. A goal that
   cannot be reached gets a route to the nearest place that can; the robot
@@ -37,7 +39,8 @@ a person's command (cmd_manual) ────────────────
   the route, turns on the spot when the route is behind it, and slows down
   to arrive. Before a turn on the spot it steps to where it has `turn_room`.
   It does not walk into an obstacle that is in its way: it stops, steps
-  clear and asks for a new route.
+  clear and asks for a new route. When a new goal comes it walks on along
+  the old route until the new one is there.
 - **Watchdogs.** No odometry for `odom_timeout`, or no scan for
   `scan_timeout`: the command is a stop.
 - **A person's command** on `cmd_manual` takes the planner's place for
@@ -168,7 +171,7 @@ walk does not follow a slow command.
 What is **not** here: the driver that turns `cmd_vel` into the robot's own
 commands, and the SLAM. Both belong to the robot, on a `hardware/*` branch
 ([docs/HARDWARE.md](../../docs/HARDWARE.md)). The planner has not run on a
-real robot yet; what is measured is in simulation
+real robot yet; what is measured is in simulation and on recordings
 ([docs/QUADRUPED.md](../../docs/QUADRUPED.md#the-lite-planner)).
 
 ## Tests
@@ -199,6 +202,10 @@ under ROS 2, from the launch files every robot uses
   not seen yet; it is planned again as the map grows.
 - **The ground is the lowest return** of a cell: one return below the floor
   (a reflection) makes an obstacle of that cell.
+- **An uneven floor, or odometry whose height drifts, becomes obstacles**
+  where it makes a ledge above `max_step`: on one recording of a robot
+  indoors 37 % of the way it walked
+  ([docs/EXTERNAL_LOCALIZATION.md](../../docs/EXTERNAL_LOCALIZATION.md#measured)).
 - **A map of fixed size** (`map_size_x`, `map_size_y` around `map_center_*`):
   the robot and its goals stay inside it.
 - **No localisation and no stored map.** It plans in the odometry's frame,

@@ -212,6 +212,7 @@ The same under ROS 2: [above](#under-ros-2).
 - [ROS 2: what runs, how to run and watch it, and how one source serves both](ROS2.md)
 - [Planning for ground robots: survey notes](GROUND_PLANNING.md)
 - [MuJoCo simulator: architecture](SIM_ARCHITECTURE.md)
+- [Planning on a SLAM's odometry](EXTERNAL_LOCALIZATION.md)
 - [Hardware Guide](HARDWARE.md)
 - [Licensing Notes](LICENSES.md)
 - [Contributing](../CONTRIBUTING.md)
