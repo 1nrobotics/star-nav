@@ -263,6 +263,7 @@ Walking on flat ground (2026-12-29, one run each; at 0.5 m/s the body turns by
 | Mission (house, 12 waypoints) | Result |
 |---|---|
 | ROS 1 | 10 of 10 (2026-12-29): 12/12 waypoints, no contact, no fall, 177 to 187 s |
+| ROS 2 (`g1-ros2`) | 1 of 1, no contact |
 
 **The motion alone** (`fetch.py`, 2026-12-29). Seeds 40 to 79 with the
 bottle's exact place, 40 to 59 with an error on it, none of them used before.
@@ -339,7 +340,8 @@ before: 20 of 20 missions succeeded, the bottle 2 to 4 mm from its place and
 upright, no contact, 65 to 128 s for 15 to 45 m of walking. Two missions ran
 at a time. An earlier set (from seed 200) was stopped after eight: in two the
 robot touched a table, once with the bottle on the floor. That is why the feet
-now stay while a hand works, and why it stops 0.2 m farther from a table. The place of the bottle is the simulator's.
+now stay while a hand works, and why it stops 0.2 m farther from a table.
+Under ROS 2 (`fetch-ros2`) 1 of 1 succeeded. The place of the bottle is the simulator's.
 
 **Limits**, besides those above:
 
