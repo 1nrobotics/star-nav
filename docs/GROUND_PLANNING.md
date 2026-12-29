@@ -507,7 +507,9 @@ exploration_manager goal ─► cmu_waypoint_router.py ─► /way_point ─┘ 
   sideways, up to 0.3 m/s) and holds the turn rate back: none with
   `turn_room` less 0.1 m of room or less, all of it at `turn_room`. No
   step that gives more room, or 3 s gone: the turn as asked. Every other
-  command passes unchanged, and with `turn_room` 0 all of them do. It is
+  command passes unchanged, and with `turn_room` 0 all of them do, as long as
+  there is odometry: without a new one for `odom_timeout` (0.5 s) it sends
+  zero, because the path follower goes on with its last speed. `turn_room` is
   0.5 m for the Lite3 and 0 for the T1 (not measured for it); the
   measurements are on [the Lite3's page](QUADRUPED.md#a-turn-next-to-an-obstacle).
 - **Parameters** (`planners/cmu.xml`; the rest are upstream's defaults):

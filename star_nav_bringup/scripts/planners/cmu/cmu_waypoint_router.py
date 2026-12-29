@@ -110,9 +110,9 @@ class Router(Grid):
 
     def __init__(self, size_x=50.0, size_y=50.0, resolution=0.1, robot_radius=0.25,
                  clearance=0.5, look_ahead=3.0, refresh_radius=3.5, floor_maps=40,
-                 obstacle_maps=40):
+                 obstacle_maps=40, center_x=0.0, center_y=0.0):
         self.res = resolution
-        self.origin = np.array([-size_x / 2.0, -size_y / 2.0])
+        self.origin = np.array([center_x - size_x / 2.0, center_y - size_y / 2.0])
         self.shape = (int(math.ceil(size_x / resolution)), int(math.ceil(size_y / resolution)))
         self.occ = np.zeros(self.shape, bool)
         # Terrain maps that had the cell as an obstacle less those that had
@@ -198,7 +198,8 @@ class RouterNode:
             resolution=param("resolution", 0.1), robot_radius=param("robot_radius", 0.25),
             clearance=param("clearance", 0.5), look_ahead=param("look_ahead", 3.0),
             refresh_radius=param("refresh_radius", 3.5),
-            floor_maps=param("floor_maps", 40), obstacle_maps=param("obstacle_maps", 40))
+            floor_maps=param("floor_maps", 40), obstacle_maps=param("obstacle_maps", 40),
+            center_x=param("map_center_x", 0.0), center_y=param("map_center_y", 0.0))
         self.obstacle_height = param("obstacle_height", 0.15)
         # False: every cell near the robot follows the newest terrain map,
         # also where the map has no point (the rule before; it forgets walls)

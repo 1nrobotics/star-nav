@@ -73,6 +73,10 @@ exploration_<robot>.launch  robot_type legged │     ├─ planner.xml        
                                                     └─ RViz
 ```
 
+`navigation_ground.launch` starts `planner.xml` alone for a `legged` robot,
+on a SLAM's odometry and scans and without the simulator
+([EXTERNAL_LOCALIZATION.md](EXTERNAL_LOCALIZATION.md)).
+
 - **`planner.xml`** is the interface. Its arguments describe the robot, the
   world and the sensor, not a planner. It resolves `robot_type` and
   `planner` to a backend and includes `planners/<backend>.xml`. It names no
@@ -132,7 +136,12 @@ velocity ([SIM_ARCHITECTURE.md](SIM_ARCHITECTURE.md)). The operator's console
 ([CONSOLE.md](CONSOLE.md)) uses these topics and parameters only.
 
 The `drone_<id>_` prefix is EGO-Planner's naming, kept for every robot so
-that RViz configurations and tests work for all of them.
+that RViz configurations and tests work for all of them. A ground backend takes
+`odom_topic` and `cloud_topic` also as an absolute name
+(`/star_slam/local_odometry`), which gets no prefix.
+
+A backend that commands a velocity sends zero when it has had no new odometry
+for `odom_timeout`. A person's command still passes.
 
 ### Parameters
 
@@ -151,8 +160,10 @@ to know:
 | Group | Arguments | Meaning |
 |---|---|---|
 | Choice | `robot_type`, `planner` | See the table above. |
-| Topics | `drone_id`, `odom_topic`, `cloud_topic`, `depth_topic`, `camera_pose_topic` | Names without the `/drone_<id>_` prefix. |
+| Topics | `drone_id`, `odom_topic`, `cloud_topic`, `depth_topic`, `camera_pose_topic` | Names without the `/drone_<id>_` prefix. With a ground backend `odom_topic` and `cloud_topic` may be absolute. |
 | World | `map_size_x`, `map_size_y`, `map_size_z` | Metres. |
+| World (ground) | `map_center_x`, `map_center_y`, `world_frame` | The middle of the map (0, 0), and the frame of the odometry, the scans and the goals (`world`). |
+| Safety (ground) | `odom_timeout` | Seconds without new odometry until the robot is sent to a stop (0.5). |
 | Robot | `max_vel`, `max_acc`, `obstacles_inflation` | Speed and acceleration limits; clearance to keep (at least the robot's radius). |
 | Robot (ground) | `robot_height` | Higher things are overhead, not obstacles. |
 | | `robot_length`, `robot_width`, `robot_radius` | The box around the robot (from its description, `config/robots/<robot>.yaml`), and how close to an obstacle its route may pass. |
@@ -161,7 +172,8 @@ to know:
 | CMU options | `cmu_obstacle_height`, `cmu_path_scale`, `cmu_min_path_scale`, `cmu_turn_room` | Used by `planners/cmu.xml` only. `cmu_turn_room` is the robot's `turn_room` in `exploration_ground.launch`: the room it is given before a turn on the spot (0: none). |
 | Lite options | `lite_max_step`, `lite_turn_room`, `lite_min_vel` | Used by `planners/lite.xml` only: the robot's `max_step` (the highest step it walks up), `turn_room` and `min_vel` (the slowest it is sent to walk) in `exploration_ground.launch`. |
 
-The first six groups mean the same to every backend. A backend's own
+The groups marked (ground) are for `cmu` and `lite`; the other groups above
+the backends' options mean the same to every backend. A backend's own
 options are named for it and have defaults, so a launch file that does not
 care never sets them.
 
@@ -252,7 +264,7 @@ chosen with `planner:=<name>`. The simulator side of a new robot is in
   checks which planner would run, that a pair outside the table is refused
   (and the CMU planner with the depth camera), that `launch/planners/` holds
   exactly the table's backends, and that the planner is wired to the robot's
-  topics. It runs in a second:
+  topics, or to a SLAM's by `navigation_ground.launch`. It runs in a second:
   the `launch` step of `./scripts/run_local_tests.sh`.
 - The smoke tests run each pair for real: `sim_smoke.test`,
   `mujoco_smoke.test` and `mujoco_frontier_smoke.test` (aerial, ego),

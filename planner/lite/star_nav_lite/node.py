@@ -106,7 +106,8 @@ class LiteNav:
 
     def on_odom(self, odom):
         self.body = (np.array(odom.pos), _rotation(odom.quat))
-        self.nav.on_odom(self.bus.now(), odom.pos[0], odom.pos[1], rosio.yaw_of(odom.quat))
+        self.nav.on_odom(self.bus.now(), odom.pos[0], odom.pos[1], rosio.yaw_of(odom.quat),
+                         odom.pos[2])
 
     def on_cloud(self, cloud):
         pts = cloud.points
