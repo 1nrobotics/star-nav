@@ -54,6 +54,10 @@ def test_protocol_sizes_match_cpp_bridge():
   assert protocol.VEL.size == 40
   assert protocol.DRAW.size == 8
   assert protocol.IMAGE.size == 16
+  assert protocol.HANDS.size == 16
+  assert protocol.HAND.size == 80
+  assert protocol.OBJECT.size == 88
+  assert protocol.REACH.size == 24
 
 
 def test_protocol_round_trip():
@@ -413,6 +417,33 @@ def test_quadrotor_does_not_follow_a_velocity_command():
   s.step(500)
   np.testing.assert_allclose(s.pos, s.cfg.start, atol=0.02)
   s.close()
+
+
+def test_hands_protocol_round_trip():
+  hands = [protocol.Hand('left', np.array([1., 2., 3.]),
+                         np.array([0., 1., 0., 0.]), 0.05), protocol.Hand('right')]
+  t, back = protocol.unpack_hands(protocol.pack_hands(2.5, hands))
+  assert t == 2.5 and [h.name for h in back] == ['left', 'right']
+  np.testing.assert_array_equal(back[0].pos, hands[0].pos)
+  np.testing.assert_array_equal(back[0].quat, hands[0].quat)
+  assert back[0].opening == 0.05
+  in_world, seconds, back = protocol.unpack_reach(
+      protocol.pack_reach(1.0, False, 1.5, hands[:1]))
+  assert not in_world and seconds == 1.5 and back[0].name == 'left'
+  assert protocol.unpack_reach(protocol.pack_reach(1.0, True, 2.0, [])) == (True, 2.0, [])
+  with pytest.raises(protocol.ProtocolError):
+    protocol.unpack_hands(protocol.pack_hands(2.5, hands)[:-8])
+  t, name, pos, _ = protocol.unpack_object(
+      protocol.pack_object(3.0, 'bottle', [1, 2, 3], [1, 0, 0, 0]))
+  assert (t, name, *pos) == (3.0, 'bottle', 1, 2, 3)
+
+
+def test_a_robot_without_hands_refuses_a_goal_for_them():
+  empty_sim = sim.Simulator(sim.SimConfig(), render_depth=False, obstacles=[])
+  assert not empty_sim.move_hands(True, 1.0, [protocol.Hand('right')])
+  assert not empty_sim.move_hands(False, 1.0, [])
+  assert not empty_sim.grip([protocol.Hand('right')])
+  assert empty_sim.hands() == [] and empty_sim.objects() == []
 
 
 def test_draw_protocol_round_trip():

@@ -30,6 +30,10 @@
                             (scripts/frontier_explorer.py).
                             It stays inside the exploration area plus
                             frontier_margin
+         explore:=fetch     no exploration: the robot takes a bottle from one
+                            table to another (scripts/fetch_mission.py), in
+                            the house. For a robot with hands (the G1);
+                            seed:= chooses where the tables stand
 
          start_sim:=false   simulator already running (started by hand)
          viewer:=false      no web viewer (headless runs, CI)
@@ -95,7 +99,7 @@
     <arg name="exploration_width" default="9.0"/>
     <arg name="exploration_height" default="9.0"/>
     <arg name="line_spacing" default="3.0"/>
-    <!-- waypoints (the lawnmower rows above) or frontier -->
+    <!-- waypoints (the lawnmower rows above), frontier or fetch -->
     <arg name="explore" default="waypoints"/>
     <arg name="frontier_margin" default="1.5"/>
 
@@ -131,9 +135,10 @@
     <!-- ============================== -->
     <arg name="viewer_flag" value="--viewer-port $(arg viewer_port)" if="$(arg viewer)"/>
     <arg name="viewer_flag" value="--no-viewer" unless="$(arg viewer)"/>
+    <arg name="task_flag" value="$(eval '--task fetch' if explore == 'fetch' else '')"/>
     <node if="$(arg start_sim)" pkg="star_nav_bringup" type="mujoco_sim.sh"
           name="mujoco_sim" output="screen" required="true"
-          args="--robot $(arg robot) --world $(arg world) --seed $(arg seed) --map-size $(arg map_size_x) $(arg map_size_y) --sensor lidar --lidar-model $(arg lidar) --camera-rate $(arg camera_rate) $(arg viewer_flag) $(arg sim_args)"/>
+          args="--robot $(arg robot) --world $(arg world) --seed $(arg seed) --map-size $(arg map_size_x) $(arg map_size_y) --sensor lidar --lidar-model $(arg lidar) --camera-rate $(arg camera_rate) $(arg viewer_flag) $(arg task_flag) $(arg sim_args)"/>
 
     <!-- ============================== -->
     <!-- 2. ROS bridge                  -->
@@ -160,7 +165,7 @@
         <remap from="candidate_paths" to="/free_paths"/>
         <remap from="route_path" to="/cmu_route"/>
         <remap from="waypoint_markers" to="/exploration_node/exploration/waypoints"
-               unless="$(eval explore == 'frontier')"/>
+               if="$(eval explore == 'waypoints')"/>
         <!-- Frontier exploration has no waypoints: the frontiers it may go to -->
         <remap from="waypoint_markers" to="/frontier_explorer/frontiers"
                if="$(eval explore == 'frontier')"/>
@@ -183,6 +188,15 @@
         <param name="area_center_y" value="$(arg exploration_center_y)"/>
         <param name="area_width" value="$(eval arg('exploration_width') + 2 * arg('frontier_margin'))"/>
         <param name="area_height" value="$(eval arg('exploration_height') + 2 * arg('frontier_margin'))"/>
+    </node>
+
+    <!-- ============================== -->
+    <!-- Fetching a bottle              -->
+    <!-- ============================== -->
+    <node if="$(eval explore == 'fetch')" pkg="star_nav_bringup" type="fetch_mission.py"
+          name="fetch_mission" output="screen">
+        <remap from="odom" to="/drone_$(arg drone_id)_$(arg odom_topic)"/>
+        <param name="altitude" value="$(arg altitude)"/>
     </node>
 
     <!-- ============================== -->

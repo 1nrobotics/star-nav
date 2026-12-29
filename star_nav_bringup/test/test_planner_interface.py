@@ -277,6 +277,15 @@ class PlannerInterfaceTest(unittest.TestCase):
         self.check_backend(launch, "lite", "legged")
         self.assertIn("frontier_explorer", launch.nodes)
 
+    def test_fetching_takes_the_place_of_the_waypoints(self):
+        for args, planner in ((), CMU), (("planner:=lite",), LITE):
+            launch = Launch("g1", "explore:=fetch", *args)
+            self.assertLessEqual(planner, set(launch.nodes))
+            self.assertIn("fetch_mission", launch.nodes)
+            self.assertNotIn("exploration_node", launch.nodes)
+            self.assertNotIn("frontier_explorer", launch.nodes)
+        self.assertNotIn("fetch_mission", Launch("g1").nodes)
+
     def test_the_quadrotors_frontier_exploration_uses_the_lidar(self):
         # The frontier map is made from lidar scans, whatever ``sensor`` says
         launch = Launch("mujoco", "explore:=frontier")

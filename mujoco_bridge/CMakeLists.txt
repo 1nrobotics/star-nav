@@ -16,6 +16,7 @@ set(ROS_PACKAGES
   nav_msgs
   rosgraph_msgs
   geometry_msgs
+  trajectory_msgs
   quadrotor_msgs
   visualization_msgs
 )

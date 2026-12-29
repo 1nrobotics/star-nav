@@ -24,18 +24,11 @@ import mujoco
 import numpy as np
 
 from star_nav_mujoco import scene
+from star_nav_mujoco import tabletop
 from star_nav_mujoco import tracking
 from star_nav_mujoco.robots import g1
 
 RIGHT = 1
-TABLE = (0.30, 0.50, 0.03)  # half depth, half width, thickness of the top (m)
-BOTTLE = (0.03, 0.10, 0.30)  # radius, half height (m), mass (kg)
-# Contacts of the bottle settle in 4 ms, a hard bottle. With MuJoCo's 20 ms it
-# creeps 3 cm through the fingers on the way: each footfall jerks the hand.
-HARD = (0.004, 1.0)
-PAD_FRICTION = (1.2, 0.03, 0.001)  # of the fingers' pads (robots/g1.py)
-EDGE = 0.12  # m from the table's front edge to the bottle
-
 STAND = (0.48, 0.17)  # the pelvis behind and to the left of the bottle (m)
 CARRY_SPEED = 0.4  # m/s, with the bottle in the hand
 # Near enough to a place (m, rad): over the last few centimetres it does not
@@ -54,72 +47,31 @@ ABOVE = 0.26
 
 
 @dataclasses.dataclass
-class Table:
-  x: float  # the middle of its front edge
-  y: float
-  yaw: float  # which way a robot in front of it looks
-  height: float
-  spot: float  # where the bottle is, or goes, along the edge (left: +)
-
-  @property
-  def frame(self) -> np.ndarray:
-    c, s = math.cos(self.yaw), math.sin(self.yaw)
-    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
-
-  def point(self, deep: float, left: float, up: float = 0.0) -> np.ndarray:
-    return np.array([self.x, self.y, self.height]) + self.frame @ [deep, left, up]
-
-  @property
-  def bottle(self) -> np.ndarray:
-    return self.point(EDGE, self.spot, BOTTLE[1])
-
-
-@dataclasses.dataclass
 class Layout:
   start: tuple[float, float, float]
-  source: Table
-  goal: Table
+  task: tabletop.Task
 
 
 def layout(seed: int) -> Layout:
   r = np.random.default_rng(seed)
 
   def table(x, y, yaw):
-    return Table(x + r.uniform(-.3, .3), y + r.uniform(-.3, .3),
-                 yaw + r.uniform(-.4, .4), r.uniform(0.68, 0.85),
-                 r.uniform(-.25, .25))
+    return tabletop.Table(x + r.uniform(-.3, .3), y + r.uniform(-.3, .3),
+                          yaw + r.uniform(-.4, .4), r.uniform(*tabletop.HEIGHTS),
+                          r.uniform(-.25, .25))
 
   return Layout((r.uniform(-.3, .3), r.uniform(-.3, .3), r.uniform(-3.1, 3.1)),
-                table(2.0, 1.0, 0.0), table(0.3, -2.2, -math.pi / 2))
+                tabletop.Task(table(2.0, 1.0, 0.0),
+                              table(0.3, -2.2, -math.pi / 2)))
 
 
 def build(plan: Layout) -> mujoco.MjModel:
   root = g1.check_assets()
   spec = mujoco.MjSpec.from_string(
       scene.build_xml([], (*plan.start[:2], g1.STAND_HEIGHT), g1.TIMESTEP))
-  for name, t in ('source', plan.source), ('goal', plan.goal):
-    body = spec.worldbody.add_body(
-        name=f'{name}_table', pos=[t.x, t.y, 0],
-        quat=[math.cos(t.yaw / 2), 0, 0, math.sin(t.yaw / 2)])
-    deep, wide, thick = TABLE
-    boxes = [([deep, 0, t.height - thick / 2], [deep, wide, thick / 2])]
-    leg = (t.height - thick) / 2
-    boxes += [([x, y, leg], [0.025, 0.025, leg])
-              for x in (0.03, 2 * deep - 0.03) for y in (0.03 - wide, wide - 0.03)]
-    for pos, size in boxes:
-      body.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, pos=pos, size=size,
-                    material='wood')
+  tabletop.add_tables(spec, plan.task)
   g1.attach(spec, plan.start[:2], root)
-  # After the robot, whose joints have to be the first.
-  radius, half, mass = BOTTLE
-  bottle = spec.worldbody.add_body(name='bottle', pos=plan.source.bottle)
-  bottle.add_freejoint()
-  bottle.add_geom(name='bottle', type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-                  size=[radius, half, 0], mass=mass, rgba=[0.1, 0.45, 0.75, 1],
-                  friction=PAD_FRICTION, condim=6, solref=HARD, priority=1)
-  bottle.add_geom(type=mujoco.mjtGeom.mjGEOM_CYLINDER, pos=[0, 0, half + 0.012],
-                  size=[0.014, 0.012, 0], mass=0, rgba=[0.95, 0.95, 0.95, 1],
-                  contype=0, conaffinity=0, group=scene.MARKER_GROUP)
+  tabletop.add_bottle(spec, plan.task)
   return spec.compile()
 
 
@@ -131,10 +83,11 @@ class Fetch:
   """One run. ``watch(data)`` is called after every physics step."""
 
   def __init__(self, seed: int, error: float = 0.0, watch=None):
-    self.plan = layout(seed)
-    self.model = build(self.plan)
+    plan = layout(seed)
+    self.start, self.plan = plan.start, plan.task
+    self.model = build(plan)
     self.data = mujoco.MjData(self.model)
-    yaw = self.plan.start[2]
+    yaw = self.start[2]
     self.data.qpos[3:7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
     self.robot = g1.Locomotion(self.model, self.data)
     self.tracker = tracking.Holonomic(max_speed=0.6)
@@ -145,7 +98,7 @@ class Fetch:
     self.touched = {}  # (robot's or bottle's part, thing) -> time of the first
     m = self.model
     self._bottle = m.body('bottle').id
-    self._tables = [m.body(f'{t}_table').id for t in ('source', 'goal')]
+    self._tables = [m.body(t).id for t in self.plan.tables()]
     self._pads = {m.body(f'{g1.PREFIX}right_finger_{f}').id for f in (1, 2)}
 
   # -- the world ---------------------------------------------------------------
@@ -207,15 +160,15 @@ class Fetch:
     self.robot.twist[:] = 0
     self.run(1.0)
 
-  def to_table(self, table: Table) -> None:
+  def to_table(self, table: tabletop.Table) -> None:
     self.from_table(table)
     self.carry(table.height)
-    place = table.point(EDGE - STAND[0], table.spot + STAND[1])
+    place = table.point(tabletop.EDGE - STAND[0], table.spot + STAND[1])
     self.go(*place[:2], table.yaw)
 
-  def from_table(self, table: Table) -> None:
+  def from_table(self, table: tabletop.Table) -> None:
     """Goes to where it can turn in front of the table."""
-    place = table.point(EDGE - STAND[0] - AWAY, table.spot + STAND[1])
+    place = table.point(tabletop.EDGE - STAND[0] - AWAY, table.spot + STAND[1])
     self.go(*place[:2], table.yaw)
 
   # -- the hand ----------------------------------------------------------------
@@ -266,7 +219,7 @@ class Fetch:
     self.settle(before)
     self.move(tip, 1.2)
     self.settle(tip)
-    self.robot.grip(RIGHT, g1.CLOSED)
+    self.robot.grip(RIGHT, 0.0)
     self.run(1.0)
     if not self.held:
       raise Failed('the fingers closed beside the bottle')
@@ -278,7 +231,7 @@ class Fetch:
 
   def put(self) -> None:
     table = self.plan.goal
-    tip = g1.pose(table.frame, table.point(EDGE + DEEPER, table.spot,
+    tip = g1.pose(table.frame, table.point(tabletop.EDGE + DEEPER, table.spot,
                                            self.grasp + GAP))
     above = tip.copy()
     above[2, 3] += LIFT
@@ -286,7 +239,7 @@ class Fetch:
     self.settle(above)
     self.move(tip, 1.2)
     self.settle(tip)
-    self.robot.grip(RIGHT, g1.OPEN)
+    self.robot.grip(RIGHT, 1.0)
     self.run(1.0)
     back = self.robot.aims()[RIGHT] @ self.robot.tip[RIGHT]
     back[:3, 3] -= BACK * table.frame[:, 0]
@@ -335,7 +288,7 @@ def film(fetch: Fetch, path: str):
   recorder = record.Recorder(fetch.model, path)
   camera = recorder.camera
   camera.distance, camera.elevation = 2.8, -18.0
-  camera.azimuth = math.degrees(fetch.plan.start[2]) + 115.0
+  camera.azimuth = math.degrees(fetch.start[2]) + 115.0
 
   def watch(data):
     if data.time >= recorder.next_time:

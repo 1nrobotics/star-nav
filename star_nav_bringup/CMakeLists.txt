@@ -5,6 +5,7 @@ set(BRINGUP_NODES
   scripts/planners/cmu/cmu_waypoint_router.py
   scripts/planners/cmu/cmu_turn_guard.py
   scripts/frontier_explorer.py
+  scripts/fetch_mission.py
   scripts/trace_recorder.py
 )
 # Imported by the nodes above
@@ -24,6 +25,7 @@ if("$ENV{ROS_VERSION}" STREQUAL "2")
   # ROS 2, the tests being programs beside the nodes
   install(DIRECTORY test DESTINATION share/${PROJECT_NAME} FILES_MATCHING PATTERN "*.test")
   install(PROGRAMS test/sim_smoke_test.py test/frontier_smoke_test.py
+    test/fetch_smoke_test.py
     DESTINATION lib/${PROJECT_NAME})
   install(FILES test/mission_test.py test/map_accuracy.py DESTINATION lib/${PROJECT_NAME})
   # mujoco_sim.sh starts the simulator from the repository, which the

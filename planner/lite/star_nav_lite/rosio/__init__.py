@@ -65,6 +65,11 @@ a plain value, the same under both ROS versions.
                                            before
   empty      std_msgs/Empty                None
   image      sensor_msgs/Image             Image
+  hands      sensor_msgs/                  Hands: where a robot's hands are
+             MultiDOFJointState
+  reach      trajectory_msgs/              Reach: where they are to be, and in
+             MultiDOFJointTrajectory       how many seconds
+  joints     sensor_msgs/JointState        Joints: how far each hand is open
 
 convert.py turns one into the other for both ROS versions (the message
 packages have the same names and fields in both; the time stamp's two fields
@@ -100,6 +105,12 @@ Shapes = collections.namedtuple("Shapes", "t frame shapes")
 # A camera's picture as sensor_msgs/Image has it. step: bytes in a row;
 # data: bytes, height * step of them
 Image = collections.namedtuple("Image", "t frame encoding width height step data")
+# poses: name -> (pos, quat)
+Hands = collections.namedtuple("Hands", "t frame poses")
+# No poses: a goal without a point
+Reach = collections.namedtuple("Reach", "t frame poses seconds")
+# positions: name -> value
+Joints = collections.namedtuple("Joints", "t positions")
 
 # Where star_nav_ros.roslaunch sends the parameters of a launch file under
 # ROS 2 (its PARAMS_TOPIC): std_msgs/String, latched, a JSON dictionary of
