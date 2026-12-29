@@ -15,10 +15,21 @@
 //                        visualization_msgs/MarkerArray  obstacles (latched,
 //                        exact geometry for RViz and accuracy tests)
 //                        std_msgs/UInt32            contacts
+//             --hands--> sensor_msgs/MultiDOFJointState  hands/state (where
+//                        the fingertips are, world frame)
+//                        sensor_msgs/JointState     hands/opening (m between
+//                        the fingers)
+//             --object-> geometry_msgs/PoseStamped  objects/<name> (the true
+//                        poses of the simulator's --task)
 //   simulator <--cmd---- quadrotor_msgs/PositionCommand  pos_cmd
 //             <--vel---- geometry_msgs/TwistStamped      cmd_vel (ground
 //                        robots: body-frame velocity from a planner that
 //                        steers the robot itself)
+//             <--reach-- trajectory_msgs/MultiDOFJointTrajectory  hands/goal
+//                        (its first point: where the hands are to be, and
+//                        when; frame world, or base: the robot carries them
+//                        and walks. No point: back to where it carries them)
+//             <--grip--- sensor_msgs/JointState     hands/grip (openings, m)
 //             <--draw--- nav_msgs/Path              plan_path, route_path
 //                        visualization_msgs/Marker  plan_marker (line strip)
 //                        sensor_msgs/PointCloud2    candidate_paths
@@ -31,8 +42,10 @@
 // physics even when the simulator runs slower than real time.
 
 #include <atomic>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -48,9 +61,12 @@
 #include <quadrotor_msgs/msg/position_command.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
+#include <sensor_msgs/msg/multi_dof_joint_state.hpp>
 #include <sensor_msgs/image_encodings.hpp>
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 #include <std_msgs/msg/u_int32.hpp>
+#include <trajectory_msgs/msg/multi_dof_joint_trajectory.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 
 #include <star_nav_ros/ros.h>
@@ -61,7 +77,7 @@ namespace mujoco_bridge {
 
 class Bridge {
  public:
-  explicit Bridge(const snr::Node& nh) {
+  explicit Bridge(const snr::Node& nh) : nh_(nh) {
     snr::param("state_address", state_address_, "tcp://127.0.0.1:5555");
     snr::param("cmd_address", cmd_address_, "tcp://127.0.0.1:5556");
     snr::param("world_frame", world_frame_, "world");
@@ -84,6 +100,10 @@ class Bridge {
     if (sim_time_) clock_pub_ = nh.advertise<rosgraph_msgs::msg::Clock>("/clock", 10);
     cmd_sub_ = nh.subscribe("pos_cmd", 10, &Bridge::onCommand, this);
     vel_sub_ = nh.subscribe("cmd_vel", 10, &Bridge::onVelocity, this);
+    hands_pub_ = nh.advertise<sensor_msgs::msg::MultiDOFJointState>("hands/state", 5);
+    opening_pub_ = nh.advertise<sensor_msgs::msg::JointState>("hands/opening", 5);
+    reach_sub_ = nh.subscribe("hands/goal", 5, &Bridge::onReach, this);
+    grip_sub_ = nh.subscribe("hands/grip", 5, &Bridge::onGrip, this);
     // The planner's paths, drawn in the simulator's viewer and recording.
     // Points in another frame than the world's are taken as in the robot's
     // (heading only, like CMU's "vehicle" frame). draw_height, if set, puts
@@ -105,7 +125,8 @@ class Bridge {
 
     ctx_ = zmq_ctx_new();
     sub_ = zmq_socket(ctx_, ZMQ_SUB);
-    for (const char* topic : {kTopicState, kTopicDepth, kTopicLidar, kTopicWorld, kTopicImage}) {
+    for (const char* topic : {kTopicState, kTopicDepth, kTopicLidar, kTopicWorld, kTopicImage,
+                              kTopicHands, kTopicObject}) {
       zmq_setsockopt(sub_, ZMQ_SUBSCRIBE, topic, std::strlen(topic));
     }
     int hwm = 20;
@@ -165,6 +186,10 @@ class Bridge {
         onWorld(payload);
       } else if (name == kTopicImage) {
         onImage(payload);
+      } else if (name == kTopicHands) {
+        onHands(payload);
+      } else if (name == kTopicObject) {
+        onObject(payload);
       }
     }
   }
@@ -273,6 +298,66 @@ class Bridge {
       c.data = s.contacts;
       contacts_pub_.publish(c);
     }
+  }
+
+  static std::string nameOf(const char (&raw)[16]) {
+    return std::string(raw, std::find(raw, raw + sizeof(raw), '\0'));
+  }
+
+  void onHands(const std::vector<char>& payload) {
+    HandsHeader h;
+    if (!checkHeader(payload, "hands", &h)) return;
+    if (payload.size() != sizeof(h) + size_t(h.count) * sizeof(HandMsg)) {
+      SNR_WARN_THROTTLE(5.0, "[mujoco_bridge] hands size mismatch");
+      return;
+    }
+    sensor_msgs::msg::MultiDOFJointState state;
+    state.header.stamp = stamp(h.t);
+    state.header.frame_id = world_frame_;
+    sensor_msgs::msg::JointState opening;
+    opening.header = state.header;
+    for (uint32_t i = 0; i < h.count; ++i) {
+      HandMsg hand;
+      std::memcpy(&hand, payload.data() + sizeof(h) + i * sizeof(hand), sizeof(hand));
+      geometry_msgs::msg::Transform t;
+      t.translation.x = hand.pos[0];
+      t.translation.y = hand.pos[1];
+      t.translation.z = hand.pos[2];
+      t.rotation.w = hand.quat[0];
+      t.rotation.x = hand.quat[1];
+      t.rotation.y = hand.quat[2];
+      t.rotation.z = hand.quat[3];
+      state.joint_names.push_back(nameOf(hand.name));
+      state.transforms.push_back(t);
+      opening.name.push_back(state.joint_names.back());
+      opening.position.push_back(hand.opening);
+    }
+    hands_pub_.publish(state);
+    opening_pub_.publish(opening);
+  }
+
+  // One topic per object: another source of its pose (a detector on the
+  // camera's images) can take the place of the simulator's.
+  void onObject(const std::vector<char>& payload) {
+    ObjectMsg o;
+    if (!checkHeader(payload, "object", &o)) return;
+    const std::string name = nameOf(o.name);
+    auto found = object_pubs_.find(name);
+    if (found == object_pubs_.end()) {
+      found = object_pubs_.emplace(
+          name, nh_.advertise<geometry_msgs::msg::PoseStamped>("objects/" + name, 5)).first;
+    }
+    geometry_msgs::msg::PoseStamped pose;
+    pose.header.stamp = stamp(o.t);
+    pose.header.frame_id = world_frame_;
+    pose.pose.position.x = o.pos[0];
+    pose.pose.position.y = o.pos[1];
+    pose.pose.position.z = o.pos[2];
+    pose.pose.orientation.w = o.quat[0];
+    pose.pose.orientation.x = o.quat[1];
+    pose.pose.orientation.y = o.quat[2];
+    pose.pose.orientation.z = o.quat[3];
+    found->second.publish(pose);
   }
 
   void onDepth(const std::vector<char>& payload) {
@@ -508,6 +593,80 @@ class Bridge {
     zmq_send(pub_, &v, sizeof(v), 0);
   }
 
+  static bool setName(const std::string& name, HandMsg* hand) {
+    if (name.size() > sizeof(hand->name)) return false;
+    std::copy(name.begin(), name.end(), hand->name);
+    return true;
+  }
+
+  template <typename Header>
+  void sendHands(const char* topic, const Header& h, const std::vector<HandMsg>& hands) {
+    std::vector<char> payload(sizeof(h) + hands.size() * sizeof(HandMsg));
+    std::memcpy(payload.data(), &h, sizeof(h));
+    if (!hands.empty()) {
+      std::memcpy(payload.data() + sizeof(h), hands.data(), hands.size() * sizeof(HandMsg));
+    }
+    std::lock_guard<std::mutex> lock(pub_mutex_);
+    zmq_send(pub_, topic, std::strlen(topic), ZMQ_SNDMORE);
+    zmq_send(pub_, payload.data(), payload.size(), 0);
+  }
+
+  void onReach(const trajectory_msgs::msg::MultiDOFJointTrajectory& msg) {
+    ReachHeader h{};
+    h.version = kProtocolVersion;
+    h.t = snr::seconds(msg.header.stamp);
+    h.seconds = 1.5;  // for a goal without a point: back to the robot's side
+    const std::string& frame = msg.header.frame_id;
+    if (frame != world_frame_ && frame != "base") {
+      SNR_WARN_THROTTLE(1.0, "[mujoco_bridge] hands/goal in the frame '%s': %s or base",
+                        frame.c_str(), world_frame_.c_str());
+      return;
+    }
+    h.frame = frame == world_frame_ ? kFrameWorld : kFrameBody;
+    std::vector<HandMsg> hands;
+    if (!msg.points.empty()) {
+      const auto& point = msg.points.front();
+      h.seconds = snr::Duration(point.time_from_start).seconds();
+      if (point.transforms.size() != msg.joint_names.size()) {
+        SNR_WARN_THROTTLE(1.0, "[mujoco_bridge] hands/goal: %zu names, %zu poses",
+                          msg.joint_names.size(), point.transforms.size());
+        return;
+      }
+      for (size_t i = 0; i < point.transforms.size(); ++i) {
+        const auto& t = point.transforms[i];
+        HandMsg hand{};
+        if (!setName(msg.joint_names[i], &hand)) return;
+        hand.pos[0] = t.translation.x;
+        hand.pos[1] = t.translation.y;
+        hand.pos[2] = t.translation.z;
+        hand.quat[0] = t.rotation.w;
+        hand.quat[1] = t.rotation.x;
+        hand.quat[2] = t.rotation.y;
+        hand.quat[3] = t.rotation.z;
+        hands.push_back(hand);
+      }
+    }
+    h.count = uint32_t(hands.size());
+    sendHands(kTopicReach, h, hands);
+  }
+
+  void onGrip(const sensor_msgs::msg::JointState& msg) {
+    if (msg.name.size() != msg.position.size()) return;
+    HandsHeader h{};
+    h.version = kProtocolVersion;
+    h.t = snr::seconds(msg.header.stamp);
+    std::vector<HandMsg> hands;
+    for (size_t i = 0; i < msg.name.size(); ++i) {
+      HandMsg hand{};
+      if (!setName(msg.name[i], &hand)) return;
+      hand.quat[0] = 1.0;
+      hand.opening = msg.position[i];
+      hands.push_back(hand);
+    }
+    h.count = uint32_t(hands.size());
+    sendHands(kTopicGrip, h, hands);
+  }
+
   // Draws points of one frame on a layer of the simulator's overlay.
   class Drawing {
    public:
@@ -611,6 +770,7 @@ class Bridge {
     drawing.send(kDrawWaypoints);
   }
 
+  snr::Node nh_;
   std::string state_address_, cmd_address_, world_frame_, camera_frame_;
   double cloud_resolution_ = 0.1;
 
@@ -621,6 +781,10 @@ class Bridge {
   snr::Publisher<std_msgs::msg::UInt32> contacts_pub_;
   snr::Publisher<visualization_msgs::msg::MarkerArray> obstacles_pub_;
   snr::Publisher<rosgraph_msgs::msg::Clock> clock_pub_;
+  snr::Publisher<sensor_msgs::msg::MultiDOFJointState> hands_pub_;
+  snr::Publisher<sensor_msgs::msg::JointState> opening_pub_;
+  std::map<std::string, snr::Publisher<geometry_msgs::msg::PoseStamped>> object_pubs_;
+  snr::Subscriber reach_sub_, grip_sub_;
   int ring_segments_ = 24;
   double ring_tube_ = 0.04;
   snr::Subscriber cmd_sub_, vel_sub_;

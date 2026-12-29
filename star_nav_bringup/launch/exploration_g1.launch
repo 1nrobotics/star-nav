@@ -49,7 +49,8 @@
     <arg name="exploration_width" default="9.0"/>
     <arg name="exploration_height" default="9.0"/>
     <arg name="line_spacing" default="3.0"/>
-    <!-- waypoints, or frontier: map the place without preset waypoints -->
+    <!-- waypoints; frontier: map the place without preset waypoints; fetch:
+         take a bottle from one table to another -->
     <arg name="explore" default="waypoints"/>
 
     <include file="$(find star_nav_bringup)/launch/exploration_ground.launch" pass_all_args="true"/>

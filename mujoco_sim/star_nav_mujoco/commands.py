@@ -1,8 +1,11 @@
-"""What a planner asks of a robot: a position setpoint or a velocity.
+"""What a robot is asked to do.
 
-Every robot takes these two and nothing else. A robot's controller says
-which of them it follows (``Controller.accepts`` in ``robots/``); the
-simulator refuses the other.
+A planner sends a position setpoint or a velocity. Every robot takes these
+two and nothing else. A robot's controller says which of them it follows
+(``Controller.accepts`` in ``robots/``); the simulator refuses the other.
+
+A robot with hands (``Robot.hands``) also takes goals for them, from whoever
+does the work with them.
 """
 
 from __future__ import annotations
@@ -33,3 +36,20 @@ class Velocity:
   """A body-frame velocity, from a planner that steers the robot itself."""
 
   twist: np.ndarray  # forward (m/s), sideways (m/s), turn rate (rad/s)
+
+
+@dataclasses.dataclass
+class Hands:
+  """Where the fingertips are to be, and how long they take to get there.
+
+  In the world's frame a hand goes to its place and stays there while the
+  body follows as it must; the robot does not walk. A hand that is not named
+  stays where it is. In the body's frame (on the floor under the body,
+  along its heading) the robot carries its hands and walks as it is told; a
+  hand that is not named goes back to where it is carried in walking, so a
+  goal without poses ends the work.
+  """
+
+  poses: dict[str, np.ndarray]  # hand -> 4 x 4: x along the fingers, z up
+  seconds: float
+  in_world: bool = True

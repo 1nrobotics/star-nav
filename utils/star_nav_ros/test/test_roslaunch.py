@@ -37,7 +37,7 @@ ARGUMENTS = {
         ["map_size_x:=30.0", "cmu_path_scale:=0.8", "use_sim_time:=false"]],
     "exploration_t1.launch": [[], ["planner:=lite"], ["explore:=frontier"]],
     "exploration_as2.launch": [[], ["planner:=lite"], ["world:=forest"]],
-    "exploration_g1.launch": [[], ["planner:=lite"], ["world:=forest"]],
+    "exploration_g1.launch": [[], ["planner:=lite"], ["world:=forest"], ["explore:=fetch", "seed:=3"]],
     "exploration_mujoco.launch": [
         [], ["sensor:=lidar"], ["explore:=frontier"], ["viewer:=false", "start_sim:=false"]],
     "exploration_sim.launch": [[], ["use_rviz:=false"]],

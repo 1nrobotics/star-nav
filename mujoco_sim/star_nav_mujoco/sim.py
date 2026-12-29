@@ -27,6 +27,7 @@ from star_nav_mujoco import protocol
 from star_nav_mujoco import robots
 from star_nav_mujoco import rooms as rooms_lib
 from star_nav_mujoco import scene
+from star_nav_mujoco import tabletop
 from star_nav_mujoco import textures
 from star_nav_mujoco import world
 
@@ -43,6 +44,8 @@ class SimConfig:
   robot: str = robots.DEFAULT  # a module of robots/
   house: bool = False  # the house (house.py) instead of the forest
   rooms: rooms_lib.Config | None = None  # a generated house (rooms.py) instead
+  # Two tables and a bottle in the house, for a robot with hands (tabletop.py)
+  task: tabletop.Task | None = None
   timestep: float = 0.002  # ground robots use their own (Robot.timestep)
   depth_range: float = 10.0  # returns beyond this are reported as 0
   cmd_timeout: float = 0.5  # hold position when commands stop (s)
@@ -78,12 +81,12 @@ class Simulator:
     self.robot = robots.get(self.cfg.robot)
     if self.cfg.lidar is not None:
       self.cfg.lidar = self.robot.mount_lidar(self.cfg.lidar)
-    extra = ''
+    self._extra = ''
     if self.plan is not None:
-      extra = self.plan.xml(self.robot.house_wall_height)
+      self._extra = self.plan.xml(self.robot.house_wall_height)
     elif self.cfg.house:
-      extra = house.xml(self.robot.house_wall_height)
-    spec = self.robot.build(self.cfg, self.obstacles, extra)
+      self._extra = house.xml(self.robot.house_wall_height)
+    spec = self._build(self.cfg)
     textures.apply(spec)
     self.model = spec.compile()
     self.data = mujoco.MjData(self.model)
@@ -107,10 +110,21 @@ class Simulator:
     self.fallen = False
     self.contact_steps = 0
     self._contact_pairs = set()
+    # What the robot handles may touch its fingers and the tables, and nothing
+    # else.
+    self._handled = m.body('bottle').id if self.cfg.task else -1
+    self._objects = {}  # name -> body
+    self._may_handle = set()
+    if self.cfg.task:
+      tables = {t: m.body(t).id for t in self.cfg.task.tables()}
+      self._objects = {'bottle': self._handled, **tables}
+      self._may_handle = set(tables.values()) | {
+          b for b in self._robot_bodies if m.body(b).name.endswith(self.robot.fingers)}
     self._clearance = None
     if self.cfg.near > 0:
       solid = [g for g in range(m.ngeom)
-               if m.geom_contype[g] or m.geom_conaffinity[g]]
+               if (m.geom_contype[g] or m.geom_conaffinity[g])
+               and m.geom_bodyid[g] != self._handled]
       mine = [g for g in solid if m.geom_bodyid[g] in self._robot_bodies]
       self._clearance = clearance.Clearance(
           m, mine, [g for g in solid if g not in mine and g not in self._walkable],
@@ -146,13 +160,21 @@ class Simulator:
         # A ray cast takes longer with every body in the model, also with
         # those it ignores: the path markers made a scan several times
         # slower. The lidar scans a copy of the scene without them.
-        m = self.robot.build(dataclasses.replace(self.cfg, draw=False),
-                             self.obstacles, extra).compile()
+        m = self._build(dataclasses.replace(self.cfg, draw=False)).compile()
         assert m.nq == self.model.nq
         self._scan_data = mujoco.MjData(m)
         body = m.body(self.robot.body).id
       self.lidar = lidar_lib.Lidar(m, self.cfg.lidar, body)
       self.cfg.lidar = self.lidar.cfg  # with the model's range
+
+  def _build(self, cfg: SimConfig) -> mujoco.MjSpec:
+    spec = self.robot.build(cfg, self.obstacles, self._extra)
+    if cfg.task:
+      if not self.robot.fingers:
+        raise ValueError(f'{cfg.robot} has no hands for the task')
+      tabletop.add_tables(spec, cfg.task)
+      tabletop.add_bottle(spec, cfg.task)
+    return spec
 
   # -- state -----------------------------------------------------------------
 
@@ -189,6 +211,28 @@ class Simulator:
     return protocol.State(d.time, d.qpos[0:3].copy(), d.qpos[3:7].copy(),
                           d.qvel[0:3].copy(), d.qvel[3:6].copy(),
                           self.contact_steps)
+
+  def hands(self) -> list[protocol.Hand]:
+    """Where the fingertips are and how far apart the fingers."""
+    if not self.robot.hands:
+      return []
+    loco, out = self.controller.locomotion, []
+    for name, tip, opening in zip(self.robot.hands, loco.tips(), loco.openings()):
+      quat = np.empty(4)
+      mujoco.mju_mat2Quat(quat, tip[:3, :3].flatten())
+      out.append(protocol.Hand(name, tip[:3, 3], quat, float(opening)))
+    return out
+
+  def objects(self) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """Name, position and quaternion of the bottle (its middle) and of the
+    tables (the middle of the front edge of the top, x to the back)."""
+    out = []
+    for name, body in self._objects.items():
+      pos = self.data.xpos[body].copy()
+      if name != 'bottle':
+        pos[2] = self.cfg.task.tables()[name].height
+      out.append((name, pos, self.data.xquat[body].copy()))
+    return out
 
   # -- commands ----------------------------------------------------------------
 
@@ -233,6 +277,35 @@ class Simulator:
     self._twist_time = self.data.time if t is None else t
     return True
 
+  def move_hands(self, in_world: bool, seconds: float,
+                 hands: list[protocol.Hand]) -> bool:
+    """Moves the hands (``commands.Hands``). Returns False, and changes
+    nothing, for a hand the robot does not have or a bad value."""
+    poses = {}
+    for h in hands:
+      size = np.linalg.norm(h.quat)
+      if (h.name not in self.robot.hands or not np.all(np.isfinite(h.pos)) or
+          not np.isfinite(size) or size < 1e-6):
+        return False
+      rot = np.empty(9)
+      mujoco.mju_quat2Mat(rot, h.quat / size)
+      poses[h.name] = np.eye(4)
+      poses[h.name][:3, :3], poses[h.name][:3, 3] = rot.reshape(3, 3), h.pos
+    if not self.robot.hands or not math.isfinite(seconds):
+      return False
+    self.controller.locomotion.move_hands(
+        commands.Hands(poses, max(seconds, 0.1), in_world))
+    return True
+
+  def grip(self, hands: list[protocol.Hand]) -> bool:
+    """Opens or closes hands to their ``opening``."""
+    if any(h.name not in self.robot.hands or not math.isfinite(h.opening)
+           for h in hands):
+      return False
+    for h in hands:
+      self.controller.locomotion.grip(self.robot.hands.index(h.name), h.opening)
+    return True
+
   def draw(self, layer: int, points) -> bool:
     """Draws a path of the planner's (world frame) on a layer of overlay.py.
 
@@ -273,16 +346,20 @@ class Simulator:
                   np.round(d.qpos[0:3], 3))
 
   def _touching(self) -> bool:
-    """True if the robot touches anything (a ground robot: but the ground)."""
+    """True if the robot touches anything (a ground robot: but the ground), or
+    what it handles anything but the tables and its fingers."""
     bodies = self.model.geom_bodyid
     robot = self._robot_bodies
     touching = False
     pairs = set()
     for c in self.data.contact[:self.data.ncon]:
       a, b = bodies[c.geom1] in robot, bodies[c.geom2] in robot
-      if a == b:
+      if self._handled in (bodies[c.geom1], bodies[c.geom2]):
+        if {bodies[c.geom1], bodies[c.geom2]} & self._may_handle:
+          continue
+      elif a == b:
         continue  # self-contact or not the robot
-      if self.robot.on_ground and self._ground in (c.geom1, c.geom2):
+      elif self.robot.on_ground and self._ground in (c.geom1, c.geom2):
         continue
       if ({c.geom1, c.geom2} & self._feet) and ({c.geom1, c.geom2} & self._walkable):
         continue
@@ -394,6 +471,7 @@ class RunConfig:
   state_port: int = 5555
   cmd_port: int = 5556
   state_rate: float = 200.0
+  hands_rate: float = 50.0  # hands, and the objects of the task
   depth_rate: float = 30.0
   camera_rate: float = 0.0  # colour images a second (0: none)
   realtime_factor: float = 1.0
@@ -416,6 +494,9 @@ def run(sim: Simulator, rc: RunConfig) -> None:
   sub = ctx.socket(zmq.SUB)
   sub.setsockopt(zmq.SUBSCRIBE, protocol.TOPIC_CMD)
   sub.setsockopt(zmq.SUBSCRIBE, protocol.TOPIC_VEL)
+  if sim.robot.hands:
+    sub.setsockopt(zmq.SUBSCRIBE, protocol.TOPIC_REACH)
+    sub.setsockopt(zmq.SUBSCRIBE, protocol.TOPIC_GRIP)
   if sim.cfg.draw:
     sub.setsockopt(zmq.SUBSCRIBE, protocol.TOPIC_DRAW)
   sub.bind(f'tcp://{rc.bind}:{rc.cmd_port}')
@@ -425,6 +506,8 @@ def run(sim: Simulator, rc: RunConfig) -> None:
   world_msg = protocol.pack_world(sim.obstacles)
   dt = sim.model.opt.timestep
   state_every = max(1, round(1.0 / (rc.state_rate * dt)))
+  hands_every = (max(1, round(1.0 / (rc.hands_rate * dt)))
+                 if sim.robot.hands else 0)
   depth_period = 1.0 / rc.depth_rate
   next_depth = 0.0 if sim.has_depth else float('inf')
   lidar_period = 1.0 / sim.cfg.lidar.rate if sim.lidar else 0.0
@@ -472,6 +555,12 @@ def run(sim: Simulator, rc: RunConfig) -> None:
         if steps % state_every == 0:
           pub.send_multipart([protocol.TOPIC_STATE,
                               protocol.pack_state(sim.state())])
+        if hands_every and steps % hands_every == 0:
+          pub.send_multipart([protocol.TOPIC_HANDS,
+                              protocol.pack_hands(sim.time, sim.hands())])
+          for thing in sim.objects():
+            pub.send_multipart([protocol.TOPIC_OBJECT,
+                                protocol.pack_object(sim.time, *thing)])
         if sim.time >= next_depth:
           t0 = time.perf_counter()
           depth = sim.render_depth()
@@ -514,6 +603,10 @@ def run(sim: Simulator, rc: RunConfig) -> None:
           elif topic == protocol.TOPIC_CMD:
             _, pos, vel, acc, yaw, yaw_rate = protocol.unpack_cmd(payload)
             ok = sim.set_command(commands.Setpoint(pos, vel, acc, yaw, yaw_rate))
+          elif topic == protocol.TOPIC_REACH:
+            ok = sim.move_hands(*protocol.unpack_reach(payload))
+          elif topic == protocol.TOPIC_GRIP:
+            ok = sim.grip(protocol.unpack_hands(payload)[1])
           else:
             continue
         except (protocol.ProtocolError, struct.error) as e:
@@ -549,7 +642,8 @@ def run(sim: Simulator, rc: RunConfig) -> None:
               stats['image'] / span, 1000 * stats['paint'] / max(stats['image'], 1))
         if stats['bad_cmds']:
           log.warning('%d commands not followed as sent in the last %.0fs '
-                      '(non-finite fields, or a velocity for a robot that follows none)',
+                      '(non-finite fields, a velocity for a robot that follows '
+                      'none, or a hand it does not have)',
                       stats['bad_cmds'], span)
         log.info('rt=%.2f physics=%.0fHz%s cmds=%.0fHz contacts=%d',
                  stats['steps'] * dt / span, stats['steps'] / span, sensors,

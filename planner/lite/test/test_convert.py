@@ -85,6 +85,20 @@ class ConvertTest(unittest.TestCase):
         back = self.there_and_back("pose", goal)
         np.testing.assert_allclose(back.pos, (1.5, 2.5, 0.0))
 
+    def test_hands(self):
+        poses = {"left": ((0.1, 0.2, 0.9), rosio.quat_of(0.3)),
+                 "right": ((0.1, -0.2, 0.9), (1.0, 0.0, 0.0, 0.0))}
+        back = self.there_and_back("hands", rosio.Hands(2.0, "world", poses))
+        self.assertEqual((back.t, back.frame), (2.0, "world"))
+        self.assertEqual(back.poses, poses)
+        back = self.there_and_back("reach", rosio.Reach(
+            2.0, "base", {"right": (np.array(poses["right"][0]), poses["right"][1])}, 1.25))
+        self.assertEqual((back.frame, back.seconds), ("base", 1.25))
+        self.assertEqual(back.poses, {"right": poses["right"]})
+        self.assertEqual(self.there_and_back("reach", rosio.Reach(2.0, "base", {}, 1.0)).poses, {})
+        back = self.there_and_back("joints", rosio.Joints(3.0, {"right": np.float64(0.06)}))
+        self.assertEqual(back.positions, {"right": 0.06})
+
     def test_a_cloud(self):
         pts = np.random.RandomState(0).uniform(-5, 5, (1000, 3)).astype(np.float32)
         back = self.there_and_back("cloud", rosio.Cloud(2.5, "world", pts))

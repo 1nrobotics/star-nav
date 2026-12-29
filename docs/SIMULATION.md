@@ -206,10 +206,10 @@ Origins' whole-body policy:
 ./scripts/fetch_cmu_paths.sh
 roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true
 rostest star_nav_bringup g1_smoke.test
+rostest star_nav_bringup fetch_smoke.test   # takes a bottle from table to table
 ```
 
-Status, limitations and the demo that takes a bottle from table to table:
-[HUMANOID.md](HUMANOID.md#the-g1-with-grippers).
+Status and limitations: [HUMANOID.md](HUMANOID.md#the-g1-with-grippers).
 
 Details, options and the bridge protocol: [mujoco_sim/README.md](../mujoco_sim/README.md).
 

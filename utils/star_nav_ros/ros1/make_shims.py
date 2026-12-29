@@ -23,10 +23,11 @@ geometry_msgs/Vector3
 nav_msgs/OccupancyGrid nav_msgs/Odometry nav_msgs/Path
 quadrotor_msgs/PositionCommand
 rosgraph_msgs/Clock
-sensor_msgs/Image sensor_msgs/Imu sensor_msgs/Joy sensor_msgs/PointCloud2 sensor_msgs/PointField
-sensor_msgs/Range
+sensor_msgs/Image sensor_msgs/Imu sensor_msgs/JointState sensor_msgs/Joy sensor_msgs/MultiDOFJointState
+sensor_msgs/PointCloud2 sensor_msgs/PointField sensor_msgs/Range
 std_msgs/Bool std_msgs/ColorRGBA std_msgs/Empty std_msgs/Float32 std_msgs/Float64 std_msgs/Header
 std_msgs/Int8 std_msgs/Int32 std_msgs/String std_msgs/UInt32
+trajectory_msgs/MultiDOFJointTrajectory
 traj_utils/Bspline traj_utils/DataDisp traj_utils/MultiBsplines
 visualization_msgs/Marker visualization_msgs/MarkerArray
 """.split()

@@ -6,7 +6,7 @@
 
 namespace mujoco_bridge {
 
-constexpr uint16_t kProtocolVersion = 4;
+constexpr uint16_t kProtocolVersion = 5;
 
 constexpr char kTopicState[] = "state";
 constexpr char kTopicDepth[] = "depth";
@@ -16,6 +16,10 @@ constexpr char kTopicImage[] = "image";
 constexpr char kTopicCmd[] = "cmd";
 constexpr char kTopicVel[] = "vel";
 constexpr char kTopicDraw[] = "draw";
+constexpr char kTopicHands[] = "hands";
+constexpr char kTopicObject[] = "object";
+constexpr char kTopicReach[] = "reach";
+constexpr char kTopicGrip[] = "grip";
 
 #pragma pack(push, 1)
 
@@ -118,6 +122,43 @@ struct DrawHeader {
   uint32_t count;
 };
 
+// Followed by `count` HandMsg records: the state of a robot's hands, and
+// (grip) the openings its hands are to have.
+struct HandsHeader {
+  uint16_t version;
+  uint16_t pad0;
+  uint32_t count;
+  double t;
+};
+
+struct HandMsg {
+  char name[16];   // zeros at the end
+  double pos[3];   // of the fingertips
+  double quat[4];  // w, x, y, z
+  double opening;  // m between the fingers
+};
+
+struct ObjectMsg {
+  uint16_t version;
+  uint16_t pad0;
+  uint32_t pad1;
+  double t;
+  char name[16];
+  double pos[3];
+  double quat[4];  // w, x, y, z
+};
+
+enum HandsFrame : uint16_t { kFrameWorld = 0, kFrameBody = 1 };
+
+// Followed by `count` HandMsg records: where the hands are to be in `seconds`.
+struct ReachHeader {
+  uint16_t version;
+  uint16_t frame;
+  uint32_t count;
+  double t;
+  double seconds;
+};
+
 #pragma pack(pop)
 
 static_assert(sizeof(StateMsg) == 124, "StateMsg layout");
@@ -129,5 +170,9 @@ static_assert(sizeof(ObstacleMsg) == 28, "ObstacleMsg layout");
 static_assert(sizeof(CmdMsg) == 104, "CmdMsg layout");
 static_assert(sizeof(VelMsg) == 40, "VelMsg layout");
 static_assert(sizeof(DrawHeader) == 8, "DrawHeader layout");
+static_assert(sizeof(HandsHeader) == 16, "HandsHeader layout");
+static_assert(sizeof(HandMsg) == 80, "HandMsg layout");
+static_assert(sizeof(ObjectMsg) == 88, "ObjectMsg layout");
+static_assert(sizeof(ReachHeader) == 24, "ReachHeader layout");
 
 }  // namespace mujoco_bridge

@@ -1,7 +1,7 @@
 """Messages to plain values and back, for ROS 1 and ROS 2 alike.
 
 The message packages (geometry_msgs, nav_msgs, rosgraph_msgs, sensor_msgs,
-std_msgs, tf2_msgs, visualization_msgs) have the same names and fields under
+std_msgs, tf2_msgs, trajectory_msgs, visualization_msgs) have the same names and fields under
 both, so one piece of code builds and reads them. Three things differ and
 are dealt with here: the names of the time stamp's fields, what a byte array
 is given as, and that ROS 2 takes only Python's own int and float in a
@@ -13,8 +13,8 @@ import math
 
 import numpy as np
 
-from star_nav_lite.rosio import (Cloud, Frame, Image, Line, Map, Odom, Point, Pose, Route,
-                                 Shape, Shapes, Velocity)
+from star_nav_lite.rosio import (Cloud, Frame, Hands, Image, Joints, Line, Map, Odom, Point,
+                                 Pose, Reach, Route, Shape, Shapes, Velocity)
 
 # visualization_msgs/Marker's type of each kind of Shape
 _MARKER = {"box": 1, "sphere": 2, "cylinder": 3, "line": 4, "boxes": 6}
@@ -38,12 +38,16 @@ def msg_class(kind):
     if kind == "shapes":
         from visualization_msgs.msg import MarkerArray
         return MarkerArray
+    if kind == "reach":
+        from trajectory_msgs.msg import MultiDOFJointTrajectory
+        return MultiDOFJointTrajectory
     return {"odom": nav.Odometry, "pose": geometry.PoseStamped, "cloud": sensor.PointCloud2,
             "velocity": geometry.TwistStamped, "twist": geometry.Twist, "path": nav.Path,
             "grid": nav.OccupancyGrid, "bool": std.Bool, "string": std.String,
             "clock": rosgraph.Clock, "point": geometry.PointStamped,
             "terrain": sensor.PointCloud2, "count": std.UInt32, "empty": std.Empty,
-            "image": sensor.Image}[kind]
+            "image": sensor.Image, "hands": sensor.MultiDOFJointState,
+            "joints": sensor.JointState}[kind]
 
 
 # -- time stamps: secs and nsecs (ROS 1), sec and nanosec (ROS 2) ----------
@@ -96,6 +100,22 @@ def _set_pose(pose, pos, quat):
 
 def _quat(o):
     return (o.w, o.x, o.y, o.z)
+
+
+def _named_poses(names, transforms):
+    return {name: (_xyz(t.translation), _quat(t.rotation))
+            for name, t in zip(names, transforms)}
+
+
+def _transforms(poses):
+    from geometry_msgs.msg import Transform
+    out = []
+    for pos, quat in poses.values():
+        t = Transform()
+        _set_xyz(t.translation, pos)
+        t.rotation.w, t.rotation.x, t.rotation.y, t.rotation.z = (float(a) for a in quat)
+        out.append(t)
+    return out
 
 
 # -- message -> value --------------------------------------------------------
@@ -169,6 +189,16 @@ def from_msg(kind, msg):
         # bytes under ROS 1, an array under ROS 2
         return Image(_time(msg.header), msg.header.frame_id, msg.encoding, msg.width,
                      msg.height, msg.step, bytes(msg.data))
+    if kind == "hands":
+        return Hands(_time(msg.header), msg.header.frame_id,
+                     _named_poses(msg.joint_names, msg.transforms))
+    if kind == "reach":
+        point = msg.points[0] if msg.points else None
+        return Reach(_time(msg.header), msg.header.frame_id,
+                     _named_poses(msg.joint_names, point.transforms) if point else {},
+                     _seconds(point.time_from_start) if point else 0.0)
+    if kind == "joints":
+        return Joints(_time(msg.header), dict(zip(msg.name, msg.position)))
     if kind == "tf":
         t = msg.transforms[0]
         return Frame(_time(t.header), t.header.frame_id, t.child_frame_id,
@@ -259,6 +289,23 @@ def to_msg(kind, value):
         msg.width, msg.height, msg.step = int(value.width), int(value.height), int(value.step)
         msg.data = (bytes(value.data) if _ros1(msg.header.stamp)
                     else array.array("B", bytes(value.data)))
+    elif kind == "hands":
+        _header(msg.header, value.t, value.frame)
+        msg.joint_names = list(value.poses)
+        msg.transforms = _transforms(value.poses)
+    elif kind == "reach":
+        _header(msg.header, value.t, value.frame)
+        if value.poses:
+            from trajectory_msgs.msg import MultiDOFJointTrajectoryPoint
+            point = MultiDOFJointTrajectoryPoint()
+            msg.joint_names = list(value.poses)
+            point.transforms = _transforms(value.poses)
+            _set_stamp(point.time_from_start, value.seconds)
+            msg.points = [point]
+    elif kind == "joints":
+        _header(msg.header, value.t, "")
+        msg.name = list(value.positions)
+        msg.position = [float(v) for v in value.positions.values()]
     elif kind == "tf":
         from geometry_msgs.msg import TransformStamped
         t = TransformStamped()

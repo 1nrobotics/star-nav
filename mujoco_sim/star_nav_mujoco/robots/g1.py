@@ -26,6 +26,7 @@ import numpy as np
 
 from star_nav_mujoco import assets
 from star_nav_mujoco import carrot
+from star_nav_mujoco import commands
 from star_nav_mujoco import robots
 from star_nav_mujoco import scene
 from star_nav_mujoco import tracking
@@ -65,8 +66,9 @@ DECIMATION = 20  # policy at 50 Hz
 DELAY = 10  # physics steps from the policy to the motors
 LEG, ARM = (88, 139, 88, 139, 50, 50), (25, 25, 25, 25, 25, 5, 5)
 TORQUE_LIMIT = (*LEG, *LEG, 88, 50, 50, *ARM, *ARM)  # N m
-CLOSED, OPEN = -0.02, 0.0245  # finger joints (m)
+CLOSED, OPEN = -0.02, 0.0245  # finger joints, shut and wide open (m)
 FINGER_SPEED = 0.065  # m/s
+PADS_APART = 0.0458  # m between the pads with both finger joints at 0
 GRIP_FORCE = 40.0  # N, the gripper's motor
 
 # When the policy looks up the palms' path (s from now), and how far back
@@ -346,8 +348,25 @@ class Locomotion:
   # -- hands -------------------------------------------------------------------
 
   def grip(self, hand: int, opening: float) -> None:
-    """Moves a gripper's fingers (``CLOSED`` to ``OPEN``)."""
-    self._opening[hand] = opening
+    """Moves a gripper's pads to ``opening`` m from each other."""
+    self._opening[hand] = min(max((opening - PADS_APART) / 2, CLOSED), OPEN)
+
+  def openings(self) -> np.ndarray:
+    fingers = self.data.qpos[self._fingers].reshape(2, 2)
+    return PADS_APART + fingers.sum(axis=1)
+
+  def tips(self) -> np.ndarray:
+    return self.palms() @ self.tip
+
+  def move_hands(self, goal: commands.Hands) -> None:
+    palms = self.aims() if goal.in_world else carried()
+    for hand, tip in goal.poses.items():
+      i = SIDES.index(hand)
+      palms[i] = tip @ np.linalg.inv(self.tip[i])
+    if goal.in_world:
+      self.reach(palms, goal.seconds)
+    else:
+      self.carry(goal.seconds, palms)
 
   def palms(self) -> np.ndarray:
     """Where both palms are (2 x 4 x 4)."""
@@ -489,6 +508,8 @@ class G1(robots.GroundRobot):
   type = 'legged'
   body = TRUNK
   camera = CAMERA
+  hands = SIDES
+  fingers = ('_finger_1', '_finger_2')
   timestep = TIMESTEP
   size = SIZE
   stand_height = STAND_HEIGHT

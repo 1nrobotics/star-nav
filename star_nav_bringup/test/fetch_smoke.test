@@ -1,0 +1,34 @@
+<launch>
+    <!-- Headless end-to-end check of fetching with the G1 humanoid and its
+         grippers in MuJoCo:
+         rostest star_nav_bringup fetch_smoke.test
+         Needs the robot (the g1 option of scripts/setup_mujoco_env.sh) and
+         the CMU planner's paths (scripts/fetch_cmu_paths.sh).
+         The planner walks it through the house to a table; it takes the
+         bottle there, carries it to another table and puts it down.
+         seed:=N puts the tables and the bottle in other places. -->
+    <arg name="start_sim" default="true"/>
+    <arg name="sim_host" default="127.0.0.1"/>
+    <arg name="sim_args" default=""/>
+    <arg name="lidar" default="uniform"/>
+    <arg name="seed" default="1"/>
+    <!-- auto (cmu), cmu or lite -->
+    <arg name="planner" default="auto"/>
+
+    <include file="$(find star_nav_bringup)/launch/exploration_g1.launch">
+        <arg name="use_rviz" value="false"/>
+        <arg name="viewer" value="false"/>
+        <arg name="start_sim" value="$(arg start_sim)"/>
+        <arg name="sim_host" value="$(arg sim_host)"/>
+        <arg name="sim_args" value="$(arg sim_args)"/>
+        <arg name="lidar" value="$(arg lidar)"/>
+        <arg name="seed" value="$(arg seed)"/>
+        <arg name="planner" value="$(arg planner)"/>
+        <arg name="explore" value="fetch"/>
+    </include>
+
+    <test test-name="fetch_smoke" pkg="star_nav_bringup" type="fetch_smoke_test.py" time-limit="600.0">
+        <param name="contacts_topic" value="/mujoco/contacts"/>
+        <param name="mission_timeout" value="300.0"/>
+    </test>
+</launch>

@@ -68,6 +68,19 @@ class Locomotion(Protocol):
 
   def before_step(self) -> None: ...
 
+  # With hands (``Robot.hands``), these too.
+
+  def move_hands(self, goal: commands.Hands) -> None: ...
+
+  def grip(self, hand: int, opening: float) -> None:
+    """Opens or closes a hand to ``opening`` m between its fingers."""
+
+  def tips(self):
+    """Where the fingertips are: a 4 x 4 for each hand."""
+
+  def openings(self):
+    """The distance between the fingers of each hand (m)."""
+
 
 class Robot:
   """What the simulator needs to know about a robot."""
@@ -78,6 +91,9 @@ class Robot:
   type = ''
   body = ''  # root body (a free joint: qpos[0:7] is its pose)
   camera = ''  # depth camera
+  hands: tuple[str, ...] = ()  # names of its hands, if it can use them
+  # Bodies (name suffixes) that may touch what it handles (tabletop.py).
+  fingers: tuple[str, ...] = ()
   on_ground = False  # drives or walks: touching the ground is not a contact
   # Defaults of the command line.
   world = 'forest'

@@ -78,14 +78,14 @@ procedure and what each step must show to pass.
 - `legged` (Lite3, T1, AS2 and G1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py` and `test_waypoint_router.py`
   next to it, `lite3_smoke.test`,
-  `t1_smoke.test`, `as2_smoke.test`, `g1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
+  `t1_smoke.test`, `as2_smoke.test`, `g1_smoke.test`, `fetch_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
   console_lite3_smoke.test` must pass; and, for the lite planner
   (`planner:=lite`), the tests in `planner/lite/test/`,
   `lite3_smoke.test planner:=lite` and, under ROS 2,
   `planner/lite/test/ros2_mission.sh --mission` (the steps `lite-ros2` and
   `lite3-lite-ros2`); and, under ROS 2, the same test files run by
   `python3 -m star_nav_ros.rostest` (the steps `lite3-ros2`,
-  `lite3-lite-smoke-ros2`, `t1-ros2`, `as2-ros2`, `g1-ros2`, `frontier-ros2` and
+  `lite3-lite-smoke-ros2`, `t1-ros2`, `as2-ros2`, `g1-ros2`, `fetch-ros2`, `frontier-ros2` and
   `console-lite3-ros2`) and `test_turn_guard.py` and
   `test_waypoint_router.py` in the ROS 2 container (the step
   `cmu-unit-ros2`).

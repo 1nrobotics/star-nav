@@ -191,17 +191,24 @@ rows cannot be repeated from the launch files):
 ## The G1 with grippers
 
 Unitree's G1 (29 joints) with a Dex1-1 gripper on each arm, in the MuJoCo
-simulator. It does two things, which are not joined yet:
+simulator:
 
 - **It navigates**: the house's mission with the CMU planner, as the T1 and
   the quadrupeds do (`exploration_g1.launch`, `g1_smoke.test`).
-- **It fetches** (`mujoco_sim/star_nav_mujoco/fetch.py`, no ROS): it walks to
-  a table, takes a bottle with its right hand, carries it to another table,
-  puts it down and steps back.
+- **It fetches in the house** (`explore:=fetch`, `fetch_smoke.test`): the
+  planner walks it to a table, it takes a bottle with its right hand, the
+  planner walks it to another table, and it puts the bottle down there
+  ([below](#fetching-in-the-house)).
+- **The motion alone** (`mujoco_sim/star_nav_mujoco/fetch.py`, no ROS): the
+  same between two tables in an empty place, straight and without a planner.
+  It is for measuring the grasp.
 
 ```bash
 ./scripts/setup_mujoco_env.sh --g1
-cd mujoco_sim && .venv/bin/python -m star_nav_mujoco.fetch --seeds 0-9
+./scripts/fetch_cmu_paths.sh
+roslaunch star_nav_bringup exploration_g1.launch explore:=fetch seed:=1
+rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped '{}'   # in another terminal: go
+cd mujoco_sim && .venv/bin/python -m star_nav_mujoco.fetch --seeds 0-9  # the motion alone
 ```
 
 **Control** (`mujoco_sim/star_nav_mujoco/robots/g1.py`). One policy, Light
@@ -230,36 +237,92 @@ five seconds):
 | ROS 2 (`g1-ros2`) | 2 of 2, no contact |
 | ROS 1, hands carried in front | 0 of 5: all waypoints, but the fingers touched the wall when it turned at the start, in the passage of 1.1 m. So it carries them beside the body |
 
-**Fetching** (2026-12-29). Seeds 0 to 39 with the bottle's exact place, 0 to
+**The motion alone** (`fetch.py`, 2026-12-29). Seeds 0 to 39 with the bottle's exact place, 0 to
 19 with an error on it; tuned on seeds from 100 on. Each seed is another
 layout: the tables' places, headings (±23°) and heights (0.68 to 0.85 m), the
 bottle's place, the robot's start.
 
 | Error of the bottle's place (each axis, 1 sigma) | Done | From the goal: median, most | Touched a table |
 |---|---|---|---|
-| 0 | 40 of 40 | 6 mm, 18 mm | 0 runs |
-| 10 mm | 20 of 20 | 13 mm, 25 mm | 0 runs |
-| 20 mm | 15 of 20: the fingers closed beside the bottle | 19 mm, 43 mm | 0 runs |
+| 0 | 40 of 40 | 2 mm, 7 mm | 0 runs |
+| 10 mm | 20 of 20 | 9 mm, 21 mm | 0 runs |
+| 20 mm | 15 of 20: the fingers closed beside the bottle | 17 mm, 39 mm | 0 runs |
 
 A run takes 47 s (median). Only friction holds the bottle (0.3 kg, 6 cm
-thick). Its contacts settle in 4 ms, a hard bottle; with MuJoCo's default of
+thick). Its contacts settle in 2 ms, a hard bottle; with MuJoCo's default of
 20 ms it crept 3 cm through the fingers on the way, because every footfall
-jerks the hand.
+jerks the hand. The runs were made with 4 ms first, with the same successes
+and 6, 13 and 19 mm from the goal (median); 2 ms was chosen for the longer
+ways in the house, and all 80 were run again.
 
 **Limits.**
 
 - The bottle's and the tables' places come from the simulator: no camera sees
   them. A camera has to find the bottle to about 1 cm.
-- Between the tables it walks straight, without the planner and without
-  obstacles in the way.
 - After a grasp beside the bottle it gives up; it does not try again.
 - One bottle, taken from the side with the right hand, on a table 0.68 to
   0.85 m high. It has not bent down to the floor or used both hands.
 - Of the grippers only the fingers' pads collide, with the bottle as with
   tables and walls; the checks for contacts do not see the rest of them.
 - In the passage of 1.1 m it comes within 3 cm of the walls.
-- Not tried: steps, frontier exploration, generated houses, the lite planner.
+- Not tried: steps, frontier exploration, generated houses.
 - Simulation only.
+
+### Fetching in the house
+
+`fetch_mission.py` (`star_nav_bringup/scripts/`) takes the place of the
+exploration manager. It uses the planner through its interface only, so any
+planner that sends a velocity can walk the robot:
+
+1. The planner is sent a place 0.8 m in front of the table
+   (`/move_base_simple/goal`).
+2. Within 0.4 m of it the mission steers the robot itself, on
+   `/cmd_vel_manual`: to the table a planner does not go, since it is an
+   obstacle. The planner gives way to these commands and stops them where an
+   obstacle is in the way ([PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)). It
+   turns to the table, raises the hands over it and steps up to it.
+3. Standing, it moves the hand: beside the bottle, forward, close, up. The
+   distance between the fingers says whether they hold something.
+4. It steps back, and the planner is sent to the other table. The hand holds
+   the bottle upright in front of the body meanwhile.
+5. Before it puts the bottle down it looks where the bottle is between the
+   fingers, and aims so that the bottle, not the hand, gets to its place.
+
+| Topic | Type | |
+|---|---|---|
+| `hands/goal` | `trajectory_msgs/MultiDOFJointTrajectory` | where the fingertips are to be and in how many seconds (the first point), by the hand's name (`left`, `right`). Frame `world`: the hand goes there and the robot stands. Frame `base` (the floor under the robot, along its heading): the hands are carried there and the robot can walk; a hand that is not named goes back beside the body |
+| `hands/grip` | `sensor_msgs/JointState` | how far the fingers are to be apart (m) |
+| `hands/state`, `hands/opening` | `sensor_msgs/MultiDOFJointState`, `sensor_msgs/JointState` | where the fingertips are (world), how far the fingers are apart |
+| `objects/bottle`, `objects/source_table`, `objects/goal_table` | `geometry_msgs/PoseStamped` | true poses from the simulator (`--task fetch`): the bottle's middle; the middle of a table's front edge. A detector would publish the same topics |
+| `/exploration/state` | `std_msgs/String` | `WAIT_TRIGGER`, `GO_TO_SOURCE`, `TAKE`, `GO_TO_GOAL`, `PUT`, `FINISH`; a failure is a log line with `FAILED` |
+
+`seed:=` chooses two of five places at the walls for the tables, their
+heights (0.68 to 0.85 m) and headings (±6° from the wall's), and where the
+bottle stands. The onboard sensors see the tables and not the bottle: in the
+hand it would be an obstacle 0.3 m in front of the robot, which a real robot
+has to filter out of its scans as it does itself. The bottle touching
+anything but the fingers and the tables counts as a contact.
+
+**Results** (2026-12-29, ROS 1, CMU planner). Seeds 100 to 119, not used
+before: 19 of 20 missions succeeded, the bottle 0 to 5 mm from its place and
+upright, no contact, 69 to 123 s for 15 to 42 m of walking. In the 20th
+(seed 112) the simulator itself crashed while the robot walked to the first
+table: the lidar's threads shared one `MjData`
+([TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)). With
+that fixed, seeds 112 and 113 were run again and succeeded (3 and 2 mm).
+Two missions ran at a time. The place of the bottle is the simulator's.
+
+**Limits**, besides those above:
+
+- The bottle creeps through the fingers while the robot walks
+  (3 mm in 25 s of walking): MuJoCo's soft contacts under the footfalls. The mission
+  corrects for it when it puts the bottle down, with the bottle's true pose.
+  On a way of many minutes it would lose the bottle.
+- With the lite planner (`planner:=lite`) the G1 walked onto the corridor's
+  7 cm steps and fell in one of the first four layouts, though its `max_step` is
+  0.05 m. The CMU planner, the default, walks round them.
+- When a step fails the mission ends: the robot stands where it is, with its
+  hands where they are.
 
 ## Falls and getting up
 

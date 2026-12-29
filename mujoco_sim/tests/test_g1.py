@@ -9,12 +9,16 @@ import os
 
 os.environ.setdefault('MUJOCO_GL', 'egl')
 
+import mujoco
 import numpy as np
 import pytest
 
 from star_nav_mujoco import fetch
+from star_nav_mujoco import house
 from star_nav_mujoco import lidar
+from star_nav_mujoco import protocol
 from star_nav_mujoco import sim
+from star_nav_mujoco import tabletop
 from star_nav_mujoco import world
 from star_nav_mujoco.robots import g1
 
@@ -63,6 +67,27 @@ def test_the_carried_palms_mirror_each_other():
 
 def test_layouts_repeat_and_differ():
   assert fetch.layout(3) == fetch.layout(3) != fetch.layout(4)
+
+
+def test_the_tables_in_the_house_stand_free():
+  """Neither a table nor the place where the robot turns in front of it is in
+  the furniture (house.py), and the two tables are apart."""
+  furniture = [(c[0], c[1], max(h[0], h[-2] if kind == 'box' else h[0]))
+               for kind, name, c, h, *_ in house.geoms()
+               if not name and max(h[:2]) < 1.5]
+  assert len(furniture) > 10
+  for seed in range(200):
+    task = tabletop.in_house(seed)
+    assert task == tabletop.in_house(seed)
+    for t in task.tables().values():
+      assert tabletop.HEIGHTS[0] <= t.height <= tabletop.HEIGHTS[1]
+      for deep in (0.0, 2 * tabletop.TOP[0]):
+        for wide in (-tabletop.TOP[1], tabletop.TOP[1]):
+          assert np.abs(t.point(deep, wide)[:2]).max() < 5.45  # the walls
+      for x, y, reach in furniture:
+        for place in t.point(tabletop.TOP[0], 0), t.point(-0.81, 0.17):
+          assert math.dist(place[:2], (x, y)) > 0.6 + reach
+    assert math.dist(task.source.point(0, 0)[:2], task.goal.point(0, 0)[:2]) > 1.5
 
 
 # -- simulation -----------------------------------------------------------------
@@ -116,6 +141,87 @@ def test_sensors_do_not_see_the_robot():
   scan = s.scan_lidar()
   nearest = np.linalg.norm(scan.points, axis=1).min()
   assert nearest > 0.9 * scan.pos[2] / math.sin(math.radians(50))
+  s.close()
+
+
+def _fetch_sim():
+  return sim.Simulator(sim.SimConfig(
+      start=(0.0, 0.0, g1.STAND_HEIGHT), robot='g1', house=True,
+      task=tabletop.in_house(1), lidar=lidar.LidarConfig()), render_depth=False)
+
+
+@needs_g1
+def test_moves_a_hand_to_a_goal_and_back():
+  s = _fetch_sim()
+  s.step(int(2.5 / g1.TIMESTEP))
+  at_rest = {h.name: h.pos for h in s.hands()}
+  goal = np.array([0.35, -0.2, 1.0])
+  assert s.move_hands(True, 1.5, [protocol.Hand('right', goal)])
+  s.step(int(2.5 / g1.TIMESTEP))
+  left, right = s.hands()
+  assert np.linalg.norm(right.pos - goal) < 0.03
+  assert np.linalg.norm(left.pos - at_rest['left']) < 0.05
+  # No hand named, in the body's frame: back beside the body, and it walks
+  assert s.move_hands(False, 1.5, [])
+  s.step(int(2.5 / g1.TIMESTEP))
+  assert np.linalg.norm(s.hands()[1].pos - at_rest['right']) < 0.05
+  _drive(s, [0.0, 0.3, 0.0], 3.0)
+  assert s.pos[1] > 0.5
+  assert not s.fallen and s.contact_steps == 0
+  s.close()
+
+
+@needs_g1
+def test_opens_and_closes_a_gripper():
+  s = _fetch_sim()
+  s.step(int(0.5 / g1.TIMESTEP))
+  assert s.hands()[1].opening == pytest.approx(0.095, abs=0.003)
+  assert s.grip([protocol.Hand('right', opening=0.05)])
+  s.step(int(1.0 / g1.TIMESTEP))
+  left, right = s.hands()
+  assert right.opening == pytest.approx(0.05, abs=0.003)
+  assert left.opening == pytest.approx(0.095, abs=0.003)
+  s.close()
+
+
+@needs_g1
+def test_refuses_a_bad_goal_for_the_hands():
+  s = _fetch_sim()
+  assert not s.move_hands(True, 1.0, [protocol.Hand('tail')])
+  assert not s.move_hands(True, 1.0, [protocol.Hand('right', np.array([np.nan, 0, 1]))])
+  assert not s.move_hands(True, 1.0, [protocol.Hand('right', quat=np.zeros(4))])
+  assert not s.move_hands(True, math.inf, [protocol.Hand('right')])
+  assert not s.grip([protocol.Hand('right', opening=math.nan)])
+  s.close()
+
+
+@needs_g1
+def test_a_bottle_may_touch_the_tables_and_the_fingers_only():
+  s = _fetch_sim()
+  s.step(int(0.5 / g1.TIMESTEP))
+  assert s.contact_steps == 0  # it stands on its table
+  joint = s.model.jnt_qposadr[s.model.joint(s.model.body('bottle').jntadr[0]).id]
+  s.data.qpos[joint:joint + 3] = [2.0, 3.0, tabletop.BOTTLE[1] + 0.02]
+  s.step(int(0.5 / g1.TIMESTEP))
+  assert s.contact_steps > 0  # on the floor
+  s.close()
+
+
+@needs_g1
+def test_the_lidar_sees_the_tables_and_not_the_bottle():
+  s = _fetch_sim()
+  s.step(int(0.5 / g1.TIMESTEP))
+  bottle = {g for g in range(s.model.ngeom)
+            if s.model.geom_bodyid[g] == s.model.body('bottle').id}
+  tables = {g for g in range(s.model.ngeom)
+            if s.model.geom_bodyid[g] in (s.model.body('source_table').id,
+                                          s.model.body('goal_table').id)}
+  table = s.cfg.task.source
+  s.data.qpos[:2] = table.point(-0.8, 0.0)[:2]
+  mujoco.mj_forward(s.model, s.data)
+  s.scan_lidar()
+  hit = set(s.lidar._geom[s.lidar._geom >= 0])
+  assert hit & tables and not hit & bottle
   s.close()
 
 

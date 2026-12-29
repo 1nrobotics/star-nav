@@ -63,6 +63,9 @@ def main(argv: list[str] | None = None) -> int:
   rooms.add_arguments(ap.add_argument_group(
       'generated house (--world rooms)',
       'python -m star_nav_mujoco.rooms prints and draws the same house'))
+  ap.add_argument('--task', choices=('fetch',), default=None,
+                  help='fetch: two tables and a bottle in the house, at '
+                  'places chosen by --seed, for a robot with hands (g1)')
   ap.add_argument('--map-size', type=float, nargs=2, default=(50.0, 50.0),
                   metavar=('X', 'Y'))
   ap.add_argument('--pillars', type=int, default=100)
@@ -139,9 +142,12 @@ def main(argv: list[str] | None = None) -> int:
   for key in ('world', 'rings', 'start', 'lidar_vfov'):
     if getattr(args, key) is None:
       setattr(args, key, getattr(robot, key))
+  if args.task and (args.world != 'house' or not robot.fingers):
+    ap.error('--task needs --world house and a robot with hands')
 
   from star_nav_mujoco import lidar  # pylint: disable=g-import-not-at-top
   from star_nav_mujoco import sim  # pylint: disable=g-import-not-at-top
+  from star_nav_mujoco import tabletop  # pylint: disable=g-import-not-at-top
   from star_nav_mujoco import world  # pylint: disable=g-import-not-at-top
 
   cfg = sim.SimConfig(
@@ -150,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
                               ring_num=args.rings),
       start=tuple(args.start), robot=args.robot, house=args.world == 'house',
       rooms=rooms.config(args, args.seed) if args.world == 'rooms' else None,
+      task=tabletop.in_house(args.seed) if args.task else None,
       draw=not args.no_viewer or bool(args.record), near=args.near,
       camera_size=tuple(args.camera_size))
   if args.sensor != 'depth':
