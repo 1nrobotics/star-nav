@@ -129,15 +129,17 @@ cd mujoco_sim
 .venv/bin/python -m star_nav_mujoco.fetch --seeds 0 --record g1.mp4  # takes a bottle from table to table (no ROS)
 ```
 
-It walks the mission through the house as the others do, too (once:
-`./scripts/fetch_cmu_paths.sh`):
+With the planner (once: `./scripts/fetch_cmu_paths.sh`) it does that in the
+house, from one room to another, and walks the waypoint mission as the other
+robots do:
 
 ```bash
-roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true
+roslaunch star_nav_bringup exploration_g1.launch explore:=fetch   # seed:=2: other places
+rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped '{}'  # in another terminal: go
+roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true   # the waypoint mission
 ```
 
-The two are not joined yet: in the demo it walks straight from table to
-table, without the planner. See [HUMANOID.md](HUMANOID.md#the-g1-with-grippers).
+See [HUMANOID.md](HUMANOID.md#fetching-in-the-house).
 
 ## Autonomous exploration (no waypoints)
 
@@ -210,6 +212,7 @@ roslaunch star_nav_bringup exploration_as2.launch use_rviz:=true     # AS2 quadr
 rostest star_nav_bringup as2_smoke.test                              # end-to-end test, AS2 in the house
 roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true      # G1 humanoid with grippers (setup_mujoco_env.sh --g1)
 rostest star_nav_bringup g1_smoke.test                               # end-to-end test, G1 in the house
+rostest star_nav_bringup fetch_smoke.test                            # the G1 takes a bottle from table to table there
 # the operator's console, next to any of the above: http://localhost:8090
 # (add camera_rate:=10 to a MuJoCo launch for its camera's image)
 roslaunch star_nav_console console.launch

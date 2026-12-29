@@ -55,6 +55,7 @@ cd mujoco_sim && .venv/bin/python -m star_nav_mujoco --help
 | `--describe ROBOT` | | Print the robot's description (size, lidar mount, standing height, speed limits) as the file the launch files load, `star_nav_bringup/config/robots/<robot>.yaml`, then exit |
 | `--world` | forest | `forest`, `house` (rooms, ramp, platform, stairs; `house.py`) or `rooms` (a generated house, one per seed; `rooms.py`, see [Generated houses](#generated-houses)) |
 | `--seed` | 1 | Forest layout, or which generated house |
+| `--task fetch` | | Two tables and a bottle in the house, at places chosen by `--seed` (`g1`; `tabletop.py`) |
 | `--rooms-size X Y`, `--rooms-count MIN MAX`, `--clutter C`, `--no-terrain` | 11 11, 2 4, 0.5, off | `--world rooms` only: plot (m), fewest and most rooms, furniture (0 none, 1 about a piece per 4 m2), no ramp and steps |
 | `--map-size X Y` | 50 50 | Forest extent (m) |
 | `--pillars`, `--rings` | 100, 50 (walking robots: 0 rings) | Obstacle counts |
@@ -253,6 +254,8 @@ not committed. `star_nav_mujoco/fetch.py` is the demo: the G1 takes a bottle
 from one table and puts it on another; each seed is another layout, and
 `--error 10` adds a random error of 10 mm (1 sigma) to the bottle's place.
 In the simulator (`--robot g1`) it walks on a velocity as the others do.
+With `--task fetch --seed N` two tables and a bottle stand in the house
+(`tabletop.py`), for the mission that walks between them with the planner.
 How it works, results and limits:
 [docs/HUMANOID.md](../docs/HUMANOID.md#the-g1-with-grippers).
 
@@ -313,6 +316,10 @@ Two-frame ZeroMQ messages (`topic`, little-endian payload); layouts are in
 | `world` | sim → bridge | 1 Hz | obstacle primitives (RViz cloud, exact markers for tests) |
 | `cmd` | bridge → sim | as published | position, velocity, acceleration, yaw, yaw rate |
 | `vel` | bridge → sim | as published | body-frame velocity: forward, sideways, turn rate (ground robots; replaces `cmd` once received) |
+| `hands` | sim → bridge | 50 Hz, a robot with hands | where the fingertips are (world), how far the fingers are apart, by the hand's name |
+| `object` | sim → bridge | 50 Hz, with `--task` | name and pose of the bottle and of each table |
+| `reach` | bridge → sim | as published | where hands are to be, in the world's or the body's frame, and in how many seconds |
+| `grip` | bridge → sim | as published | how far the fingers are to be apart |
 | `draw` | bridge → sim | as published | a path of the planner's to show: layer (plan, route, candidates, waypoints), float32 x y z per point (world frame) |
 
 ## Performance

@@ -123,7 +123,7 @@ tests) relies on this and nothing else.
 | in | `/drone_<id>_<depth_topic>`, `/drone_<id>_<camera_pose_topic>` | `sensor_msgs/Image`, `geometry_msgs/PoseStamped` | Depth image and the camera's pose (`sensor:=depth`). |
 | out | `/drone_<id>_planning/pos_cmd` | `quadrotor_msgs/PositionCommand` | Command kind `position`: setpoints (position, velocity, acceleration, yaw). |
 | out | `/cmd_vel` | `geometry_msgs/TwistStamped` | Command kind `velocity`: body frame, forward, sideways and turn rate. |
-| in | `/cmd_vel_manual` | `geometry_msgs/TwistStamped` | Command kind `velocity` only: a person's command, body frame. While it keeps coming (0.5 s) it goes to `/cmd_vel` in place of the planner's, as far as the robot stays clear of obstacles. |
+| in | `/cmd_vel_manual` | `geometry_msgs/TwistStamped` | Command kind `velocity` only: a person's command, or that of a mission that takes the robot up to something (`fetch_mission.py`), body frame. While it keeps coming (0.5 s) it goes to `/cmd_vel` in place of the planner's, as far as the robot stays clear of obstacles. |
 | out | `/cmd_vel_manual/blocked` | `std_msgs/Bool` | Command kind `velocity` only: whether an obstacle stopped the last manual command (the robot turns but does not walk). |
 
 A backend gives one kind of command, and the simulator's bridge listens for

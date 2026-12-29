@@ -18,7 +18,7 @@ Written November 2026.
 │               run(): real-time loop, ZeroMQ, viewer, recording   │
 │ robots/       one module per robot: quadrotor, lite3, t1, as2, g1│
 │               __init__.py: the Robot interface and the registry  │
-│ commands      commands.py (Setpoint, Velocity)                   │
+│ commands      commands.py (Setpoint, Velocity, Hands)            │
 │ shared by     tracking.py (setpoint → velocity command)          │
 │ the robots    locomotion.py (policy timing, joint PD)            │
 │               policy.py (MLP in NumPy, gravity direction)        │
@@ -26,11 +26,12 @@ Written November 2026.
 │               quadrotor.py (SE(3) flight controller)             │
 │ scenes        world.py (forest) │ house.py │ scene.py (MJCF)     │
 │               rooms.py (generated houses, with their check)      │
-│               textures.py                                        │
+│               textures.py │ tabletop.py (tables and a bottle)    │
 │ sensors       lidar.py │ depth and colour camera in sim.py       │
 │ wire format   protocol.py (in sync with mujoco_bridge protocol.h)│
 └──────────────────────────────┬───────────────────────────────────┘
-     ZeroMQ PUB: state, depth, lidar, image, world  SUB: cmd, vel
+     ZeroMQ PUB: state, depth, lidar, image, world, hands, object
+            SUB: cmd, vel, reach, grip
 ┌──────────────────────────────┴───────────────────────────────────┐
 │ mujoco_bridge/ (C++, ROS 1 and ROS 2)                            │
 │   state → Odometry         depth → Image (16UC1) + camera_pose   │
@@ -38,6 +39,8 @@ Written November 2026.
 │   image → Image (rgb8)                                           │
 │   world → global_cloud, obstacles            pos_cmd → cmd       │
 │                                              cmd_vel → vel       │
+│   hands → hands/state, hands/opening         hands/goal → reach  │
+│   object → objects/<name>                    hands/grip → grip   │
 └──────────────────────────────┬───────────────────────────────────┘
 ┌──────────────────────────────┴───────────────────────────────────┐
 │ star_nav_bringup/launch                                          │
