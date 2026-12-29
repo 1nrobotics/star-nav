@@ -18,9 +18,11 @@ from star_nav_mujoco import scene
 
 TOP = (0.30, 0.50, 0.03)  # half depth, half width, thickness of the top (m)
 BOTTLE = (0.03, 0.10, 0.30)  # radius, half height (m), mass (kg)
-# Contacts of the bottle settle in 4 ms, a hard bottle. With MuJoCo's 20 ms it
-# creeps 3 cm through the fingers on the way: each footfall jerks the hand.
-HARD = (0.004, 1.0)
+# Contacts of the bottle settle in 2 ms, a hard bottle; less is not possible
+# with the G1's time step. MuJoCo's soft contacts creep under each footfall's
+# jerk: 3 cm on the way between two tables with its default of 20 ms, 9 mm
+# with 4 ms and 3 mm with 2 ms (25 s of walking in the house).
+HARD = (0.002, 1.0)
 PAD_FRICTION = (1.2, 0.03, 0.001)  # of the fingers' pads (robots/g1.py)
 EDGE = 0.12  # m from the table's front edge to the bottle
 HEIGHTS = (0.68, 0.85)  # m, lowest and highest table

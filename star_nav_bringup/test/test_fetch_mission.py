@@ -45,7 +45,7 @@ class World:
         self.states, self.goals = [], []
         self.send = {t: bus.advertise("", t) for t in (
             "odom", "hands/state", "hands/opening", "objects/bottle", "objects/source_table",
-            "objects/goal_table", "/exploration/trigger")}
+            "objects/goal_table", "/exploration/trigger", "/exploration/finish")}
         bus.subscribe("pose", "/move_base_simple/goal", self.on_goal)
         bus.subscribe("velocity", "/cmd_vel_manual", self.on_manual)
         bus.subscribe("reach", "hands/goal", self.on_reach)
@@ -173,6 +173,14 @@ class FetchMissionTest(unittest.TestCase):
         self.assertIn("TIMEOUT", world.failures()[0])
         self.assertGreater(len(world.goals), 10)  # it was sent again meanwhile
         # Then the planner is to keep it where it is
+        np.testing.assert_allclose(world.goals[-1], world.pose[:2], atol=0.01)
+
+    def test_the_operator_stops_it(self):
+        world = World()
+        world.run(until="GO_TO_GOAL")
+        world.send["/exploration/finish"](None)
+        world.run(until="FINISH")
+        self.assertIn("stopped", world.failures()[0])
         np.testing.assert_allclose(world.goals[-1], world.pose[:2], atol=0.01)
 
     def test_waits_for_the_trigger(self):

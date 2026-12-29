@@ -19,6 +19,7 @@ objects/bottle (its middle), objects/source_table and objects/goal_table
 simulator sends their true poses.
 Publishes hands/goal, hands/grip and, like exploration_node,
 /exploration/state: WAIT_TRIGGER, GO_TO_SOURCE, TAKE, GO_TO_GOAL, PUT, FINISH.
+/exploration/finish stops it, as it stops exploration_node.
 When it cannot go on it logs a line with FAILED, lets the robot stand and is
 in FINISH too.
 
@@ -110,7 +111,7 @@ class FetchMission:
         self.tip = None         # position of the right fingertips
         self.opening = None
         self.objects = {}
-        self.triggered = False
+        self.triggered = self.stopped = False
         self.state = "WAIT_TRIGGER"
         self.work = None        # the running mission, a generator
         self.manual = None      # the velocity this node sends, or None
@@ -130,6 +131,7 @@ class FetchMission:
                           lambda pose, name=name: self.objects.__setitem__(name, pose),
                           sensor=True)
         bus.subscribe("pose", "/exploration/trigger", self.on_trigger)
+        bus.subscribe("empty", "/exploration/finish", self.on_finish)
         bus.timer(0.05, self.tick)
 
     # -- input -----------------------------------------------------------
@@ -148,6 +150,9 @@ class FetchMission:
     def on_trigger(self, _pose):
         self.triggered = True
 
+    def on_finish(self, _empty):
+        self.stopped = True
+
     def table(self, name):
         pose = self.objects[name]
         return Table(pose.pos[0], pose.pos[1], pose.pos[2], rosio.yaw_of(pose.quat))
@@ -159,6 +164,8 @@ class FetchMission:
                  and len(self.objects) == 3)
         if self.work is not None:
             try:
+                if self.stopped:
+                    raise Failed("stopped by the operator")
                 if self.holding and self.opening < HELD:
                     raise Failed("lost the bottle")
                 next(self.work)
@@ -176,7 +183,7 @@ class FetchMission:
             if self.finished > 40:
                 self.state, self.triggered = "WAIT_TRIGGER", False
         elif self.triggered and ready:
-            self.triggered = False
+            self.triggered = self.stopped = False
             self.work = self.mission()
         self.send_state(self.state)
 
