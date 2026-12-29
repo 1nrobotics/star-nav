@@ -321,6 +321,28 @@ def test_lidar_ignores_own_body_and_markers():
   s.close()
 
 
+def test_lidar_threads_do_not_share_data(monkeypatch):
+  # mj_multiRay works on its MjData's stack: two threads in one MjData corrupt
+  # it, and the simulator crashes some time later.
+  s = sim.Simulator(sim.SimConfig(lidar=lidar.LidarConfig()))
+  used = []
+  cast = mujoco.mj_multiRay
+
+  def record(m, d, *args):
+    used.append(id(d))
+    cast(m, d, *args)
+
+  monkeypatch.setattr(mujoco, 'mj_multiRay', record)
+  s.lidar.close()
+  s.lidar = lidar.Lidar(s.lidar.model, s.lidar.cfg, s.lidar._body, threads=4)
+  parallel = s.scan_lidar()
+  assert len(used) == 4 and len(set(used)) == 4
+  s.lidar.close()
+  s.lidar = lidar.Lidar(s.lidar.model, s.lidar.cfg, s.lidar._body, threads=1)
+  np.testing.assert_array_equal(parallel.points, s.scan_lidar().points)
+  s.close()
+
+
 def test_lidar_noise():
   cfg = sim.SimConfig(lidar=lidar.LidarConfig(noise=0.03))
   s = sim.Simulator(cfg, render_depth=False, obstacles=[])
