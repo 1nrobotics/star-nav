@@ -292,9 +292,8 @@ jerks the hand.
   0.85 m high. It has not bent down to the floor or used both hands.
 - Of the grippers only the fingers' pads collide, with the bottle as with
   tables and walls; the checks for contacts do not see the rest of them.
-- Its fingers come within 0.12 m of the walls (eight fetching missions with
-  the lite planner). Before, with the hands in front, they touched the wall in
-  the passage of 1.1 m.
+- Its hands can touch a wall when it turns next to one with something in them
+  ([below](#fetching-in-the-house)).
 - Not tried: steps, frontier exploration, generated houses.
 - Simulation only.
 
@@ -351,6 +350,11 @@ now stay while a hand works, and why it stops 0.2 m farther from a table. The pl
 - With the lite planner (`planner:=lite`) the G1 walked onto the corridor's
   7 cm steps and fell in one of the first four layouts, though its `max_step` is
   0.05 m. The CMU planner, the default, walks round them.
+- While it carries the bottle its fingers reach 0.45 m ahead of the body, and
+  the planner turns it as if they did not: it knows the robot's length and
+  width only. With the lite planner the fingers brushed a wall for 0.5 s in 1
+  of 14 missions (layout 243; the bottle got to its place). With the CMU
+  planner there was no contact in the 20 missions above, among them layout 243.
 - When a step fails the mission ends: the robot stands where it is, with its
   hands where they are.
 
