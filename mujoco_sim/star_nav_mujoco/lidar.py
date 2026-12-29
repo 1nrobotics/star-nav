@@ -94,7 +94,12 @@ class Lidar:
     self._chunks = np.array_split(np.arange(n), threads)
     self._geom = np.empty(n, np.int32)
     self._dist = np.empty(n)
-    # mj_multiRay releases the GIL, so chunks run in parallel.
+    # mj_multiRay releases the GIL, so chunks run in parallel. It also works on
+    # the MjData's stack, so each thread casts in a copy of its own: in a
+    # shared one they corrupted the stack, and the simulator crashed now and
+    # then, in a later mj_multiRay or mj_step.
+    self._copies = ([mujoco.MjData(model) for _ in range(threads)]
+                    if threads > 1 else [])
     self._pool = (concurrent.futures.ThreadPoolExecutor(threads)
                   if threads > 1 else None)
 
@@ -115,7 +120,7 @@ class Lidar:
     world_dirs = self.directions @ rot.T
     cutoff = self.cfg.range_max
 
-    def cast(idx: np.ndarray) -> None:
+    def cast(idx: np.ndarray, data: mujoco.MjData) -> None:
       geom = np.empty(len(idx), np.int32)
       dist = np.empty(len(idx))
       mujoco.mj_multiRay(self.model, data, pos,
@@ -125,9 +130,11 @@ class Lidar:
       self._dist[idx] = dist
 
     if self._pool is None:
-      cast(self._chunks[0])
+      cast(self._chunks[0], data)
     else:
-      list(self._pool.map(cast, self._chunks))
+      for copy in self._copies:
+        mujoco.mj_copyData(copy, self.model, data)
+      list(self._pool.map(cast, self._chunks, self._copies))
 
     dist = self._dist.copy()
     if self.cfg.noise > 0:

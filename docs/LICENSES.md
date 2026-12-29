@@ -57,6 +57,10 @@ Notes:
 - The Mid-360 lidar pattern (`--lidar-model mid360`) uses the beam table
   `mid360.csv` of Livox's livox_laser_simulation (MIT). It is downloaded on
   request (`--fetch mid360`) at a pinned commit and not redistributed here.
+- `mujoco_sim/experiments/bar_relay` runs inside a clone of Light Origins'
+  lightmanip-deploy (Apache-2.0; its robots' models have licenses of their own,
+  see its `THIRD_PARTY_NOTICES.md`). The clone is made by hand at a pinned
+  commit; its code, models and controllers are not redistributed here.
 - `planner/cmu/local_planner` and `planner/cmu/terrain_analysis` are unmodified
   sources of CMU's autonomous_exploration_development_environment (Ji Zhang;
   branch `noetic`, commit `bf0cba7`). Upstream declares BSD in each
