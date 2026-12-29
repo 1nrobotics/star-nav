@@ -211,49 +211,77 @@ rostopic pub -1 /exploration/trigger geometry_msgs/PoseStamped '{}'   # in anoth
 cd mujoco_sim && .venv/bin/python -m star_nav_mujoco.fetch --seeds 0-9  # the motion alone
 ```
 
-**Control** (`mujoco_sim/star_nav_mujoco/robots/g1.py`). One policy, Light
-Origins' whole-body controller
-([lightmanip-deploy](https://github.com/lightorigins/lightmanip-deploy)),
-moves all joints. It takes the path of both palms, one second back and one
-ahead, and steps as far as they need it. To navigate, the palms move along
-with a point on the floor that follows the planner's velocity (`carrot.py`,
-as for the AS2). To work with a hand, `reach` gives the palms a path in the
-world and the body follows as it must.
+**Control** (`mujoco_sim/star_nav_mujoco/robots/g1.py`). Two policies, both
+from [lightmanip-deploy](https://github.com/lightorigins/lightmanip-deploy),
+share the work as in upstream's program for the real robot:
 
-Walking on flat ground (2026-12-29, one run of 8 s each, the mean of the last
-five seconds):
+| | Walking | Whole-body controller |
+|---|---|---|
+| From | Unitree (`unitree_rl_mjlab`) | Light Origins; how it was trained is not published |
+| Takes | a velocity | the path of both palms, one second back and one ahead |
+| Moves | the legs; the arms swing with them | everything; the body steps as far as the hands need it |
+| Used | to walk, also with the bottle | to move the hands, and from half a metre in front of a table |
+
+From walking to the hands the robot has to stand still, then the targets go
+over within 1 s; back to walking within 0.2 s. Both are upstream's. With the
+bottle it sometimes goes on rocking a little, above upstream's limit; after
+2 s ours is looser.
+
+**At a table** both hands go first, and the body steps after them. While one
+hand works the feet stay (upstream's own mode for standing). With the steps
+left on, the body sometimes came within 0.10 m of the table's edge and
+touched it. The hand is also nearer to where it is sent, before the
+correction that follows each move: 1.9 mm (median) instead of 5.4 mm, and
+more than 10 mm in 4 % of the moves instead of 34 % (80 runs each). The
+largest miss is as before, 48 mm: it still happens that a hand reaches short.
+
+**Walking with something in its hands** is our addition. The arms keep their
+joint angles, and the policy is told that they are at rest; told where they
+are, it falls. It is also told that it leans forward a little, and more when
+it drifts forward while it stands, so it leans back against the weight.
+Without that it did not stop reliably and walked into the table. This works
+with the hands at the body's sides, 0.26 m ahead and 0.85 m high; held up
+in front it kept stepping forward.
+
+Until 2026-12-29 the whole-body controller also walked, its palms carried by
+a point that moved at the planner's velocity. The body turned 6.5° left and
+right with each pair of steps, and correcting the heading passed that on to
+the hands, which swayed by 6 cm.
+
+Walking on flat ground (2026-12-29, one run each; at 0.5 m/s the body turns by
+1.4° with the steps):
 
 | Command | Reached |
 |---|---|
-| forward 0.1, 0.3, 0.6 m/s | 0.09, 0.29, 0.59 m/s |
-| sideways 0.3 m/s | 0.31 m/s |
-| backward 0.3 m/s | 0.46 m/s: too fast |
-| turn 0.4, 0.8 rad/s | 0.39, 0.79 rad/s |
-| forward 0.4 m/s with turn 0.4 rad/s | 0.42 m/s, 0.41 rad/s |
+| forward 0.1, 0.3, 0.6 m/s | 0.13, 0.32, 0.62 m/s |
+| sideways 0.3 m/s | 0.24 m/s |
+| backward 0.3 m/s | 0.26 m/s |
+| turn 0.4, 0.8 rad/s | 0.42, 0.77 rad/s |
+| forward 0.4 m/s with turn 0.4 rad/s | 0.42 m/s, 0.36 rad/s |
+| less than 0.1 (m/s and rad/s together) | it stands |
 
 | Mission (house, 12 waypoints) | Result |
 |---|---|
-| ROS 1 | 10 of 10: 12/12 waypoints, no contact, no fall, 168 to 178 s |
-| ROS 2 (`g1-ros2`) | 2 of 2, no contact |
-| ROS 1, hands carried in front | 0 of 5: all waypoints, but the fingers touched the wall when it turned at the start, in the passage of 1.1 m. So it carries them beside the body |
+| ROS 1 | 10 of 10 (2026-12-29): 12/12 waypoints, no contact, no fall, 177 to 187 s |
 
-**The motion alone** (`fetch.py`, 2026-12-29). Seeds 0 to 39 with the bottle's exact place, 0 to
-19 with an error on it; tuned on seeds from 100 on. Each seed is another
-layout: the tables' places, headings (±23°) and heights (0.68 to 0.85 m), the
+**The motion alone** (`fetch.py`, 2026-12-29). Seeds 40 to 79 with the
+bottle's exact place, 40 to 59 with an error on it, none of them used before.
+Each seed is another layout: the tables' places, headings (±23°) and heights (0.68 to 0.85 m), the
 bottle's place, the robot's start.
 
 | Error of the bottle's place (each axis, 1 sigma) | Done | From the goal: median, most | Touched a table |
 |---|---|---|---|
-| 0 | 40 of 40 | 2 mm, 7 mm | 0 runs |
-| 10 mm | 20 of 20 | 9 mm, 21 mm | 0 runs |
-| 20 mm | 15 of 20: the fingers closed beside the bottle | 17 mm, 39 mm | 0 runs |
+| 0 | 40 of 40 | 2 mm, 8 mm | 0 runs |
+| 10 mm | 19 of 20 | 8 mm, 25 mm | 0 runs |
+| 20 mm | 12 of 20 | 11 mm, 38 mm | 0 runs |
 
-A run takes 47 s (median). Only friction holds the bottle (0.3 kg, 6 cm
+In all nine failures the fingers closed beside the bottle or lost it at the
+first table. A run takes 51 s (median). Seeds 0 to 39 were run before a last
+fix: 39 of 40, 20 of 20 and 15 of 20; in the 40th the robot rocked on and the
+hands never took over, which is what the fix is for. Only friction holds the bottle (0.3 kg, 6 cm
 thick). Its contacts settle in 2 ms, a hard bottle; with MuJoCo's default of
 20 ms it crept 3 cm through the fingers on the way, because every footfall
-jerks the hand. The runs were made with 4 ms first, with the same successes
-and 6, 13 and 19 mm from the goal (median); 2 ms was chosen for the longer
-ways in the house, and all 80 were run again.
+jerks the hand.
 
 **Limits.**
 
@@ -264,7 +292,9 @@ ways in the house, and all 80 were run again.
   0.85 m high. It has not bent down to the floor or used both hands.
 - Of the grippers only the fingers' pads collide, with the bottle as with
   tables and walls; the checks for contacts do not see the rest of them.
-- In the passage of 1.1 m it comes within 3 cm of the walls.
+- Its fingers come within 0.12 m of the walls (eight fetching missions with
+  the lite planner). Before, with the hands in front, they touched the wall in
+  the passage of 1.1 m.
 - Not tried: steps, frontier exploration, generated houses.
 - Simulation only.
 
@@ -280,17 +310,19 @@ planner that sends a velocity can walk the robot:
    `/cmd_vel_manual`: to the table a planner does not go, since it is an
    obstacle. The planner gives way to these commands and stops them where an
    obstacle is in the way ([PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)). It
-   turns to the table, raises the hands over it and steps up to it.
-3. Standing, it moves the hand: beside the bottle, forward, close, up. The
-   distance between the fingers says whether they hold something.
-4. It steps back, and the planner is sent to the other table. The hand holds
-   the bottle upright in front of the body meanwhile.
+   turns to the table and stands. From here the whole-body controller moves
+   the robot: both hands go over the table, and the body follows.
+3. With its feet in place it moves the hand: beside the bottle, forward,
+   close, up. The distance between the fingers says whether they hold
+   something.
+4. Both hands go back and the body follows; then the planner is sent to the
+   other table. The hands stay at the body's sides, the bottle upright.
 5. Before it puts the bottle down it looks where the bottle is between the
    fingers, and aims so that the bottle, not the hand, gets to its place.
 
 | Topic | Type | |
 |---|---|---|
-| `hands/goal` | `trajectory_msgs/MultiDOFJointTrajectory` | where the fingertips are to be and in how many seconds (the first point), by the hand's name (`left`, `right`). Frame `world`: the hand goes there and the robot stands. Frame `base` (the floor under the robot, along its heading): the hands are carried there and the robot can walk; a hand that is not named goes back beside the body |
+| `hands/goal` | `trajectory_msgs/MultiDOFJointTrajectory` | where the fingertips are to be and in how many seconds (the first point), by the hand's name (`left`, `right`). Frame `world`: the hand goes there and the robot does not walk; with both hands named the body steps after them, with one the feet stay. Frame `base` (the floor under the robot, along its heading): the hands are carried there and the robot can walk; a hand that is not named goes back beside the body |
 | `hands/grip` | `sensor_msgs/JointState` | how far the fingers are to be apart (m) |
 | `hands/state`, `hands/opening` | `sensor_msgs/MultiDOFJointState`, `sensor_msgs/JointState` | where the fingertips are (world), how far the fingers are apart |
 | `objects/bottle`, `objects/source_table`, `objects/goal_table` | `geometry_msgs/PoseStamped` | true poses from the simulator (`--task fetch`): the bottle's middle; the middle of a table's front edge. A detector would publish the same topics |
@@ -303,19 +335,17 @@ hand it would be an obstacle 0.3 m in front of the robot, which a real robot
 has to filter out of its scans as it does itself. The bottle touching
 anything but the fingers and the tables counts as a contact.
 
-**Results** (2026-12-29, ROS 1, CMU planner). Seeds 100 to 119, not used
-before: 19 of 20 missions succeeded, the bottle 0 to 5 mm from its place and
-upright, no contact, 69 to 123 s for 15 to 42 m of walking. In the 20th
-(seed 112) the simulator itself crashed while the robot walked to the first
-table: the lidar's threads shared one `MjData`
-([TESTING.md](TESTING.md#failures-that-do-not-happen-every-time)). With
-that fixed, seeds 112 and 113 were run again and succeeded (3 and 2 mm).
-Two missions ran at a time. The place of the bottle is the simulator's.
+**Results** (2026-12-29, ROS 1, CMU planner). Seeds 240 to 259, not used
+before: 20 of 20 missions succeeded, the bottle 2 to 4 mm from its place and
+upright, no contact, 65 to 128 s for 15 to 45 m of walking. Two missions ran
+at a time. An earlier set (from seed 200) was stopped after eight: in two the
+robot touched a table, once with the bottle on the floor. That is why the feet
+now stay while a hand works, and why it stops 0.2 m farther from a table. The place of the bottle is the simulator's.
 
 **Limits**, besides those above:
 
 - The bottle creeps through the fingers while the robot walks
-  (3 mm in 25 s of walking): MuJoCo's soft contacts under the footfalls. The mission
+  (1 to 3 mm in 25 to 70 s of walking): MuJoCo's soft contacts under the footfalls. The mission
   corrects for it when it puts the bottle down, with the bottle's true pose.
   On a way of many minutes it would lose the bottle.
 - With the lite planner (`planner:=lite`) the G1 walked onto the corridor's

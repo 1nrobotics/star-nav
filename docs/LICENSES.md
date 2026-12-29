@@ -55,11 +55,13 @@ Notes:
   and not redistributed here; `star_nav_mujoco/robots/as2.py` reimplements the
   policy's observation from `lightmanip/robots/as2/controller.py`.
 - The G1 humanoid with two Dex1-1 grippers: the whole-body policy and its
-  gains are Light Origins' lightmanip-deploy (Apache-2.0), the model and the
+  gains are Light Origins' lightmanip-deploy (Apache-2.0), the walking policy
+  in it is from Unitree's unitree_rl_mjlab (Apache-2.0, copyright The Isaac
+  Lab Project Developers), the model and the
   meshes Unitree's (BSD-3-Clause). They are downloaded on request
   (`--fetch g1`) at a pinned commit, with Unitree's license, and not
   redistributed here; `star_nav_mujoco/robots/g1.py` reimplements the model's
-  additions (motors, finger pads) and the policy's observation from
+  additions (motors, finger pads) and the policies' observations from
   `lightmanip/robots/g1/`.
 - The Mid-360 lidar pattern (`--lidar-model mid360`) uses the beam table
   `mid360.csv` of Livox's livox_laser_simulation (MIT). It is downloaded on
