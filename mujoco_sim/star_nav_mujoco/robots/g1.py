@@ -96,8 +96,10 @@ SPEED_UP = np.array([1.0, 1.0, 2.0])  # m/s^2, m/s^2, rad/s^2
 STEPS = 0.6  # s that two steps take
 STANDS = 0.1
 # From one policy to the other, as upstream (s). To the hands it has to stand
-# still: the speed of all joints together (rad/s).
+# still: the speed of all joints together (rad/s). With a load it sometimes
+# goes on rocking a little; after WAIT s, CALM is enough (steps: 3 to 6).
 TO_HANDS, TO_WALK, STILL = 1.0, 0.2, 0.3
+WAIT, CALM = 2.0, 1.0
 ARMS = slice(15, 29)
 FREE_ARMS = 1.0  # s until the arms swing again
 # With the arms held the policy is told that it leans forward by this (rad),
@@ -523,6 +525,7 @@ class Locomotion:
     self.glide = None  # of the palms in the world; None: it walks
     self._todo = None  # the next move of the hands: palms, in the world, s
     self._follow = self._next_follow = True  # the body, after the hands
+    self._waited = 0.0  # s for the robot to stand still
     self._then = None  # after it: 'hold' or 'free' the arms and walk
 
   # -- hands -------------------------------------------------------------------
@@ -634,8 +637,11 @@ class Locomotion:
         self._take_over(TO_WALK)
       return
     if self.glide is None:  # it walks: first it has to stand
-      if np.linalg.norm(self.joints()[1]) > STILL or self._blend < 1:
+      self._waited += DECIMATION * TIMESTEP
+      limit = STILL if self._waited < WAIT else CALM
+      if np.linalg.norm(self.joints()[1]) > limit or self._blend < 1:
         return
+      self._waited = 0.0
       here = self.palms()
       self.whole_body.reset()
       self.glide = Glide(self.time, here, here, TO_HANDS)
