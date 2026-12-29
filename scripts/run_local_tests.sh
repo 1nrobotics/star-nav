@@ -41,7 +41,8 @@
 # legged: the Lite3, the T1 and the AS2, walking with the CMU planner (and, by name,
 # with the lite planner)
 #   cmu-unit unit tests of our nodes round the CMU planner (the turn guard,
-#            the waypoint router's grid)
+#            the waypoint router's grid), of the goal ahead of the robot and
+#            of the check on a recording
 #   lite-unit  unit tests of the lite planner (planner/lite/test): without
 #            ROS, then its messages under ROS 1
 #   lite-ros2  the lite planner built and tested under ROS 2, in a container
@@ -540,7 +541,7 @@ for step in "${steps[@]}"; do
       ros2_run unit-ros2 bash -c "colcon test --packages-select plan_env --event-handlers console_direct+ && colcon test-result --test-result-base build/plan_env --verbose"
       ;;
     cmu-unit-ros2)
-      ros2_run cmu-unit-ros2 bash -c "python3 -B /ws/src/star-nav/star_nav_bringup/test/test_turn_guard.py && python3 -B /ws/src/star-nav/star_nav_bringup/test/test_waypoint_router.py"
+      ros2_run cmu-unit-ros2 bash -c "python3 -B /ws/src/star-nav/star_nav_bringup/test/test_turn_guard.py && python3 -B /ws/src/star-nav/star_nav_bringup/test/test_waypoint_router.py && python3 -B /ws/src/star-nav/star_nav_bringup/test/test_goal_ahead.py && python3 -B /ws/src/star-nav/star_nav_bringup/test/test_replay_check.py"
       ;;
     lite3-lite-smoke-ros2)
       if downloaded lite3-lite-smoke-ros2 lite3 lite; then
@@ -610,7 +611,7 @@ for step in "${steps[@]}"; do
       ;;
     cmu-unit)
       if ros_setup; then
-        run cmu-unit bash -c "python3 -B '${repo}/star_nav_bringup/test/test_turn_guard.py' && python3 -B '${repo}/star_nav_bringup/test/test_waypoint_router.py'"
+        run cmu-unit bash -c "python3 -B '${repo}/star_nav_bringup/test/test_turn_guard.py' && python3 -B '${repo}/star_nav_bringup/test/test_waypoint_router.py' && python3 -B '${repo}/star_nav_bringup/test/test_goal_ahead.py' && python3 -B '${repo}/star_nav_bringup/test/test_replay_check.py'"
       else
         record cmu-unit FAIL "(ROS environment)"
       fi

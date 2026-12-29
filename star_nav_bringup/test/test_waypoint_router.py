@@ -139,6 +139,15 @@ class RouterTest(unittest.TestCase):
         router.update([[50.0, 0.0], [0.0, -50.0]], (0.0, 0.0), [[50.0, 0.0], [-50.0, 3.0]])
         self.assertFalse(router.occ.any())
 
+    def test_a_grid_that_is_not_round_the_origin(self):
+        router = cmu_waypoint_router.Router(size_x=10.0, size_y=10.0, center_x=20.0,
+                                            center_y=-3.0)
+        self.assertEqual(len(router.cells(np.array([[20.0, -3.0], [15.1, 1.9]]))[0]), 2)
+        self.assertEqual(len(router.cells(np.array([[0.0, 0.0]]))[0]), 0)
+        way_point, route = router.plan((18.0, -3.0), (22.0, -3.0))
+        self.assertIsNotNone(route)
+        self.assertGreater(way_point[0], 20.0)
+
     def test_the_route_goes_round_a_remembered_wall(self):
         """A long wall between the robot and the goal, seen once and then
         hidden: the route goes round its end, and went through it before."""

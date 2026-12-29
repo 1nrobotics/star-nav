@@ -17,6 +17,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts",
                                 "planners", "cmu"))
 import cmu_turn_guard  # noqa: E402
+from star_nav_lite import rosio  # noqa: E402
+from star_nav_lite.rosio.local import Hub  # noqa: E402
 
 
 def wall(y, x0=-1.0, x1=1.0):
@@ -146,6 +148,61 @@ class ManualTest(unittest.TestCase):
         manual = cmu_turn_guard.Manual(clearance=0.0)
         self.assertTrue(manual.free(0.4, 0.0, (0.0, 0.0), 0.0, across))
         self.assertTrue(self.manual().free(0.4, 0.0, (0.0, 0.0), 0.0, None))
+
+
+class OdometryTest(unittest.TestCase):
+    """The robot is stopped when the odometry ends: the path follower goes on
+    with its last speed."""
+
+    def setUp(self):
+        self.clock = 100.0
+        self.real, cmu_turn_guard.time.monotonic = cmu_turn_guard.time.monotonic, lambda: self.clock
+        self.addCleanup(setattr, cmu_turn_guard.time, "monotonic", self.real)
+
+    def node(self, **params):
+        self.hub, self.sent = Hub(), []
+        cmu_turn_guard.GuardNode(self.hub.bus("cmu_turn_guard", **params))
+        bus = self.hub.bus("test")
+        bus.subscribe("velocity", "cmd_vel", self.sent.append)
+        self.odom = bus.advertise("odom", "odom")
+        self.planned = bus.advertise("velocity", "cmd_planned")
+        self.manual = bus.advertise("velocity", "cmd_manual")
+
+    def pose(self):
+        self.odom(rosio.Odom(0.0, "world", (0.0, 0.0, 0.3), (1.0, 0.0, 0.0, 0.0), None, None))
+
+    def command(self):
+        self.planned(rosio.Velocity(0.0, 0.6, 0.0, 0.2))
+        return tuple(self.sent[-1][1:])
+
+    def test_stops_without_odometry(self):
+        self.node(odom_timeout=0.5)
+        self.assertEqual(self.command(), (0.0, 0.0, 0.0))  # none came yet
+        self.pose()
+        self.clock += 0.4
+        self.assertEqual(self.command(), (0.6, 0.0, 0.2))
+        self.clock += 0.2
+        self.assertEqual(self.command(), (0.0, 0.0, 0.0))
+        self.pose()
+        self.assertEqual(self.command(), (0.6, 0.0, 0.2))
+
+    def test_stops_with_nothing_else_asked_of_it(self):
+        """Neither room for a turn nor a manual clearance: it takes the
+        odometry all the same."""
+        self.node(odom_timeout=0.5, turn_room=0.0, manual_clearance=0.0)
+        self.pose()
+        self.assertEqual(self.command(), (0.6, 0.0, 0.2))
+        self.clock += 1.0
+        self.assertEqual(self.command(), (0.0, 0.0, 0.0))
+
+    def test_a_person_walks_it_without_odometry(self):
+        self.node(odom_timeout=0.5)
+        self.manual(rosio.Velocity(0.0, 0.3, 0.0, 0.0))
+        self.assertEqual(tuple(self.sent[-1][1:]), (0.3, 0.0, 0.0))
+
+    def test_never(self):
+        self.node(odom_timeout=0.0)
+        self.assertEqual(self.command(), (0.6, 0.0, 0.2))
 
 
 if __name__ == "__main__":

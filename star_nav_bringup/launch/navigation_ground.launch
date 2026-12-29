@@ -1,0 +1,116 @@
+<launch>
+    <!-- A ground robot's planner on odometry and scans from elsewhere (a
+         lidar SLAM), without the simulator:
+
+           roslaunch star_nav_bringup navigation_ground.launch
+
+         The defaults are Star SLAM's topics for a planner; any SLAM will do
+         that gives (docs/EXTERNAL_LOCALIZATION.md)
+
+           odom   nav_msgs/Odometry: the robot's body in a frame with z up
+                  that does not jump
+           cloud  sensor_msgs/PointCloud2: the scans in the same frame
+
+         It takes a goal on /move_base_simple/goal, in that frame, and gives
+         a velocity on /cmd_vel. What moves the robot by it is not here: a
+         driver from /cmd_vel to the robot is the robot's own
+         (docs/HARDWARE.md).
+
+         For a recording (rosbag play with the clock option) set
+         /use_sim_time to true before this starts. -->
+    <arg name="odom" default="/star_slam/local_odometry"/>
+    <arg name="cloud" default="/star_slam/local_cloud"/>
+    <arg name="frame" default="local"/>
+    <!-- auto (cmu), cmu or lite: docs/PLANNER_INTERFACE.md -->
+    <arg name="planner" default="auto"/>
+
+    <!-- The robot: its description (config/robots/) and what
+         exploration_lite3.launch says of the Lite3, which these are -->
+    <arg name="robot" default="lite3"/>
+    <arg name="robot_length" default="0.61"/>
+    <arg name="robot_width" default="0.39"/>
+    <arg name="robot_height" default="0.55"/>
+    <arg name="robot_radius" default="0.25"/>
+    <arg name="turn_room" default="0.5"/>
+    <arg name="max_step" default="0.09"/>
+    <arg name="max_vel" default="0.6"/>
+    <arg name="min_vel" default="0.25"/>
+    <arg name="obstacles_inflation" default="0.3"/>
+
+    <!-- The planner's map: it does not grow, and neither the robot nor a
+         goal can be outside it -->
+    <arg name="map_size_x" default="50.0"/>
+    <arg name="map_size_y" default="50.0"/>
+    <arg name="map_center_x" default="0.0"/>
+    <arg name="map_center_y" default="0.0"/>
+    <arg name="odom_timeout" default="0.5"/>
+
+    <!-- Above 0: the goal stays this far ahead of the robot (m), a new one
+         every goal_period seconds (scripts/goal_ahead.py). To try the
+         planner on a recording; 0: goals come from elsewhere -->
+    <arg name="goal_ahead" default="0.0"/>
+    <arg name="goal_period" default="1.0"/>
+    <!-- A file (.npz) to record in what the planner does, and measure it when
+         this is stopped (scripts/replay_check.py); empty: none -->
+    <arg name="check_file" default=""/>
+    <arg name="use_rviz" default="false"/>
+
+    <rosparam command="load" ns="robot" file="$(find star_nav_bringup)/config/robots/$(arg robot).yaml"/>
+
+    <include file="$(find star_nav_bringup)/launch/planner.xml">
+        <arg name="drone_id" value="0"/>
+        <arg name="robot_type" value="legged"/>
+        <arg name="planner" value="$(arg planner)"/>
+        <arg name="odom_topic" value="$(arg odom)"/>
+        <arg name="cloud_topic" value="$(arg cloud)"/>
+        <arg name="world_frame" value="$(arg frame)"/>
+        <arg name="odom_timeout" value="$(arg odom_timeout)"/>
+        <arg name="map_size_x" value="$(arg map_size_x)"/>
+        <arg name="map_size_y" value="$(arg map_size_y)"/>
+        <arg name="map_size_z" value="2.0"/>
+        <arg name="map_center_x" value="$(arg map_center_x)"/>
+        <arg name="map_center_y" value="$(arg map_center_y)"/>
+        <arg name="sensor" value="lidar"/>
+        <arg name="max_vel" value="$(arg max_vel)"/>
+        <arg name="max_acc" value="1.0"/>
+        <arg name="obstacles_inflation" value="$(arg obstacles_inflation)"/>
+        <arg name="robot_length" value="$(arg robot_length)"/>
+        <arg name="robot_width" value="$(arg robot_width)"/>
+        <arg name="robot_height" value="$(arg robot_height)"/>
+        <arg name="robot_radius" value="$(arg robot_radius)"/>
+        <arg name="cmu_turn_room" value="$(arg turn_room)"/>
+        <arg name="lite_max_step" value="$(arg max_step)"/>
+        <arg name="lite_turn_room" value="$(arg turn_room)"/>
+        <arg name="lite_min_vel" value="$(arg min_vel)"/>
+        <!-- The depth camera's, which no ground planner uses -->
+        <arg name="cx" value="0.0"/>
+        <arg name="cy" value="0.0"/>
+        <arg name="fx" value="0.0"/>
+        <arg name="fy" value="0.0"/>
+    </include>
+
+    <node if="$(eval arg('goal_ahead') > 0)" pkg="star_nav_bringup" type="goal_ahead.py"
+          name="goal_ahead" output="screen">
+        <remap from="odom" to="$(arg odom)"/>
+        <remap from="goal" to="/move_base_simple/goal"/>
+        <param name="distance" type="double" value="$(arg goal_ahead)"/>
+        <param name="period" type="double" value="$(arg goal_period)"/>
+    </node>
+
+    <node if="$(eval arg('check_file') != '')" pkg="star_nav_bringup" type="replay_check.py"
+          name="replay_check" output="screen">
+        <remap from="odom" to="$(arg odom)"/>
+        <remap from="cloud" to="$(arg cloud)"/>
+        <remap from="goal" to="/move_base_simple/goal"/>
+        <remap from="cmd_vel" to="/cmd_vel"/>
+        <remap from="route" to="/cmu_route"/>
+        <remap from="path" to="/path"/>
+        <remap from="map" to="/lite_nav/map"/>
+        <remap from="terrain_map" to="/terrain_map"/>
+        <remap from="state" to="/lite_nav/state"/>
+        <param name="file" value="$(arg check_file)"/>
+    </node>
+
+    <node if="$(arg use_rviz)" pkg="rviz" type="rviz" name="rviz"
+          args="-d $(find star_nav_bringup)/config/star_nav_legged.rviz -f $(arg frame)"/>
+</launch>
