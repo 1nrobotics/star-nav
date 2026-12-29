@@ -94,6 +94,7 @@ the ROS 1 launch files, an argument of a file they include among them
 | For | Change |
 |---|---|
 | The T1 | `--robot t1` in terminal 1, `exploration_t1.launch.py` in terminal 2 |
+| The AS2 with an arm | `--robot as2` in terminal 1, `exploration_as2.launch.py` in terminal 2 |
 | The lite planner | `planner:=lite` in terminal 2 (it needs no paths) |
 | Exploration without waypoints | `explore:=frontier` in terminal 2 |
 | RViz | `use_rviz:=true` in terminal 2 ([below](#rviz)) |
@@ -373,7 +374,7 @@ parameters.
 
 A change to a file both run is tested under both: for the walking robots,
 `common legged` covers it (`lite3` and `lite3-ros2`, `t1` and `t1-ros2`,
-`frontier` and `frontier-ros2`, `lite3-lite` and `lite3-lite-smoke-ros2`),
+`as2` and `as2-ros2`, `frontier` and `frontier-ros2`, `lite3-lite` and `lite3-lite-smoke-ros2`),
 for the quadrotor `common aerial` (`sim` and `sim-ros2`, `mujoco` and
 `mujoco-ros2`, `mujoco-frontier` and `mujoco-frontier-ros2`); the console
 is in both (`console-lite3` and `console-lite3-ros2`, `console-sim` and

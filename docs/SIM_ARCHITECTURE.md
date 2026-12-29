@@ -16,7 +16,7 @@ Written November 2026.
 │ __main__.py   command line → SimConfig, LidarConfig, RunConfig   │
 │ sim.py        Simulator: scene, stepping, contacts, sensors      │
 │               run(): real-time loop, ZeroMQ, viewer, recording   │
-│ robots/       one module per robot: quadrotor, lite3, t1         │
+│ robots/       one module per robot: quadrotor, lite3, t1, as2    │
 │               __init__.py: the Robot interface and the registry  │
 │ commands      commands.py (Setpoint, Velocity)                   │
 │ shared by     tracking.py (setpoint → velocity command)          │
@@ -103,7 +103,7 @@ setpoints only; a velocity sent to it is refused and counted.
 |---|---|
 | `attach(spec, start, root, lidar)` | Attach the upstream MJCF with `MjSpec` under a prefix (`lite3/`); add the depth camera and the lidar housing; move collision geoms to `ROBOT_GROUP` |
 | `locomotion(model, data, root)` | The policy and joint control (a `Locomotion`): `twist`, `policy_due`, `before_step()`, `reset()` |
-| `tracker` | A class of `tracking.py`: `Holonomic` (Lite3, T1) |
+| `tracker` | A class of `tracking.py`: `Holonomic` (Lite3, T1; the AS2 with a lower top speed) |
 | `timestep`, `stand_height`, `start_height`, `support_geoms` | Physics step of the policy; body height standing and when placed; the geoms it stands on |
 
 The walking robots' `Locomotion` classes subclass `locomotion.JointPolicy`,
@@ -121,6 +121,9 @@ clipped to the actuators' range on every step. A robot gives:
 
 A robot that is not driven by joint angles from a policy (wheels, say)
 implements `Locomotion` itself; `GroundRobot` needs only its four members.
+So does the AS2 (`robots/as2.py`): its policy follows the path of the hand,
+which a point moving at `twist` carries (`Carrot`,
+[QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm)).
 
 ### Control chain per physics step
 
@@ -165,7 +168,7 @@ The description is `Robot.describe()`:
 robot's module, write it again:
 
 ```bash
-for r in quadrotor lite3 t1; do
+for r in quadrotor lite3 t1 as2; do
   mujoco_sim/.venv/bin/python -m star_nav_mujoco --describe $r \
     > star_nav_bringup/config/robots/$r.yaml
 done

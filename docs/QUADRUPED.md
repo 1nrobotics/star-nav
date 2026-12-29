@@ -3,7 +3,9 @@
 Status of the walking-robot path on the `feature/quadruped` branch: what
 works, how it fits together, what was measured, and what is missing. How to
 run it: [SIMULATION.md](SIMULATION.md#mujoco-simulator) and
-[mujoco_sim/README.md](../mujoco_sim/README.md#lite3-quadruped).
+[mujoco_sim/README.md](../mujoco_sim/README.md#lite3-quadruped). The other
+quadruped, the AS2 with an arm, has [its own section](#the-as2-with-an-arm);
+the rest of the page is about the Lite3.
 
 ## Summary
 
@@ -584,6 +586,66 @@ mission unless the row says otherwise.
 - Under ROS 1 the bridge needs `python3-zmq` as it does under ROS 2; this
   computer's ROS 1 has none, so ROS 1 ran in a container too
   (`ros:noetic-ros-core-focal`).
+
+## The AS2 with an arm
+
+Unitree's AS2 with AgileX's PiPER arm on its back is a second quadruped
+(`exploration_as2.launch`), the first step towards a robot that fetches
+things. It walks the same mission with the same planner. It only navigates so
+far: the hand is carried closed, and nothing commands the arm.
+
+**Control** (`mujoco_sim/star_nav_mujoco/robots/as2.py`). One policy, Light
+Origins' whole-body controller
+([lightmanip-deploy](https://github.com/lightorigins/lightmanip-deploy)),
+moves the legs and the arm. It takes the path of the hand over the next
+0.4 s, not a velocity, and walks as far as the hand needs it. `Carrot` makes
+a base of it: a point on the floor moves at the planner's velocity, with
+limited acceleration, and carries the hand ahead of the body. The body trails
+the point; the hand is put farther ahead by that error, since otherwise the
+arm alone follows it and the legs stand still in a turn.
+
+Measured on flat ground (2026-12-29, one run of 8 s each; the mean from the
+fourth second on):
+
+| Command | Reached |
+|---|---|
+| forward 0.3, 0.5, 0.6 m/s | 0.30, 0.50, 0.60 m/s |
+| turn 0.4, 0.8 rad/s | 0.41, 0.76 rad/s, and it slides 0.12 to 0.17 m/s |
+| forward 0.4 m/s with turn 0.4 rad/s | 0.42 m/s, 0.40 rad/s |
+| forward 0.5 m/s with turn 0.8 rad/s | 0.38 m/s, 0.79 rad/s |
+| sideways 0.3 m/s | 0.16 m/s, and it turns 0.12 rad/s: it does not walk sideways well |
+
+| What | Result |
+|---|---|
+| Full turns one way, then the other, with starts and stops | No fall in 30 runs of 9 reversals. Without the limited acceleration and with a longer leash it fell |
+| 12° ramp | Up and down in every run that got to it |
+| Steps of 2 cm | 10 of 10 down, 9 of 10 up (one was over them but not at the corridor's end after 40 s) |
+| Steps of 3 cm | 10 of 10 down, 1 of 10 up |
+| Steps of 5 cm and 7 cm | 0 of 40: it falls or stands in front of them |
+| The house's mission, CMU planner, ROS 1 | 10 of 10: 12/12 waypoints, no contact, no fall, 0.11 m from an obstacle at the nearest, 182 to 193 s |
+| The same under ROS 2 (`as2-ros2`) | 1 of 1 |
+| The pillar forest | 1 of 1 |
+| The lite planner | 0 of 2: a waypoint timed out in one, the hand touched a wall in the other |
+
+**Settings.** With the arm it is longer than its box when it walks: the hand
+goes up to 0.8 m ahead of the trunk. Its route keeps 0.4 m from obstacles
+(`robot_radius`), a turn on the spot asks for 0.8 m (`turn_room`), and a
+point 6 cm above the ground is an obstacle (`cmu_obstacle_height`), so it goes
+round the corridor with the 7 cm steps. It starts at (0, 4): the middle of the
+house is a passage of 1.1 m, where it cannot turn round without touching the
+walls (5 of 5 runs did).
+
+**Limits.**
+
+- Steps between 3 and 6 cm are neither climbed nor seen as obstacles.
+- The planner does not know where the hand is. The margins above are for the
+  hand as it is carried; an arm that reaches out needs its own check.
+- The lidar does not see the arm, which on a real robot hides part of the
+  view ahead.
+- Not walked: frontier exploration, generated houses, with something in the
+  hand.
+- Simulation only. The program that runs the policy on a real AS2 has
+  not run on a robot yet either (`docs/as2.md` of lightmanip-deploy).
 
 ## Limitations
 

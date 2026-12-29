@@ -48,6 +48,12 @@ Notes:
   (`--fetch t1`) at a pinned commit and not redistributed here;
   `star_nav_mujoco/robots/t1.py` reads the policy's weights and reimplements its
   observation and PD control from `play_mujoco.py`.
+- The AS2 quadruped with the PiPER arm: the model (MJCF) and the whole-body
+  policy are Light Origins' lightmanip-deploy (Apache-2.0), the robot's meshes
+  Unitree's (BSD-3-Clause) and the arm's AgileX's (MIT). They are downloaded
+  on request (`--fetch as2`) at a pinned commit, with the two mesh licenses,
+  and not redistributed here; `star_nav_mujoco/robots/as2.py` reimplements the
+  policy's observation from `lightmanip/robots/as2/controller.py`.
 - The Mid-360 lidar pattern (`--lidar-model mid360`) uses the beam table
   `mid360.csv` of Livox's livox_laser_simulation (MIT). It is downloaded on
   request (`--fetch mid360`) at a pinned commit and not redistributed here.

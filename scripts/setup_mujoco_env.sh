@@ -12,6 +12,10 @@
 #   ./scripts/setup_mujoco_env.sh --t1            # also the T1 humanoid: its
 #                                                 # model and policy
 #                                                 # (downloaded, Apache-2.0)
+#   ./scripts/setup_mujoco_env.sh --as2           # also the AS2 quadruped with
+#                                                 # an arm: onnxruntime, its
+#                                                 # model and policy
+#                                                 # (downloaded, Apache-2.0)
 #   ./scripts/setup_mujoco_env.sh --mid360        # also Livox's Mid-360 beam
 #                                                 # table (downloaded, MIT)
 #
@@ -27,7 +31,8 @@ extras="test"
 robots=()
 for a in "$@"; do
   case "${a}" in
-    --lite3) robots+=(lite3); extras="${extras},lite3" ;;  # needs onnxruntime
+    --lite3|--as2)  # their policies need onnxruntime
+      robots+=("${a#--}"); extras="${extras},lite3" ;;
     --?*) robots+=("${a#--}") ;;
     *) echo "unknown option: ${a}" >&2; exit 2 ;;
   esac

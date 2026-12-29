@@ -39,11 +39,12 @@ NODES = {"ego": EGO, "cmu": CMU, "lite": LITE}
 # robot type -> its planner, and the planners it runs when asked for by name
 PLANNERS = {"aerial": "ego", "legged": "cmu"}
 BY_NAME = {"aerial": ["ego"], "legged": ["cmu", "lite"]}
-ROBOTS = {"sim": "aerial", "mujoco": "aerial", "lite3": "legged", "t1": "legged"}
+ROBOTS = {"sim": "aerial", "mujoco": "aerial", "lite3": "legged", "t1": "legged",
+          "as2": "legged"}
 COMMAND = {"ego": "position", "cmu": "velocity", "lite": "velocity"}
 # launch file -> the robot's description (the simulator's robots; "sim" is
 # EGO-Planner's own simulator, which has none)
-DESCRIPTIONS = {"mujoco": "quadrotor", "lite3": "lite3", "t1": "t1"}
+DESCRIPTIONS = {"mujoco": "quadrotor", "lite3": "lite3", "t1": "t1", "as2": "as2"}
 ROBOTS_DIR = os.path.join(LAUNCH, "..", "config", "robots")
 UTILS = os.path.join(LAUNCH, "..", "..", "utils")
 # Used by the quadrotor's launch files only
@@ -112,7 +113,7 @@ class PlannerInterfaceTest(unittest.TestCase):
 
     def test_a_planner_the_robot_cannot_use_is_refused(self):
         # The EGO planner plans a quadrotor's flight: not for the walking robots.
-        for robot in ("lite3", "t1"):
+        for robot in ("lite3", "t1", "as2"):
             with self.assertRaisesRegex(Exception, "legged:ego"):
                 Launch(robot, "planner:=ego")
         with self.assertRaisesRegex(Exception, "legged:rrt"):
@@ -247,7 +248,7 @@ class PlannerInterfaceTest(unittest.TestCase):
     def test_the_planner_is_given_the_robots_sizes(self):
         """What a launch file repeats from the description agrees with it,
         and the planner's own settings fit the robot."""
-        for robot in ("lite3", "t1"):
+        for robot in ("lite3", "t1", "as2"):
             for args in ((), ("explore:=frontier",)):
                 with self.subTest(robot=robot, args=args):
                     launch = Launch(robot, *args)
@@ -273,7 +274,7 @@ class PlannerInterfaceTest(unittest.TestCase):
                     # corners go round inside it, and the turn waits below
                     # less room than that
                     room = p["/cmu_turn_guard/turn_room"]
-                    self.assertEqual(room, {"lite3": 0.5, "t1": 0.0}[robot])
+                    self.assertEqual(room, {"lite3": 0.5, "t1": 0.0, "as2": 0.8}[robot])
                     if room:
                         self.assertGreater(room, math.hypot(d["length"], d["width"]) / 2)
                         self.assertLess(p["/cmu_turn_guard/reach"], room)
@@ -281,7 +282,7 @@ class PlannerInterfaceTest(unittest.TestCase):
                     self.assertEqual(p["/cmu_turn_guard/obstacle_height"],
                                      p["/localPlanner/obstacleHeightThre"])
         # The lite planner: the same robot, in its own settings
-        for robot in ("lite3", "t1"):
+        for robot in ("lite3", "t1", "as2"):
             with self.subTest(robot=robot, planner="lite"):
                 launch = Launch(robot, "planner:=lite")
                 p, d = launch.under("/lite_nav/"), launch.under("/robot/")
@@ -381,7 +382,7 @@ class WalkingRobotsTest(unittest.TestCase):
                                          "odom_visualization", "rviz_gcs_plugin"})
 
     def test_walking_robots_use_none_of_it(self):
-        for robot in ("lite3", "t1"):
+        for robot in ("lite3", "t1", "as2"):
             for args in ((), ("use_rviz:=true",), ("explore:=frontier", "use_rviz:=true"),
                          ("world:=forest",), ("lidar:=mid360",)):
                 with self.subTest(robot=robot, args=args):
