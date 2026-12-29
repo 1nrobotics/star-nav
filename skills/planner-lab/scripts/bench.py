@@ -151,7 +151,7 @@ def run(args, name, params, seed, turn, slot):
     out["fell"] = sim["fell"] is not None
     # Its body on something: it went down. The simulator's fall is a height above the
     # floor, and does not show a robot that lies on a platform.
-    out["down"] = any(c["part"] in ("TORSO", "base_link") for c in sim["contacts"])
+    out["down"] = any(c["part"] in ("TORSO", "base_link", "pelvis", "torso_link") for c in sim["contacts"])
     out["near_min"] = passes[0]["d"] if passes else None
     out["close"] = sum(p["d"] < CLOSE for p in passes)
     turns = [p["d"] for p in passes if lab.phase(p) == "turn"]

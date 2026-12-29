@@ -23,7 +23,7 @@ working here should optimize for a clean public contributor experience.
 - When changing launch behavior, verify the simulation path first.
 - Do not add proprietary SDK or sensor-specific dependencies to `main`.
 - Keep the two robot types apart: `aerial` (the quadrotor, EGO-Planner) and
-  `legged` (Lite3, T1 and AS2, the CMU planner) share no planner code. Say which
+  `legged` (Lite3, T1, AS2 and G1, the CMU planner) share no planner code. Say which
   type a change, a test result or a fault concerns, and record it on that
   type's page ([docs/QUADROTOR.md](docs/QUADROTOR.md);
   [docs/QUADRUPED.md](docs/QUADRUPED.md), [docs/HUMANOID.md](docs/HUMANOID.md)).
@@ -75,17 +75,17 @@ procedure and what each step must show to pass.
   steps `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2` and
   `console-sim-ros2`) and EGO's map unit tests by `colcon test` (the step
   `unit-ros2`).
-- `legged` (Lite3, T1 and AS2, the CMU planner): `python3 -B
+- `legged` (Lite3, T1, AS2 and G1, the CMU planner): `python3 -B
   star_nav_bringup/test/test_turn_guard.py` and `test_waypoint_router.py`
   next to it, `lite3_smoke.test`,
-  `t1_smoke.test`, `as2_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
+  `t1_smoke.test`, `as2_smoke.test`, `g1_smoke.test`, `frontier_smoke.test` and `rostest star_nav_console
   console_lite3_smoke.test` must pass; and, for the lite planner
   (`planner:=lite`), the tests in `planner/lite/test/`,
   `lite3_smoke.test planner:=lite` and, under ROS 2,
   `planner/lite/test/ros2_mission.sh --mission` (the steps `lite-ros2` and
   `lite3-lite-ros2`); and, under ROS 2, the same test files run by
   `python3 -m star_nav_ros.rostest` (the steps `lite3-ros2`,
-  `lite3-lite-smoke-ros2`, `t1-ros2`, `as2-ros2`, `frontier-ros2` and
+  `lite3-lite-smoke-ros2`, `t1-ros2`, `as2-ros2`, `g1-ros2`, `frontier-ros2` and
   `console-lite3-ros2`) and `test_turn_guard.py` and
   `test_waypoint_router.py` in the ROS 2 container (the step
   `cmu-unit-ros2`).

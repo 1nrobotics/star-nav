@@ -7,6 +7,9 @@ built, what was measured and what is still missing. The quadruped's page,
 [QUADRUPED.md](QUADRUPED.md), covers the parts the two walking robots share
 (the CMU planner's settings, the velocity command) in more detail.
 
+A second humanoid, Unitree's G1 with grippers, has
+[its own section](#the-g1-with-grippers); the rest of this page is the T1's.
+
 ## Summary
 
 - **Robot**: Booster Robotics' T1 (1.16 m, 12 actuated leg joints, arms
@@ -184,6 +187,79 @@ rows cannot be repeated from the launch files):
   the smoke test fails later, on a waypoint timeout.
 - Shared with the Lite3: static worlds only, ground-truth pose, a blind policy, and tests that run locally only (the
   assets are downloaded).
+
+## The G1 with grippers
+
+Unitree's G1 (29 joints) with a Dex1-1 gripper on each arm, in the MuJoCo
+simulator. It does two things, which are not joined yet:
+
+- **It navigates**: the house's mission with the CMU planner, as the T1 and
+  the quadrupeds do (`exploration_g1.launch`, `g1_smoke.test`).
+- **It fetches** (`mujoco_sim/star_nav_mujoco/fetch.py`, no ROS): it walks to
+  a table, takes a bottle with its right hand, carries it to another table,
+  puts it down and steps back.
+
+```bash
+./scripts/setup_mujoco_env.sh --g1
+cd mujoco_sim && .venv/bin/python -m star_nav_mujoco.fetch --seeds 0-9
+```
+
+**Control** (`mujoco_sim/star_nav_mujoco/robots/g1.py`). One policy, Light
+Origins' whole-body controller
+([lightmanip-deploy](https://github.com/lightorigins/lightmanip-deploy)),
+moves all joints. It takes the path of both palms, one second back and one
+ahead, and steps as far as they need it. To navigate, the palms move along
+with a point on the floor that follows the planner's velocity (`carrot.py`,
+as for the AS2). To work with a hand, `reach` gives the palms a path in the
+world and the body follows as it must.
+
+Walking on flat ground (2026-12-29, one run of 8 s each, the mean of the last
+five seconds):
+
+| Command | Reached |
+|---|---|
+| forward 0.1, 0.3, 0.6 m/s | 0.09, 0.29, 0.59 m/s |
+| sideways 0.3 m/s | 0.31 m/s |
+| backward 0.3 m/s | 0.46 m/s: too fast |
+| turn 0.4, 0.8 rad/s | 0.39, 0.79 rad/s |
+| forward 0.4 m/s with turn 0.4 rad/s | 0.42 m/s, 0.41 rad/s |
+
+| Mission (house, 12 waypoints) | Result |
+|---|---|
+| ROS 1 | 10 of 10: 12/12 waypoints, no contact, no fall, 168 to 178 s |
+| ROS 2 (`g1-ros2`) | 2 of 2, no contact |
+| ROS 1, hands carried in front | 0 of 5: all waypoints, but the fingers touched the wall when it turned at the start, in the passage of 1.1 m. So it carries them beside the body |
+
+**Fetching** (2026-12-29). Seeds 0 to 39 with the bottle's exact place, 0 to
+19 with an error on it; tuned on seeds from 100 on. Each seed is another
+layout: the tables' places, headings (±23°) and heights (0.68 to 0.85 m), the
+bottle's place, the robot's start.
+
+| Error of the bottle's place (each axis, 1 sigma) | Done | From the goal: median, most | Touched a table |
+|---|---|---|---|
+| 0 | 40 of 40 | 6 mm, 18 mm | 0 runs |
+| 10 mm | 20 of 20 | 13 mm, 25 mm | 0 runs |
+| 20 mm | 15 of 20: the fingers closed beside the bottle | 19 mm, 43 mm | 0 runs |
+
+A run takes 47 s (median). Only friction holds the bottle (0.3 kg, 6 cm
+thick). Its contacts settle in 4 ms, a hard bottle; with MuJoCo's default of
+20 ms it crept 3 cm through the fingers on the way, because every footfall
+jerks the hand.
+
+**Limits.**
+
+- The bottle's and the tables' places come from the simulator: no camera sees
+  them. A camera has to find the bottle to about 1 cm.
+- Between the tables it walks straight, without the planner and without
+  obstacles in the way.
+- After a grasp beside the bottle it gives up; it does not try again.
+- One bottle, taken from the side with the right hand, on a table 0.68 to
+  0.85 m high. It has not bent down to the floor or used both hands.
+- Of the grippers only the fingers' pads collide, with the bottle as with
+  tables and walls; the checks for contacts do not see the rest of them.
+- In the passage of 1.1 m it comes within 3 cm of the walls.
+- Not tried: steps, frontier exploration, generated houses, the lite planner.
+- Simulation only.
 
 ## Falls and getting up
 

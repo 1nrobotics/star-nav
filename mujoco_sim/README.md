@@ -50,8 +50,8 @@ cd mujoco_sim && .venv/bin/python -m star_nav_mujoco --help
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--robot` | quadrotor | `quadrotor`, `lite3` (quadruped), `t1` (humanoid) or `as2` (quadruped with an arm), see below |
-| `--fetch NAME` | | Download the model and policy of `lite3`, `t1` or `as2`, or the beam table of the `mid360` lidar model, then exit |
+| `--robot` | quadrotor | `quadrotor`, `lite3` (quadruped), `t1` (humanoid), `as2` (quadruped with an arm) or `g1` (humanoid with grippers), see below |
+| `--fetch NAME` | | Download the model and policy of `lite3`, `t1`, `as2` or `g1`, or the beam table of the `mid360` lidar model, then exit |
 | `--describe ROBOT` | | Print the robot's description (size, lidar mount, standing height, speed limits) as the file the launch files load, `star_nav_bringup/config/robots/<robot>.yaml`, then exit |
 | `--world` | forest | `forest`, `house` (rooms, ramp, platform, stairs; `house.py`) or `rooms` (a generated house, one per seed; `rooms.py`, see [Generated houses](#generated-houses)) |
 | `--seed` | 1 | Forest layout, or which generated house |
@@ -225,7 +225,7 @@ rostest star_nav_bringup as2_smoke.test                    # house, lidar
   MJCF and `as2_policy.onnx` (Apache-2.0, checked by SHA-256), Unitree's
   meshes (BSD-3-Clause) and AgileX's (MIT).
 - Walking: the policy follows the path of the hand over the next 0.4 s, not a
-  velocity. `Carrot` in `robots/as2.py` moves a point on the floor at the
+  velocity. `Carrot` in `carrot.py` moves a point on the floor at the
   velocity command and carries the hand ahead of it; the body follows. Policy
   at 50 Hz, physics at 1 ms, as upstream.
 - The hand is carried closed. Nothing commands the arm or the gripper yet.
@@ -235,6 +235,26 @@ rostest star_nav_bringup as2_smoke.test                    # house, lidar
 
 Measurements and limits:
 [docs/QUADRUPED.md](../docs/QUADRUPED.md#the-as2-with-an-arm).
+
+## G1 humanoid with grippers
+
+Unitree's G1 (29 joints) with two Dex1-1 grippers. One policy, Light Origins'
+whole-body controller, moves all of it: it follows the path of both palms.
+
+```bash
+./scripts/setup_mujoco_env.sh --g1       # onnxruntime + model + policy
+cd mujoco_sim
+.venv/bin/python -m star_nav_mujoco.fetch --seeds 0-9              # the demo, no ROS
+.venv/bin/python -m star_nav_mujoco.fetch --seeds 0 --record g1.mp4  # needs ffmpeg
+```
+
+The files (53 MB) go to `~/.cache/star_nav/g1` (`STAR_NAV_G1_DIR` to change),
+not committed. `star_nav_mujoco/fetch.py` is the demo: the G1 takes a bottle
+from one table and puts it on another; each seed is another layout, and
+`--error 10` adds a random error of 10 mm (1 sigma) to the bottle's place.
+In the simulator (`--robot g1`) it walks on a velocity as the others do.
+How it works, results and limits:
+[docs/HUMANOID.md](../docs/HUMANOID.md#the-g1-with-grippers).
 
 ## Model
 

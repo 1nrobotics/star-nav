@@ -77,14 +77,16 @@ ACTIVE, TRIPPED = 0, 2  # the policy's modes
 
 # Where the right palm is carried: from the point on the floor under the
 # pelvis (m), and its attitude (w, x, y, z); the left one in its mirror image.
-CARRY = (0.304, -0.216, 0.808), (0.9819, 0.0133, 0.1886, 0.0061)
+# Beside the body, upstream's place to rest: with the hands in front, 0.3 m
+# ahead, the fingers touch the walls when it turns in a passage of 1.1 m.
+CARRY = (0.160, -0.254, 0.650), (0.8026, -0.0850, 0.5845, -0.0810)
 SETTLE = 2.0  # s from the standing pose to there
 
 CAMERA_POS = (0.0576, 0.0175, 0.4299)  # of the RealSense, in the torso
 LIDAR_MOUNT = (0.0, 0.0, 0.60)  # on the head, in the pelvis's frame
-# Standing, with the lidar: length, width, height above the ground (m). The
-# carried fingertips are 0.37 m ahead of the pelvis.
-SIZE = (0.45, 0.56, 1.37)
+# Standing with its hands beside it, and the lidar: length, width, height
+# above the ground (m)
+SIZE = (0.29, 0.63, 1.37)
 SUPPORT_GEOMS = ('_sole',)
 
 

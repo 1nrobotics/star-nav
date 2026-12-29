@@ -62,10 +62,8 @@
 #   console-lite3  console_lite3_smoke.test: the Lite3 walked through the
 #            console
 #   lite3-ros2, t1-ros2, as2-ros2, g1-ros2, frontier-ros2, console-lite3-ros2
-#            the
-#            missions of lite3, t1, as2, g1, frontier and console-lite3 under
-#            ROS 2: the same
-#            .test files, run by
+#            the missions of lite3, t1, as2, g1, frontier and console-lite3
+#            under ROS 2: the same .test files, run by
 #            star_nav_ros.rostest; the simulator here, the nodes and the
 #            test in the container of build-ros2. frontier-ros2 runs the
 #            frontier map unit tests there first

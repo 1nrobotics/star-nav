@@ -10,8 +10,8 @@
 #     > star_nav_bringup/config/robots/g1.yaml
 name: g1
 type: legged
-length: 0.45
-width: 0.56
+length: 0.29
+width: 0.63
 height: 1.37
 lidar_mount: [0.0, 0.0, 0.6]
 stand_height: 0.757
