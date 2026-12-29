@@ -30,20 +30,23 @@ from star_nav_mujoco.robots import g1
 
 RIGHT = 1
 STAND = (0.48, 0.17)  # the pelvis behind and to the left of the bottle (m)
+PATIENCE = 8.0  # s for a move of the hands
 CARRY_SPEED = 0.4  # m/s, with the bottle in the hand
 # Near enough to a place (m, rad): over the last few centimetres it does not
 # step, for its arms reach that far without.
 THERE = 0.10, 0.12
-AWAY = 0.45  # m behind there it turns to the table and away from it
+AWAY = 0.65  # m behind there it turns to the table and away from it
+CLOSER = 0.10  # m beyond there the hands go, for the body trails them
 DEEPER = 0.04  # m the fingertips go past the bottle's middle line
 BACK = 0.13  # m the hand comes from, and goes back
 LIFT = 0.12  # m
 NEAR, BLOCKED = 0.004, 0.04  # m: a miss in between is corrected
 GAP = 0.004  # m above the table at which the bottle is let go
-# The palms at a table and with the bottle: level, so that the bottle stands
-# upright, close to the body, and this far above the table (m).
-CARRY = (0.24, -0.20)
+# The palms, level, so that the bottle stands upright (m): at a table, this
+# far above it, and while it walks with the bottle, above the floor.
+READY = (0.24, -0.20)
 ABOVE = 0.26
+CARRY = (0.20, -0.24, 0.85)
 
 
 @dataclasses.dataclass
@@ -161,15 +164,17 @@ class Fetch:
     self.run(1.0)
 
   def to_table(self, table: tabletop.Table) -> None:
-    self.from_table(table)
-    self.carry(table.height)
-    place = table.point(tabletop.EDGE - STAND[0], table.spot + STAND[1])
-    self.go(*place[:2], table.yaw)
-
-  def from_table(self, table: tabletop.Table) -> None:
-    """Goes to where it can turn in front of the table."""
+    """Walks to where it can turn in front of the table; from there it
+    follows its hands, up to the table."""
     place = table.point(tabletop.EDGE - STAND[0] - AWAY, table.spot + STAND[1])
     self.go(*place[:2], table.yaw)
+    self.both(table, AWAY, 1.5)
+    self.both(table, -CLOSER, 3.0)
+    self.run(1.0)
+
+  def from_table(self, table: tabletop.Table) -> None:
+    self.both(table, AWAY, 3.0)
+    self.carry()
 
   # -- the hand ----------------------------------------------------------------
 
@@ -178,11 +183,32 @@ class Fetch:
     return (self.robot.palms() @ self.robot.tip)[RIGHT]
 
   def move(self, tip: np.ndarray, seconds: float) -> None:
-    """The right fingertips to a pose in the world; the left hand stays."""
+    """The right fingertips to a pose in the world; the left hand and the
+    feet stay."""
     goal = self.robot.aims()
     goal[RIGHT] = tip @ np.linalg.inv(self.robot.tip[RIGHT])
-    self.robot.reach(goal, seconds)
-    self.run(seconds)
+    self.robot.reach(goal, seconds, follow=False)
+    self.finish()
+
+  def finish(self) -> None:
+    """Until the hands are where they are to be (or the robot does not get
+    still enough to move them)."""
+    end = self.data.time + PATIENCE
+    while self.robot.busy:
+      if self.data.time > end:
+        raise Failed('the hands did not get there')
+      self.run(0.02)
+
+  def both(self, table: tabletop.Table, back: float, seconds: float) -> None:
+    """Both hands over the table's height, for a body that stands ``back``
+    from its place at the table. The body follows."""
+    x, y = READY
+    stand = table.point(tabletop.EDGE - STAND[0] - back, table.spot + STAND[1],
+                        ABOVE)
+    self.robot.reach(np.stack([
+        g1.pose(table.frame, stand + table.frame @ [x, side * y, 0])
+        for side in (-1, 1)]), seconds)
+    self.finish()
 
   def settle(self, tip: np.ndarray) -> None:
     """Lets the hand arrive, and aims past the goal by what it misses."""
@@ -197,14 +223,14 @@ class Fetch:
       self.move(aim, 0.5)
       self.run(0.5)
 
-  def carry(self, height: float) -> None:
-    """Both hands over tables of ``height``, moving along with the body."""
-    x, y = CARRY
-    palms = np.stack([g1.pose(np.eye(3), [x, side * y, height + ABOVE])
+  def carry(self) -> None:
+    """Both hands at the body's sides, level, to walk with the bottle."""
+    x, y, z = CARRY
+    palms = np.stack([g1.pose(np.eye(3), [x, side * y, z])
                       for side in (-1, 1)])
     self.robot.twist[:] = 0
     self.robot.carry(1.5, palms)
-    self.run(1.7)
+    self.finish()
 
   # -- the task ----------------------------------------------------------------
 
@@ -226,7 +252,6 @@ class Fetch:
     up = self.robot.aims()[RIGHT] @ self.robot.tip[RIGHT]
     up[2, 3] += LIFT
     self.move(up, 1.0)
-    self.carry(table.height)
     self.tracker.max_speed = CARRY_SPEED
 
   def put(self) -> None:
@@ -244,12 +269,11 @@ class Fetch:
     back = self.robot.aims()[RIGHT] @ self.robot.tip[RIGHT]
     back[:3, 3] -= BACK * table.frame[:, 0]
     self.move(back, 1.0)
-    self.carry(table.height)
 
   def leave(self) -> None:
-    self.from_table(self.plan.goal)
+    self.both(self.plan.goal, AWAY, 3.0)
     self.robot.carry(1.5)
-    self.run(1.7)
+    self.finish()
 
   def do(self) -> dict:
     """The whole task; returns what came of it."""

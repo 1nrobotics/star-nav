@@ -47,16 +47,19 @@ OTHER = "left"
 # The motion at a table, measured with the G1 (mujoco_sim's fetch.py has the
 # same numbers and their runs); lengths in m.
 STAND = (0.48, 0.17)    # the robot's centre behind and to the left of the bottle
-AWAY = 0.45             # behind there it turns to the table and away from it
+AWAY = 0.65             # behind there it turns to the table and away from it
+CLOSER = 0.10           # beyond there the hands go, for the body trails them
 THERE = (0.10, 0.12)    # near enough to a place (m, rad)
 DEEPER = 0.04           # the fingertips go past the bottle's middle line
 BACK = 0.13             # the hand comes from, and goes back
 LIFT = 0.12
 GAP = 0.004             # above the table at which the bottle is let go
 NEAR, BLOCKED = 0.004, 0.04  # a miss of the hand in between is corrected
-# The fingertips at a table and with the bottle, level: ahead, to the side,
-# above the table
+# The fingertips, level: ahead, to the side, and above the table, or above the
+# floor to walk with the bottle
 READY = (0.303, 0.20, 0.26)
+CARRY = (0.263, 0.237, 0.85)
+PATIENCE = 8.0          # s that a hand may come later than it should
 EDGE = 0.12             # from the goal table's front edge to the bottle
 HELD = 0.03             # the fingers are wider apart than this round a bottle
 
@@ -100,7 +103,7 @@ class FetchMission:
         self.bus = bus
         param = bus.param
         self.frame = param("frame_id", "world")
-        self.altitude = param("altitude", 0.757)
+        self.altitude = param("altitude", 0.78)
         self.speed = param("dock_speed", 0.4)          # m/s, at the tables
         self.arrival = param("goal_tolerance", 0.4)    # m, the planner's part ends
         self.walk_timeout = param("walk_timeout", 120.0)
@@ -208,26 +211,27 @@ class FetchMission:
         yield from self.go_to(source, spot)
         self.state = "TAKE"
         height = yield from self.take(source)
-        yield from self.drive(source.stand(spot, AWAY), source.yaw)
+        yield from self.both(source, spot, AWAY, 3.0)
+        yield from self.carry(CARRY)
         self.state = "GO_TO_GOAL"
         yield from self.go_to(goal, 0.0)
         self.state = "PUT"
         yield from self.put(goal, height)
-        yield from self.drive(goal.stand(0.0, AWAY), goal.yaw)
+        yield from self.both(goal, 0.0, AWAY, 3.0)
         yield from self.carry(None)
 
     # -- walking ---------------------------------------------------------
 
     def go_to(self, table, left):
-        """With the planner to the front of the table, then up to it."""
+        """With the planner to the front of the table. From there the body
+        follows the hands up to it."""
         front = table.stand(left, AWAY)
         self.log("walking to a table at (%.2f, %.2f)" % (table.x, table.y))
         yield from self.walk(front)
         yield from self.drive(front, table.yaw)
-        # Over the table before it comes near: the hands beside the body
-        # would touch it
-        yield from self.carry(table.height)
-        yield from self.drive(table.stand(left), table.yaw)
+        self.manual = (0.0, 0.0, 0.0)
+        yield from self.both(table, left, AWAY, 1.5)
+        yield from self.both(table, left, -CLOSER, 3.0)
         yield from self.wait(1.0)
 
     def walk(self, place):
@@ -268,10 +272,30 @@ class FetchMission:
     # -- the hands -------------------------------------------------------
 
     def reach(self, tip, yaw, seconds):
-        """The right fingertips, level, to a place in the world."""
-        self.send_reach(rosio.Reach(self.bus.now(), self.frame,
-                                    {HAND: (tuple(tip), rosio.quat_of(yaw))}, seconds))
+        """The right fingertips, level, to a place in the world. With a goal
+        for one hand the feet stay."""
+        yield from self.move({HAND: tip}, yaw, seconds)
+
+    def both(self, table, left, back, seconds):
+        """Both hands level above the table's height, as a body has them that
+        stands ``back`` from its place at the table. The body follows."""
+        ahead, side, above = READY
+        deep, wide = EDGE - STAND[0] - back + ahead, left + STAND[1]
+        yield from self.move({OTHER: table.point(deep, wide + side, above),
+                              HAND: table.point(deep, wide - side, above)},
+                             table.yaw, seconds)
+
+    def move(self, tips, yaw, seconds):
+        self.send_reach(rosio.Reach(self.bus.now(), self.frame, {
+            name: (tuple(tip), rosio.quat_of(yaw)) for name, tip in tips.items()}, seconds))
         yield from self.wait(seconds)
+        # The robot moves its hands once it stands still
+        end = self.bus.now() + PATIENCE
+        while np.linalg.norm(self.tip - tips[HAND]) > BLOCKED:
+            if self.bus.now() > end:
+                raise Failed("TIMEOUT: the hand is %.2f m from its place"
+                             % np.linalg.norm(self.tip - tips[HAND]))
+            yield
 
     def settle(self, tip, yaw):
         """Lets the hand arrive, and aims past the place by what it misses.
@@ -287,14 +311,13 @@ class FetchMission:
             yield from self.wait(0.5)
         return aim
 
-    def carry(self, height):
-        """Both hands level in front, above a table of ``height``; None: back
-        beside the body. The robot can walk with them there."""
+    def carry(self, place):
+        """Both hands level at a ``place`` from the body, and None: back
+        beside it. The robot walks again when they are there."""
         self.manual = (0.0, 0.0, 0.0)
-        ahead, side, above = READY
-        poses = {} if height is None else {
-            name: ((ahead, y, height + above), (1.0, 0.0, 0.0, 0.0))
-            for name, y in ((OTHER, side), (HAND, -side))}
+        poses = {} if place is None else {
+            name: ((place[0], y, place[2]), (1.0, 0.0, 0.0, 0.0))
+            for name, y in ((OTHER, place[1]), (HAND, -place[1]))}
         self.send_reach(rosio.Reach(self.bus.now(), "base", poses, 1.5))
         yield from self.wait(1.7)
 
@@ -318,7 +341,6 @@ class FetchMission:
         self.holding = True
         self.log("has the bottle, %.0f mm between the fingers" % (1000 * self.opening))
         yield from self.reach(aim + [0.0, 0.0, LIFT], table.yaw, 1.0)
-        yield from self.carry(table.height)
         return bottle[2] - table.height
 
     def put(self, table, height):
@@ -334,7 +356,6 @@ class FetchMission:
         yield from self.grip(1.0)
         ahead = np.array([math.cos(table.yaw), math.sin(table.yaw), 0.0])
         yield from self.reach(aim - BACK * ahead, table.yaw, 1.0)
-        yield from self.carry(table.height)
 
 
 if __name__ == "__main__":

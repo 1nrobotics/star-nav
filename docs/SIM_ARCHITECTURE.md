@@ -126,8 +126,9 @@ A robot that is not driven by joint angles from a policy (wheels, say)
 implements `Locomotion` itself; `GroundRobot` needs only its four members.
 So does the AS2 (`robots/as2.py`): its policy follows the path of the hand,
 which a point moving at `twist` carries (`Carrot`,
-[QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm)). The G1 (`robots/g1.py`)
-does the same with both palms; the point on the floor is in `carrot.py`.
+[QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm)). So does the G1
+(`robots/g1.py`): it changes between a policy that walks and one that works
+with the hands ([HUMANOID.md](HUMANOID.md#the-g1-with-grippers)).
 
 ### Control chain per physics step
 

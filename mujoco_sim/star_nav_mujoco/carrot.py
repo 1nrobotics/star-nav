@@ -3,7 +3,7 @@
 A whole-body controller takes the path of the hands and walks as far as they
 need it. ``Carrot`` turns a velocity into such a path: it carries the hands
 along, always at the same place in front of the body
-(``robots/as2.py``, ``robots/g1.py``).
+(``robots/as2.py``).
 """
 
 from __future__ import annotations

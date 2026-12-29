@@ -42,9 +42,9 @@ class Velocity:
 class Hands:
   """Where the fingertips are to be, and how long they take to get there.
 
-  In the world's frame a hand goes to its place and stays there while the
-  body follows as it must; the robot does not walk. A hand that is not named
-  stays where it is. In the body's frame (on the floor under the body,
+  In the world's frame a hand goes to its place and stays there; the robot
+  does not walk. With both hands named the body follows them as it must; with
+  one the feet stay, and the other hand stays where it is. In the body's frame (on the floor under the body,
   along its heading) the robot carries its hands and walks as it is told; a
   hand that is not named goes back to where it is carried in walking, so a
   goal without poses ends the work.

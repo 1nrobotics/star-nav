@@ -198,8 +198,8 @@ rostest star_nav_bringup as2_smoke.test
 ```
 Status and limitations: [QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm).
 
-Humanoid with grippers: Unitree's G1 with two Dex1-1 grippers, moved by Light
-Origins' whole-body policy:
+Humanoid with grippers: Unitree's G1 with two Dex1-1 grippers. Unitree's
+policy walks it, Light Origins' whole-body policy works with its hands:
 
 ```bash
 ./scripts/setup_mujoco_env.sh --g1
