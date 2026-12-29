@@ -13,6 +13,7 @@ os.environ.setdefault('MUJOCO_GL', 'egl')
 import numpy as np
 import pytest
 
+from star_nav_mujoco import carrot
 from star_nav_mujoco import lidar
 from star_nav_mujoco import sim
 from star_nav_mujoco import world
@@ -26,7 +27,7 @@ import walkers
 
 def _lead(twist, seconds, base=(0.0, 0.0, 0.0), ground=0.0):
   """A carrot after ``seconds`` of ``twist`` with a body that stands still."""
-  c = as2.Carrot(base, 0.0)
+  c = carrot.Carrot(base, 0.0)
   for _ in range(round(seconds / 0.02)):
     c.step(np.array(twist), base, ground, 0.02)
   return c

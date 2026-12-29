@@ -1,0 +1,56 @@
+<launch>
+    <!-- Exploration with Unitree's G1 humanoid and its two Dex1-1 grippers in
+         MuJoCo:
+         roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true
+         Download the robot once first: the g1 option of
+         scripts/setup_mujoco_env.sh (docs/SIMULATION.md)
+         One policy moves the whole body: it follows the palms, which are
+         carried ahead of it (robots/g1.py in the simulator). It walks round
+         the house's corridor with the steps.
+         The lidar is on top of the head (1.36 m), seeing -50 to 30 deg. -->
+    <arg name="robot" value="g1"/>
+    <arg name="robot_type" value="legged"/>
+    <!-- The G1: pelvis at 0.76 m. Its description is config/robots/g1.yaml;
+         altitude, lidar_offset, robot_length and robot_width repeat it
+         (exploration_ground.launch says why). -->
+    <arg name="altitude" value="0.757"/>
+    <arg name="lidar_offset" value="[0.0, 0.0, 0.6]"/>
+    <arg name="robot_length" value="0.45"/>
+    <arg name="robot_width" value="0.56"/>
+    <arg name="robot_height" value="1.4"/>
+    <!-- More than half its width (0.28 m): its hands are 0.43 m from its
+         centre -->
+    <arg name="robot_radius" value="0.40"/>
+    <arg name="turn_room" value="0.6"/>
+    <!-- Not tried on steps: those of the house (7 cm) are obstacles to it -->
+    <arg name="max_step" default="0.05"/>
+    <arg name="cmu_obstacle_height" default="0.06"/>
+    <arg name="obstacles_inflation" default="0.35"/>
+    <arg name="max_vel" value="0.5"/>
+
+    <!-- The rest is in exploration_ground.launch, which takes more options
+         than these -->
+    <arg name="use_rviz" default="false"/>
+    <arg name="viewer" default="true"/>
+    <arg name="viewer_port" default="8080"/>
+    <arg name="start_sim" default="true"/>
+    <arg name="sim_host" default="127.0.0.1"/>
+    <arg name="sim_args" default=""/>
+    <!-- Colour images of the robot's front camera a second, for the
+         operator's console (star_nav_console); 0: none. The planner does
+         not use them -->
+    <arg name="camera_rate" default="0"/>
+    <arg name="seed" default="1"/>
+    <!-- Lidar model (uniform or mid360); house or forest -->
+    <arg name="lidar" default="uniform"/>
+    <arg name="world" default="house"/>
+    <!-- auto (cmu), cmu or lite: docs/PLANNER_INTERFACE.md -->
+    <arg name="planner" default="auto"/>
+    <arg name="exploration_width" default="9.0"/>
+    <arg name="exploration_height" default="9.0"/>
+    <arg name="line_spacing" default="3.0"/>
+    <!-- waypoints, or frontier: map the place without preset waypoints -->
+    <arg name="explore" default="waypoints"/>
+
+    <include file="$(find star_nav_bringup)/launch/exploration_ground.launch" pass_all_args="true"/>
+</launch>

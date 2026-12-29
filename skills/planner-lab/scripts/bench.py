@@ -208,7 +208,7 @@ def main():
                     help="generated houses (default for frontier) or the fixed house")
     ap.add_argument("--seeds", type=explore.seeds, default=explore.seeds("1-5"), metavar="A-B",
                     help="generated houses to run: 1-10, or 3,7,9 (default: 1-5)")
-    ap.add_argument("--robot", choices=("lite3", "t1", "as2"), default="lite3")
+    ap.add_argument("--robot", choices=("lite3", "t1", "as2", "g1"), default="lite3")
     ap.add_argument("--repeat", type=int, default=1, metavar="N", help="runs of each world")
     ap.add_argument("--ros2", action="store_true",
                     help="under ROS 2 Humble, in the container of scripts/ros2/run.sh")
