@@ -1,0 +1,19 @@
+# The G1 as the planner's side needs to know it: lengths in m,
+# max_speed in m/s, max_turn in rad/s, lidar_mount in the body frame.
+# The launch files load it as /robot, and
+# star_nav_bringup/test/test_planner_interface.py checks what they give the
+# planner against it.
+#
+# Written from mujoco_sim/star_nav_mujoco/robots/g1.py: do not edit.
+# Change the robot there, then (mujoco_sim/tests/test_robots.py checks it):
+#   mujoco_sim/.venv/bin/python -m star_nav_mujoco --describe g1 \
+#     > star_nav_bringup/config/robots/g1.yaml
+name: g1
+type: legged
+length: 0.29
+width: 0.63
+height: 1.37
+lidar_mount: [0.0, 0.0, 0.6]
+stand_height: 0.757
+max_speed: 0.6
+max_turn: 0.8

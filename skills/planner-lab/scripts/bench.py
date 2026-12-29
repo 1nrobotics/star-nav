@@ -151,7 +151,7 @@ def run(args, name, params, seed, turn, slot):
     out["fell"] = sim["fell"] is not None
     # Its body on something: it went down. The simulator's fall is a height above the
     # floor, and does not show a robot that lies on a platform.
-    out["down"] = any(c["part"] in ("TORSO", "base_link") for c in sim["contacts"])
+    out["down"] = any(c["part"] in ("TORSO", "base_link", "pelvis", "torso_link") for c in sim["contacts"])
     out["near_min"] = passes[0]["d"] if passes else None
     out["close"] = sum(p["d"] < CLOSE for p in passes)
     turns = [p["d"] for p in passes if lab.phase(p) == "turn"]
@@ -208,7 +208,7 @@ def main():
                     help="generated houses (default for frontier) or the fixed house")
     ap.add_argument("--seeds", type=explore.seeds, default=explore.seeds("1-5"), metavar="A-B",
                     help="generated houses to run: 1-10, or 3,7,9 (default: 1-5)")
-    ap.add_argument("--robot", choices=("lite3", "t1", "as2"), default="lite3")
+    ap.add_argument("--robot", choices=("lite3", "t1", "as2", "g1"), default="lite3")
     ap.add_argument("--repeat", type=int, default=1, metavar="N", help="runs of each world")
     ap.add_argument("--ros2", action="store_true",
                     help="under ROS 2 Humble, in the container of scripts/ros2/run.sh")

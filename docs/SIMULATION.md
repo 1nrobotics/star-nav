@@ -198,6 +198,19 @@ rostest star_nav_bringup as2_smoke.test
 ```
 Status and limitations: [QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm).
 
+Humanoid with grippers: Unitree's G1 with two Dex1-1 grippers, moved by Light
+Origins' whole-body policy:
+
+```bash
+./scripts/setup_mujoco_env.sh --g1
+./scripts/fetch_cmu_paths.sh
+roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true
+rostest star_nav_bringup g1_smoke.test
+```
+
+Status, limitations and the demo that takes a bottle from table to table:
+[HUMANOID.md](HUMANOID.md#the-g1-with-grippers).
+
 Details, options and the bridge protocol: [mujoco_sim/README.md](../mujoco_sim/README.md).
 
 ## Interactive Workflow

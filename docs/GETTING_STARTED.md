@@ -121,6 +121,24 @@ The same mission and planner; one policy moves the legs and the arm. It
 navigates only: nothing commands the arm yet. See
 [QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm).
 
+## Humanoid with grippers (Unitree G1) in MuJoCo
+
+```bash
+./scripts/setup_mujoco_env.sh --g1                                  # once: model + policy
+cd mujoco_sim
+.venv/bin/python -m star_nav_mujoco.fetch --seeds 0 --record g1.mp4  # takes a bottle from table to table (no ROS)
+```
+
+It walks the mission through the house as the others do, too (once:
+`./scripts/fetch_cmu_paths.sh`):
+
+```bash
+roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true
+```
+
+The two are not joined yet: in the demo it walks straight from table to
+table, without the planner. See [HUMANOID.md](HUMANOID.md#the-g1-with-grippers).
+
 ## Autonomous exploration (no waypoints)
 
 ```bash
@@ -190,6 +208,8 @@ roslaunch star_nav_bringup exploration_t1.launch use_rviz:=true      # T1 humano
 rostest star_nav_bringup t1_smoke.test                               # end-to-end test, T1 in the house
 roslaunch star_nav_bringup exploration_as2.launch use_rviz:=true     # AS2 quadruped with an arm (setup_mujoco_env.sh --as2)
 rostest star_nav_bringup as2_smoke.test                              # end-to-end test, AS2 in the house
+roslaunch star_nav_bringup exploration_g1.launch use_rviz:=true      # G1 humanoid with grippers (setup_mujoco_env.sh --g1)
+rostest star_nav_bringup g1_smoke.test                               # end-to-end test, G1 in the house
 # the operator's console, next to any of the above: http://localhost:8090
 # (add camera_rate:=10 to a MuJoCo launch for its camera's image)
 roslaunch star_nav_console console.launch
@@ -202,7 +222,7 @@ The same under ROS 2: [above](#under-ros-2).
 ## Repository layout
 
 - `star_nav_bringup/`: launch files, RViz config and the simulation smoke tests
-- `mujoco_sim/`: standalone MuJoCo simulator for the quadrotor, the Lite3 quadruped, the T1 humanoid and the AS2 quadruped with an arm (Python, no ROS); `experiments/bar_relay/` is a manipulation experiment next to it ([README](../mujoco_sim/experiments/bar_relay/README.md))
+- `mujoco_sim/`: standalone MuJoCo simulator for the quadrotor, the Lite3 quadruped, the T1 and G1 humanoids and the AS2 quadruped with an arm (Python, no ROS); `experiments/bar_relay/` is a manipulation experiment next to it ([README](../mujoco_sim/experiments/bar_relay/README.md))
 - `mujoco_bridge/`: ROS bridge between `mujoco_sim` and the planning stack
 - `star_nav_console/`: the operator's console, a web page and a gRPC service: start the mission, send waypoints, watch the robot and its camera, drive it ([CONSOLE.md](CONSOLE.md))
 - `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD; `lite/`: the lite planner, a small one of our own for a robot on the floor, which runs under ROS 1 and ROS 2, MIT), and the exploration manager. They sit behind one interface: [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)

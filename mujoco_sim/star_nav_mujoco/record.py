@@ -33,12 +33,12 @@ class Recorder:
     self.frames = 0
     self._renderer = mujoco.Renderer(model, height, width,
                                      max_geom=model.ngeom + _MAX_POINTS + 1000)
-    self._camera = mujoco.MjvCamera()
-    self._camera.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+    self.camera = mujoco.MjvCamera()
+    self.camera.type = mujoco.mjtCamera.mjCAMERA_TRACKING
     robot = robots.find(model)
-    self._camera.trackbodyid = model.body(robot.body).id
-    self._camera.distance, self._camera.elevation = robot.follow_camera
-    self._camera.azimuth = -135.0
+    self.camera.trackbodyid = model.body(robot.body).id
+    self.camera.distance, self.camera.elevation = robot.follow_camera
+    self.camera.azimuth = -135.0
     self._ffmpeg = subprocess.Popen(
         [ffmpeg, '-loglevel', 'error', '-y', '-f', 'rawvideo',
          '-pix_fmt', 'rgb24', '-s', f'{width}x{height}', '-r', f'{fps:g}',
@@ -50,7 +50,7 @@ class Recorder:
                     points: np.ndarray | None = None) -> None:
     if data.time < self.next_time:
       return
-    self._renderer.update_scene(data, camera=self._camera)
+    self._renderer.update_scene(data, camera=self.camera)
     if points is not None and len(points):
       self._draw_points(points)
     frame = self._renderer.render()
@@ -65,7 +65,7 @@ class Recorder:
     # Colour by height: blue near the ground to red at 2.5 m.
     h = np.clip(pts[:, 2] / 2.5, 0.0, 1.0)
     # Smaller for a camera that is close (a small robot).
-    size = np.array([min(0.025, 0.007 * self._camera.distance), 0.0, 0.0])
+    size = np.array([min(0.025, 0.007 * self.camera.distance), 0.0, 0.0])
     eye = np.eye(3).flatten()
     for p, k in zip(pts, h):
       if scene.ngeom >= scene.maxgeom:
