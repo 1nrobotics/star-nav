@@ -20,14 +20,14 @@ notes belong to one type or to both:
 
 | | `aerial` | `legged` |
 |---|---|---|
-| Robots | quadrotor | Lite3 quadruped, T1 humanoid |
+| Robots | quadrotor | Lite3 quadruped, T1 humanoid, AS2 quadruped with an arm |
 | Planner | EGO-Planner (`planner/ego/`) | CMU local planner, ground version (`planner/cmu/`); by name (`planner:=lite`), the lite planner (`planner/lite/`) |
 | Planner's nodes | `ego_planner_node`, `traj_server` | `terrainAnalysis`, `localPlanner`, `pathFollower`, `cmu_waypoint_router`, `cmu_turn_guard`; or `lite_nav` alone |
 | Command | position setpoints | velocity |
 | Mission | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`, MuJoCo) | `exploration_manager` (waypoints), or `frontier_explorer.py` (`explore:=frontier`) |
 | Simulator | lightweight (`utils/uav_simulator/`), or MuJoCo | MuJoCo |
 | Obstacle sensor | depth camera or lidar | lidar |
-| Launch files | `exploration_sim.launch`, `exploration_mujoco.launch` | `exploration_lite3.launch`, `exploration_t1.launch` (both include `exploration_ground.launch`) |
+| Launch files | `exploration_sim.launch`, `exploration_mujoco.launch` | `exploration_lite3.launch`, `exploration_t1.launch`, `exploration_as2.launch` (all include `exploration_ground.launch`) |
 | Status page | [QUADROTOR.md](QUADROTOR.md) | [QUADRUPED.md](QUADRUPED.md), [HUMANOID.md](HUMANOID.md) |
 | Test group | `aerial` | `legged` |
 
@@ -73,10 +73,11 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `lite3-lite` | `lite3_smoke.test planner:=lite`: the same mission with the lite planner | 3 min |
 | | `lite3-lite-ros2` | `ros2_mission.sh --mission`: the Lite3 in the house with the lite planner under ROS 2, the simulator on this computer and the nodes in the ROS 2 container ([below](#the-lite-planner-under-ros-2)) | 4 min |
 | | `t1` | `t1_smoke.test`: the T1 walks the mission through the house | 3 min |
+| | `as2` | `as2_smoke.test`: the AS2 with its arm walks the mission through the house, round the corridor with the steps | 4 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 | | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
 | | `cmu-unit-ros2` | The test of `cmu-unit` under ROS 2: the same file, in the container | seconds |
-| | `lite3-ros2`, `lite3-lite-smoke-ros2`, `t1-ros2`, `frontier-ros2`, `console-lite3-ros2` | The missions of `lite3`, `lite3-lite`, `t1`, `frontier` and `console-lite3` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)). `frontier-ros2` runs `test_frontier_map.py` there first (`frontier-unit-ros2`) | as under ROS 1 |
+| | `lite3-ros2`, `lite3-lite-smoke-ros2`, `t1-ros2`, `as2-ros2`, `frontier-ros2`, `console-lite3-ros2` | The missions of `lite3`, `lite3-lite`, `t1`, `as2`, `frontier` and `console-lite3` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)). `frontier-ros2` runs `test_frontier_map.py` there first (`frontier-unit-ros2`) | as under ROS 1 |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
 the lite planner's steps 2026-12-08). With every step that has one under
@@ -114,7 +115,7 @@ The summary lists the steps under their group. Logs are in
 
 ## Procedure
 
-1. **Once**: build the workspace, `./scripts/setup_mujoco_env.sh --lite3 --t1`
+1. **Once**: build the workspace, `./scripts/setup_mujoco_env.sh --lite3 --t1 --as2`
    and `./scripts/fetch_cmu_paths.sh`. Leave any conda or virtual
    environment: ROS needs the system Python.
 2. **While you work**: run `common` and the group of the code you change.
@@ -122,7 +123,7 @@ The summary lists the steps under their group. Logs are in
    | Change in | Run |
    |---|---|
    | `planner/ego/`, `launch/planners/ego.xml`, `exploration_sim.launch`, `exploration_mujoco.launch`, `utils/uav_simulator/`, `utils/rviz_gcs_plugin/`, `config/star_nav.rviz` | `common aerial` |
-   | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch`, `config/star_nav_legged.rviz` | `common legged` |
+   | `planner/cmu/`, `launch/planners/cmu.xml`, `scripts/planners/cmu/`, `exploration_ground.launch`, `exploration_lite3.launch`, `exploration_t1.launch`, `exploration_as2.launch`, `config/star_nav_legged.rviz` | `common legged` |
    | `planner/lite/`, `launch/planners/lite.xml` | `common lite-unit lite-ros2 lite3-lite lite3-lite-smoke-ros2 lite3-lite-ros2` while you work; `common legged` before you push |
    | `planner/exploration_manager/`, `frontier_explorer.py`, `frontier_map.py`, `nav_utils.py`, `launch/planner.xml`, `planning_stack.xml`, `mujoco_sim/`, `mujoco_bridge/`, `star_nav_bringup/test/`, `utils/` (but its quadrotor-only folders above), `star_nav_console/` | everything |
    | Shell scripts | `lint` |
@@ -166,7 +167,7 @@ file with the same limits:
 | `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`, `console-sim` | the same name with `-ros2` | the same `.test` file |
 | `cmu-unit` | `cmu-unit-ros2` | `star_nav_bringup/test/test_turn_guard.py`, `test_waypoint_router.py` |
 | `lite-unit` | `lite-ros2` | `planner/lite/test/test_core.py`, `test_node.py`, `test_convert.py` (and, under ROS 2 only, `test_ros2_bus.py` and the planner started alone) |
-| `lite3`, `t1`, `frontier`, `console-lite3` | the same name with `-ros2` | the same `.test` file |
+| `lite3`, `t1`, `as2`, `frontier`, `console-lite3` | the same name with `-ros2` | the same `.test` file |
 | `frontier-unit` (in `frontier`) | `frontier-unit-ros2` (in `frontier-ros2`) | `star_nav_bringup/test/test_frontier_map.py` |
 | `lite3-lite` | `lite3-lite-smoke-ros2` | `lite3_smoke.test planner:=lite` |
 | none | `rviz-ros2` | `utils/star_nav_ros/test/test_rviz2.py`: the ROS 1 RViz configurations in rviz2. No step starts RViz under ROS 1 |
@@ -180,18 +181,18 @@ no ROS).
 
 ### The waypoint mission
 
-`sim`, `mujoco-depth`, `mujoco-lidar`, `lite3`, `lite3-lite` and `t1` run
+`sim`, `mujoco-depth`, `mujoco-lidar`, `lite3`, `lite3-lite`, `t1` and `as2` run
 the same mission and the same test (`sim_smoke_test.py`): 12 waypoints over
 9 m x 9 m, lines 3 m apart. Times are simulated time in MuJoCo.
 
-| Check | `sim` | `mujoco-depth`, `mujoco-lidar` | `lite3`, `lite3-lite`, `t1` |
+| Check | `sim` | `mujoco-depth`, `mujoco-lidar` | `lite3`, `lite3-lite`, `t1`, `as2` |
 |---|---|---|---|
 | The mission reaches `FINISH` within | 180 s | 180 s | 420 s |
 | Waypoints started | 12 of 12 | 12 of 12 | 12 of 12 |
 | Waypoints that timed out | 0 (30 s each, reached within 0.5 m) | 0 (30 s, 0.5 m) | 0 (60 s, 0.3 m) |
 | Path's extent in x and in y | 80 % of the area's side (7.2 m) | 7.2 m | 7.2 m |
 | Contacts with obstacles (`/mujoco/contacts`) | not measured | 0 | 0 |
-| Highest point of the body | | | house: Lite3 0.5 m, T1 0.8 m (it got onto the 0.21 m platform) |
+| Highest point of the body | | | house: Lite3 0.5 m, T1 0.8 m (it got onto the 0.21 m platform); not for the AS2, which walks round it |
 | EGO's map against the world | | see below | |
 
 A waypoint is also reached by a robot that has stood still for 3 s within
@@ -228,6 +229,7 @@ from the same sources, the same test programs, the same limits.
 | | `mujoco-frontier-ros2` | `mujoco_frontier_smoke.test` |
 | `legged` | `lite3-ros2` | `lite3_smoke.test` |
 | | `t1-ros2` | `t1_smoke.test` |
+| | `as2-ros2` | `as2_smoke.test` |
 | | `frontier-ros2` | `frontier_smoke.test` |
 
 What a step must show is what its ROS 1 step must show
@@ -352,6 +354,7 @@ sign they leave, so that a failed step can be told apart from a new fault.
 |---|---|---|---|---|---|
 | `aerial` | `sim`, `sim-ros2` | The lightweight simulator's forest has a ring next to the quadrotor's start: EGO cannot plan out of it | `ERROR! the drone is in obstacle. This should not happen.` within a second of the first goal, and every waypoint times out with the quadrotor about 0.2 m from its start | 1 of 4 runs on 2026-12-07 (not a measured rate); the forest is new on every run, and `rostest star_nav_bringup sim_smoke.test map_seed:=1328909892` repeats it | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
 | `aerial` | `sim`, `sim-ros2` | In some of the lightweight simulator's forests EGO does not get past an obstacle next to the route | After a waypoint, `First 3 control points in obstacles! return false` many times a second (25 000 lines in a run), and the later waypoints time out with the quadrotor less than a metre from one of them | 1 of 6 new forests on 2026-12-09 (not a measured rate); `map_seed:=1061743488` repeats it, with the build before the ROS 2 port too | Open; [QUADROTOR.md](QUADROTOR.md#planner-faults) |
+| `aerial` | `mujoco-lidar-ros2` | The test counts a waypoint too few though the quadrotor reached all 12 | `11 != 12 : unexpected number of waypoints`, and 12 lines `SUCCESS: Reached waypoint` in the same log | 1 run on 2026-12-29, while two videos were being encoded on the same computer; then 6 of 6 passed on the idle one | Open: the test counts changes of `/exploration/state`, and some states last 50 ms. Run missions on an otherwise idle computer |
 | `legged` | `t1`, `t1-ros2` | The T1 falls going down the house's 7 cm steps | `t1 fell at t=...`, then every later waypoint times out | 17 of 120 runs of the simulator alone; 3 of 20 runs of `t1` (2 of 10, then 1 of 10; all about 75 s into the mission); 2 of 4 on 2026-12-07 and 2026-12-08; 3 of 11 on 2026-12-10 (1 of 1, then 2 of 10). None in 3 more runs of the whole script that day. Under ROS 2, which has the same simulator and policy: none in the 15 runs of `t1-ros2` on 2026-12-09 and 2026-12-10, then 4 of 40 missions on 2026-12-11 (75 to 78 s into the mission; under ROS 1 in the same benches 3 of 44). It falls under both ([HUMANOID.md](HUMANOID.md#measured)) | Open; [HUMANOID.md](HUMANOID.md#limitations) |
 | `legged` | `frontier` | The Lite3 goes down on the platform of the corridor's steps, after climbing them on a route south through the corridor | `Contact at t=...: world:walk/platform(...) / lite3/TORSO...` about 60 s into the mission, and no line about a fall; or, down on the steps themselves, `world:walk/step0(...) / lite3/TORSO...` and `lite3 fell at t=...`; then `[frontier] TIMEOUT: did not get home`, and the test fails with `exploration reported: [...]` | 1 of 230 runs of `frontier` (2026-11-30); the route goes up the steps in 10 of them. 1 of 228 on a branch that was not merged (2026-11-28). 1 of 11 (2026-12-02), on the steps | Open; [QUADRUPED.md](QUADRUPED.md#limitations) |
 

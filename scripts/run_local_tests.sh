@@ -38,7 +38,7 @@
 #            mujoco-lidar-ros2), mujoco-frontier and console-sim under
 #            ROS 2, as the walking robots' below
 #   unit-ros2  the tests of unit under ROS 2 (colcon test)
-# legged: the Lite3 and the T1, walking with the CMU planner (and, by name,
+# legged: the Lite3, the T1 and the AS2, walking with the CMU planner (and, by name,
 # with the lite planner)
 #   cmu-unit unit tests of our nodes round the CMU planner (the turn guard,
 #            the waypoint router's grid)
@@ -53,12 +53,15 @@
 #   lite3-lite  lite3_smoke.test planner:=lite: the same mission with the
 #            lite planner
 #   t1       t1_smoke.test: T1 in the house
+#   as2      as2_smoke.test: the AS2 with its arm in the house, round
+#            the steps
 #   frontier frontier map unit tests, then frontier_smoke.test: the Lite3
 #            maps the house without waypoints
 #   console-lite3  console_lite3_smoke.test: the Lite3 walked through the
 #            console
-#   lite3-ros2, t1-ros2, frontier-ros2, console-lite3-ros2  the missions
-#            of lite3, t1, frontier and console-lite3 under ROS 2: the same
+#   lite3-ros2, t1-ros2, as2-ros2, frontier-ros2, console-lite3-ros2  the
+#            missions of lite3, t1, as2, frontier and console-lite3 under
+#            ROS 2: the same
 #            .test files, run by
 #            star_nav_ros.rostest; the simulator here, the nodes and the
 #            test in the container of build-ros2. frontier-ros2 runs the
@@ -73,7 +76,7 @@
 # Needs: the catkin workspace this repository is the src/ of, and
 # ./scripts/setup_mujoco_env.sh (pytest, mujoco, legged). The legged missions
 # are skipped when the robot is not downloaded (setup_mujoco_env.sh --lite3
-# --t1) or the CMU planner's paths are not (fetch_cmu_paths.sh; the lite
+# --t1 --as2) or the CMU planner's paths are not (fetch_cmu_paths.sh; the lite
 # planner needs none), the console's missions under ROS 1 when gRPC for
 # Python is not installed (docs/CONSOLE.md; the ROS 2 image has it), lite-ros2 and lite3-lite-ros2 when Docker or
 # the ROS 2 image (${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}) is not there.
@@ -98,8 +101,8 @@ common=(lint build launch pytest console-unit ros-unit build-ros2 launch-ros2 co
   rviz-ros2)
 aerial=(unit sim mujoco mujoco-frontier console-sim unit-ros2 sim-ros2 mujoco-ros2
   mujoco-frontier-ros2 console-sim-ros2)
-legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 frontier console-lite3
-  cmu-unit-ros2 lite3-ros2 lite3-lite-smoke-ros2 t1-ros2 frontier-ros2 console-lite3-ros2)
+legged=(cmu-unit lite-unit lite-ros2 lite3 lite3-lite lite3-lite-ros2 t1 as2 frontier
+  console-lite3 cmu-unit-ros2 lite3-ros2 lite3-lite-smoke-ros2 t1-ros2 as2-ros2 frontier-ros2 console-lite3-ros2)
 ros2_image="${STAR_NAV_ROS2_IMAGE:-ros:humble-ros-base}"
 # What is built under ROS 2: star_nav_bringup, the console and the packages
 # they name,
@@ -139,9 +142,9 @@ group_of() {
     unit|sim|mujoco|mujoco-depth|mujoco-lidar|mujoco-frontier|console-sim) echo aerial ;;
     sim-ros2|mujoco-ros2|mujoco-depth-ros2|mujoco-lidar-ros2|mujoco-frontier-ros2) echo aerial ;;
     console-sim-ros2|unit-ros2) echo aerial ;;
-    cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|frontier|console-lite3)
+    cmu-unit|lite-unit|lite-ros2|lite3|lite3-lite|lite3-lite-ros2|t1|as2|frontier|console-lite3)
       echo legged ;;
-    lite3-ros2|t1-ros2|frontier-ros2|console-lite3-ros2) echo legged ;;
+    lite3-ros2|t1-ros2|as2-ros2|frontier-ros2|console-lite3-ros2) echo legged ;;
     cmu-unit-ros2|lite3-lite-smoke-ros2) echo legged ;;
     *) echo common ;;
   esac
@@ -543,7 +546,7 @@ for step in "${steps[@]}"; do
         ros2_smoke lite3-lite-smoke-ros2 lite3_smoke.test planner:=lite
       fi
       ;;
-    lite3-ros2|t1-ros2)
+    lite3-ros2|t1-ros2|as2-ros2)
       if downloaded "${step}" "${step%-ros2}"; then
         ros2_smoke "${step}" "${step%-ros2}_smoke.test"
       fi
@@ -630,7 +633,7 @@ for step in "${steps[@]}"; do
         ros2_mission lite3-lite-ros2
       fi
       ;;
-    lite3|t1)
+    lite3|t1|as2)
       if downloaded "${step}" "${step}"; then
         smoke "${step}" "${step}_smoke.test"
       fi

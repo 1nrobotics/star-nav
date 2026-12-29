@@ -186,6 +186,18 @@ rostest star_nav_bringup t1_smoke.test                     # house, lidar
 ```
 Status and limitations: [HUMANOID.md](HUMANOID.md).
 
+Quadruped with an arm: Unitree's AS2 with a PiPER arm, moved by Light
+Origins' whole-body policy (downloaded, not committed), through the same
+house, round the steps, which it does not climb:
+
+```bash
+./scripts/setup_mujoco_env.sh --as2
+./scripts/fetch_cmu_paths.sh
+roslaunch star_nav_bringup exploration_as2.launch use_rviz:=true
+rostest star_nav_bringup as2_smoke.test
+```
+Status and limitations: [QUADRUPED.md](QUADRUPED.md#the-as2-with-an-arm).
+
 Details, options and the bridge protocol: [mujoco_sim/README.md](../mujoco_sim/README.md).
 
 ## Interactive Workflow

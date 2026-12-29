@@ -50,14 +50,14 @@ cd mujoco_sim && .venv/bin/python -m star_nav_mujoco --help
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--robot` | quadrotor | `quadrotor`, `lite3` (quadruped) or `t1` (humanoid), see below |
-| `--fetch NAME` | | Download the model and policy of `lite3` or `t1`, or the beam table of the `mid360` lidar model, then exit |
+| `--robot` | quadrotor | `quadrotor`, `lite3` (quadruped), `t1` (humanoid) or `as2` (quadruped with an arm), see below |
+| `--fetch NAME` | | Download the model and policy of `lite3`, `t1` or `as2`, or the beam table of the `mid360` lidar model, then exit |
 | `--describe ROBOT` | | Print the robot's description (size, lidar mount, standing height, speed limits) as the file the launch files load, `star_nav_bringup/config/robots/<robot>.yaml`, then exit |
 | `--world` | forest | `forest`, `house` (rooms, ramp, platform, stairs; `house.py`) or `rooms` (a generated house, one per seed; `rooms.py`, see [Generated houses](#generated-houses)) |
 | `--seed` | 1 | Forest layout, or which generated house |
 | `--rooms-size X Y`, `--rooms-count MIN MAX`, `--clutter C`, `--no-terrain` | 11 11, 2 4, 0.5, off | `--world rooms` only: plot (m), fewest and most rooms, furniture (0 none, 1 about a piece per 4 m2), no ramp and steps |
 | `--map-size X Y` | 50 50 | Forest extent (m) |
-| `--pillars`, `--rings` | 100, 50 (lite3, t1: 0 rings) | Obstacle counts |
+| `--pillars`, `--rings` | 100, 50 (walking robots: 0 rings) | Obstacle counts |
 | `--start X Y Z` | 0 0 1 (walking robots ignore Z) | Spawn and initial hover point |
 | `--bind` | 127.0.0.1 | ZeroMQ address (`0.0.0.0` for a bridge on another host) |
 | `--sensor` | depth | `depth`, `lidar` or `both` ([docs/SENSORS.md](../docs/SENSORS.md)) |
@@ -206,6 +206,35 @@ rostest star_nav_bringup t1_smoke.test world:=forest
   down; climbing the 7 cm steps fails most of the time (it was trained on
   terrain with ~2 cm steps). The mission goes up the ramp and down the steps.
 - In the house, its walls are 1.6 m high instead of 1 m.
+
+## AS2 quadruped with an arm
+
+Unitree's AS2 with AgileX's PiPER arm on its back. One policy, Light Origins'
+whole-body controller, moves the 12 leg joints and the 6 arm joints:
+
+```bash
+./scripts/setup_mujoco_env.sh --as2       # onnxruntime + model + policy
+./scripts/fetch_cmu_paths.sh              # the CMU planner's paths
+roslaunch star_nav_bringup exploration_as2.launch use_rviz:=true
+rostest star_nav_bringup as2_smoke.test                    # house, lidar
+```
+
+- Model and policy are downloaded at a pinned commit of
+  [lightmanip-deploy](https://github.com/lightorigins/lightmanip-deploy) into
+  `~/.cache/star_nav/as2` (`STAR_NAV_AS2_DIR` to change), not committed: the
+  MJCF and `as2_policy.onnx` (Apache-2.0, checked by SHA-256), Unitree's
+  meshes (BSD-3-Clause) and AgileX's (MIT).
+- Walking: the policy follows the path of the hand over the next 0.4 s, not a
+  velocity. `Carrot` in `robots/as2.py` moves a point on the floor at the
+  velocity command and carries the hand ahead of it; the body follows. Policy
+  at 50 Hz, physics at 1 ms, as upstream.
+- The hand is carried closed. Nothing commands the arm or the gripper yet.
+- Sensors: the depth camera at the front of the trunk, the lidar on the back,
+  22 cm above the trunk's centre, −30° … 52°. Neither sees the robot, so the
+  arm does not hide what is behind it, as it would on a real one.
+
+Measurements and limits:
+[docs/QUADRUPED.md](../docs/QUADRUPED.md#the-as2-with-an-arm).
 
 ## Model
 

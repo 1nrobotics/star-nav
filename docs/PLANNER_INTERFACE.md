@@ -26,7 +26,7 @@ Now there is one place, `star_nav_bringup/launch/planner.xml`, and one rule:
 | `robot_type` | Robots | Planner | Also, by name |
 |---|---|---|---|
 | `aerial` | quadrotor (lightweight simulator, MuJoCo) | `ego` | |
-| `legged` | Lite3 quadruped, T1 humanoid | `cmu` | `lite` |
+| `legged` | Lite3 quadruped, T1 humanoid, AS2 quadruped with an arm | `cmu` | `lite` |
 
 So a drone flies with EGO and a legged robot walks with the CMU planner.
 This is a choice, not a limit of either planner's family: CMU publishes its

@@ -97,7 +97,7 @@ skills/planner-lab/scripts/bench.py --name base --seeds 1-10 --no-terrain --jobs
 | `--world rooms` | Generated houses, `--seeds 1-10` (default; [room-worlds](../room-worlds/SKILL.md)). `--world house`: the fixed house of the test steps |
 | `--no-terrain`, `--clutter C` | Options of the generated houses. Without the corridor the falls on its steps stay out of a round that is not about them |
 | `--repeat N` | Runs of each world |
-| `--robot t1` | The T1 instead of the Lite3 |
+| `--robot t1`, `--robot as2` | The T1 or the AS2 instead of the Lite3 |
 | `--ros2` | The nodes under ROS 2, in the container (build there first: [docs/ROS2.md](../../docs/ROS2.md)). A change to a file both ROS run is measured under both, each with its own base |
 | `--near M` | Log the passes nearer than this (0.3 m) |
 | `--drop N` | Stop running a variant once N more of its runs than of the first variant's failed or touched |
