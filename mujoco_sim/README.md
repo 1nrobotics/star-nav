@@ -239,8 +239,9 @@ Measurements and limits:
 
 ## G1 humanoid with grippers
 
-Unitree's G1 (29 joints) with two Dex1-1 grippers. One policy, Light Origins'
-whole-body controller, moves all of it: it follows the path of both palms.
+Unitree's G1 (29 joints) with two Dex1-1 grippers. Unitree's policy walks it;
+Light Origins' whole-body controller, which follows the path of both palms,
+does the work with the hands.
 
 ```bash
 ./scripts/setup_mujoco_env.sh --g1       # onnxruntime + model + policy

@@ -57,8 +57,8 @@ def test_a_glide_starts_and_ends_at_its_poses():
   np.testing.assert_allclose(half[:, :3, 3], b[:, :3, 3] / 2, atol=1e-12)
 
 
-def test_the_carried_palms_mirror_each_other():
-  left, right = g1.carried()
+def test_the_resting_palms_mirror_each_other():
+  left, right = g1.at_rest()
   for palm in left, right:
     np.testing.assert_allclose(palm[:3, :3] @ palm[:3, :3].T, np.eye(3), atol=1e-9)
     assert np.linalg.det(palm[:3, :3]) == pytest.approx(1.0)
@@ -104,14 +104,17 @@ def test_stands_on_a_zero_command():
 
 
 @needs_g1
-@pytest.mark.parametrize('twist', [(0.5, 0.0, 0.0), (0.0, 0.3, 0.0)])
-def test_follows_a_velocity_command_and_stands_when_it_stops(twist):
+@pytest.mark.parametrize('twist, reached', [
+    ((0.5, 0.0, 0.0), 0.5),
+    ((0.0, 0.3, 0.0), 0.24),  # Unitree's policy is slower to the side
+])
+def test_follows_a_velocity_command_and_stands_when_it_stops(twist, reached):
   s = _robot([])
   _drive(s, twist, 4.0)
   before = s.pos
   _drive(s, twist, 4.0)
   assert np.hypot(*(s.pos - before)[:2]) == pytest.approx(
-      4.0 * np.linalg.norm(twist), rel=0.15)
+      4.0 * reached, rel=0.15)
   s.step(int(2.0 / g1.TIMESTEP))  # no more commands
   rest = s.pos
   s.step(int(2.0 / g1.TIMESTEP))
@@ -123,7 +126,6 @@ def test_follows_a_velocity_command_and_stands_when_it_stops(twist):
 @needs_g1
 @pytest.mark.parametrize('turn', [0.6, -0.6])
 def test_turns_on_the_spot(turn):
-  # Without Carrot's lead the waist and the arms alone turn.
   s = _robot([])
   _drive(s, [0.0, 0.0, turn], 4.0)
   assert _drive(s, [0.0, 0.0, turn], 4.0) == pytest.approx(4.0 * turn, rel=0.2)
@@ -141,6 +143,53 @@ def test_sensors_do_not_see_the_robot():
   scan = s.scan_lidar()
   nearest = np.linalg.norm(scan.points, axis=1).min()
   assert nearest > 0.9 * scan.pos[2] / math.sin(math.radians(50))
+  s.close()
+
+
+@needs_g1
+def test_stands_and_walks_with_its_hands_held():
+  s = _robot([])
+  loco = s.controller.locomotion
+  s.step(int(1.0 / g1.TIMESTEP))
+  level = (1.0, 0.0, 0.0, 0.0)
+  assert s.move_hands(False, 1.5, [
+      protocol.Hand('left', np.array([0.263, 0.237, 0.85]), np.array(level)),
+      protocol.Hand('right', np.array([0.263, -0.237, 0.85]), np.array(level))])
+  s.step(int(5.0 / g1.TIMESTEP))
+  assert loco.walks and loco.walking.carrying
+  before = s.pos
+  s.step(int(5.0 / g1.TIMESTEP))
+  assert np.hypot(*(s.pos - before)[:2]) < 0.05  # it stands
+  turned = _drive(s, [0.4, 0.0, 0.0], 5.0)
+  assert np.hypot(*(s.pos - before)[:2]) > 1.5 and abs(turned) < 0.3
+  held = loco.tips()[:, 2, 2]
+  assert held.min() > math.cos(math.radians(8))  # a bottle stays upright
+  _drive(s, [0.0, 0.0, 0.0], 3.0)
+  # Beside the body again, and then the arms swing
+  assert s.move_hands(False, 1.5, [])
+  s.step(int(6.0 / g1.TIMESTEP))
+  assert loco.walks and loco.walking.held is None
+  _drive(s, [0.4, 0.0, 0.0], 3.0)
+  assert not s.fallen and s.contact_steps == 0
+  s.close()
+
+
+@needs_g1
+def test_the_arms_do_not_sway_with_the_body():
+  """The hands swing along the way it walks, not from side to side."""
+  s = _robot([])
+  loco = s.controller.locomotion
+  _drive(s, [0.5, 0.0, 0.0], 3.0)
+  side, yaw = [], []
+  for _ in range(100):
+    s.set_velocity([0.5, 0.0, 0.0])
+    s.step(int(0.04 / g1.TIMESTEP))
+    x, y, heading = loco.base()
+    off = loco.palms()[1, :2, 3] - [x, y]
+    side.append(-math.sin(heading) * off[0] + math.cos(heading) * off[1])
+    yaw.append(heading)
+  assert np.ptp(side) < 0.03
+  assert np.ptp(np.unwrap(yaw)) < math.radians(6)
   s.close()
 
 

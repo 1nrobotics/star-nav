@@ -13,9 +13,9 @@
     <!-- The G1: pelvis at 0.76 m. Its description is config/robots/g1.yaml;
          altitude, lidar_offset, robot_length and robot_width repeat it
          (exploration_ground.launch says why). -->
-    <arg name="altitude" value="0.757"/>
+    <arg name="altitude" value="0.78"/>
     <arg name="lidar_offset" value="[0.0, 0.0, 0.6]"/>
-    <arg name="robot_length" value="0.29"/>
+    <arg name="robot_length" value="0.22"/>
     <arg name="robot_width" value="0.63"/>
     <arg name="robot_height" value="1.4"/>
     <!-- More than half its width (0.32 m): in turns its fingertips get up to
