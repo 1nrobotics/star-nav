@@ -66,7 +66,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `console-sim` | `console_sim_smoke.test`: the console flies the quadrotor in the lightweight simulator | 30 s |
 | | `unit-ros2` | The tests of `unit` under ROS 2: the same two files, built by `colcon build` and run by `colcon test` | seconds |
 | | `sim-ros2`, `mujoco-ros2`, `mujoco-frontier-ros2`, `console-sim-ros2` | The missions of `sim`, `mujoco` (`mujoco-depth-ros2`, `mujoco-lidar-ros2`), `mujoco-frontier` and `console-sim` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)) | as under ROS 1 |
-| `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot. `test_waypoint_router.py`: how the waypoint router's grid counts terrain maps for and against a cell, that a wall out of the lidar's sight stays, and a route round such a wall | seconds |
+| `legged` | `cmu-unit` | `test_turn_guard.py`: the rule of the turn guard, the node between the CMU path follower and the robot, and its stop without odometry. `test_waypoint_router.py`: how the waypoint router's grid counts terrain maps for and against a cell, that a wall out of the lidar's sight stays, and a route round such a wall. `test_goal_ahead.py`, `test_replay_check.py`: the two nodes for trying a planner on a recording ([EXTERNAL_LOCALIZATION.md](EXTERNAL_LOCALIZATION.md)) | seconds |
 | | `lite-unit` | `planner/lite/test/`: the lite planner without ROS (`test_core.py`: map, route, velocity; `test_node.py`: its node walking a simulated robot through rooms), then its messages under ROS 1 (`test_convert.py`) | 10 s |
 | | `lite-ros2` | `planner/lite/test/ros2_mission.sh` in a ROS 2 container: the lite planner built with colcon; the same three tests with ROS 2's Python and messages; its layer on rclpy (`test_ros2_bus.py`); and the planner started alone from its launch file, which has to warn that it has no odometry and end cleanly on Ctrl-C | 20 s |
 | | `lite3` | `lite3_smoke.test`: the Lite3 walks the mission through the house | 3 min |
@@ -78,7 +78,7 @@ waypoint test `sim_smoke_test.py` and the frontier test
 | | `fetch` | `test_fetch_mission.py` (`fetch-unit`: the mission's steps and failures, without a simulator), then `fetch_smoke.test`: the G1 takes a bottle from one table in the house to another | 2 min |
 | | `frontier` | `test_frontier_map.py` (`frontier-unit`: the map, and the explorer's rule for a robot that stands still), then `frontier_smoke.test`: the Lite3 maps the house without waypoints | 2 min |
 | | `console-lite3` | `console_lite3_smoke.test`: the console drives the Lite3 in the house, and streams its camera | 40 s |
-| | `cmu-unit-ros2` | The test of `cmu-unit` under ROS 2: the same file, in the container | seconds |
+| | `cmu-unit-ros2` | The tests of `cmu-unit` under ROS 2: the same files, in the container | seconds |
 | | `lite3-ros2`, `lite3-lite-smoke-ros2`, `t1-ros2`, `as2-ros2`, `g1-ros2`, `fetch-ros2`, `frontier-ros2`, `console-lite3-ros2` | The missions of `lite3`, `lite3-lite`, `t1`, `as2`, `g1`, `fetch`, `frontier` and `console-lite3` under ROS 2: the same `.test` files, run by `python3 -m star_nav_ros.rostest` ([below](#the-missions-under-ros-2)). `frontier-ros2` runs `test_frontier_map.py` there first (`frontier-unit-ros2`), `fetch-ros2` `test_fetch_mission.py` (`fetch-unit-ros2`) | as under ROS 1 |
 
 The times are from one machine (2026-11-26, `mujoco-frontier` 2026-11-27,
@@ -167,7 +167,7 @@ file with the same limits:
 | `console-unit` | `console-unit-ros2` | `star_nav_console/test/test_console.py` |
 | `unit` | `unit-ros2` | `planner/ego/plan_env/test/test_raycast.cpp`, `test_grid_map.cpp` |
 | `sim`, `mujoco-depth`, `mujoco-lidar`, `mujoco-frontier`, `console-sim` | the same name with `-ros2` | the same `.test` file |
-| `cmu-unit` | `cmu-unit-ros2` | `star_nav_bringup/test/test_turn_guard.py`, `test_waypoint_router.py` |
+| `cmu-unit` | `cmu-unit-ros2` | `star_nav_bringup/test/test_turn_guard.py`, `test_waypoint_router.py`, `test_goal_ahead.py`, `test_replay_check.py` |
 | `lite-unit` | `lite-ros2` | `planner/lite/test/test_core.py`, `test_node.py`, `test_convert.py` (and, under ROS 2 only, `test_ros2_bus.py` and the planner started alone) |
 | `lite3`, `t1`, `as2`, `g1`, `fetch`, `frontier`, `console-lite3` | the same name with `-ros2` | the same `.test` file |
 | `fetch-unit` (in `fetch`) | `fetch-unit-ros2` (in `fetch-ros2`) | `star_nav_bringup/test/test_fetch_mission.py` |

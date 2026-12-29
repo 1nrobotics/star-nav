@@ -44,6 +44,9 @@ map_center_y: 0.0
 resolution: 0.1
 # Returns further than this from the robot are left out
 max_range: 8.0
+# Returns further than this above the robot's body (the odometry's z) are left
+# out: the ceiling of a room. Not less than robot_height
+max_above: 1.0
 # An obstacle further than 1.5 m from the robot that the lidar has not seen
 # for this long is forgotten (people, doors). 0: nothing is forgotten
 forget: 0.0

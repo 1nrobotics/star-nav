@@ -27,6 +27,12 @@ manual command walks the robot no nearer than ``manual_clearance`` to an
 obstacle: where its way is not free it is sent the turn alone, and
 manual_blocked says so. A turn is not checked.
 
+And it stops the robot when the odometry ends: CMU's path follower goes on
+with its last speed. Without an odometry message for ``odom_timeout`` seconds
+(of this computer's clock, whatever the messages' stamps say) or before the
+first one, the planner's command is replaced by zero (0: never). A person's
+command still passes, checked against where the robot was last.
+
   cmd_planned (geometry_msgs/TwistStamped, body frame), odom (nav_msgs/Odometry),
   terrain_map (sensor_msgs/PointCloud2, intensity = height above the ground),
   cmd_manual (geometry_msgs/TwistStamped, body frame)
@@ -138,6 +144,20 @@ class Manual:
         return True
 
 
+class Fresh:
+    """Whether something came within the last ``timeout`` seconds (no ROS)."""
+
+    def __init__(self, timeout=0.5):
+        self.timeout = timeout  # 0: always fresh
+        self.last = None
+
+    def came(self, now):
+        self.last = now
+
+    def ok(self, now):
+        return self.timeout <= 0.0 or (self.last is not None and now - self.last < self.timeout)
+
+
 class GuardNode:
 
     def __init__(self, bus):
@@ -155,12 +175,16 @@ class GuardNode:
             timeout=param("manual_timeout", 0.5), clearance=param("manual_clearance", 0.1),
             length=param("length", 0.6), width=param("width", 0.4))
 
+        self.odometry = Fresh(param("odom_timeout", 0.5))
+
         self.send = bus.advertise("velocity", "cmd_vel")
         self.send_blocked = bus.advertise("bool", "manual_blocked")
         bus.subscribe("velocity", "cmd_planned", self.on_command)
         bus.subscribe("velocity", "cmd_manual", self.on_manual)
-        if self.guard.turn_room > 0.0 or self.manual.clearance > 0.0:
+        steps = self.guard.turn_room > 0.0 or self.manual.clearance > 0.0
+        if steps or self.odometry.timeout > 0.0:
             bus.subscribe("odom", "odom", self.on_odom, sensor=True)
+        if steps:
             bus.subscribe("terrain", "terrain_map", self.on_terrain, newest=True)
 
     def say(self, text):
@@ -170,6 +194,7 @@ class GuardNode:
             self.bus.log("[turn_guard] " + text)
 
     def on_odom(self, odom):
+        self.odometry.came(time.monotonic())
         self.pose = (odom.pos[0], odom.pos[1], rosio.yaw_of(odom.quat))
 
     def on_terrain(self, cloud):
@@ -194,6 +219,10 @@ class GuardNode:
 
     def on_command(self, cmd):
         if self.manual.holds(time.monotonic()):
+            return
+        if not self.odometry.ok(time.monotonic()):
+            self.send(cmd._replace(forward=0.0, sideways=0.0, turn=0.0))
+            self.say("no odometry for %.1f s: the robot is stopped" % self.odometry.timeout)
             return
         pose = self.pose
         if pose is None:

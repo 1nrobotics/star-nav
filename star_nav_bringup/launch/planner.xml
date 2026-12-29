@@ -39,7 +39,10 @@
          on the floor). -->
     <arg name="backend" value="$(eval {'aerial:auto': 'ego', 'aerial:ego': 'ego', 'legged:auto': 'cmu', 'legged:cmu': 'cmu', 'legged:lite': 'lite'}[arg('robot_type') + ':' + arg('planner')])"/>
 
-    <!-- Topics, without their /drone_<id>_ prefix -->
+    <!-- Topics, without their /drone_<id>_ prefix. The ground backends
+         (cmu, lite) take odom_topic and cloud_topic also as an absolute name
+         (/star_slam/local_odometry), which gets no prefix: odometry and
+         scans of a SLAM (launch/navigation_ground.launch) -->
     <arg name="odom_topic"/>
     <arg name="cloud_topic" default="pcl_render_node/cloud"/>
     <arg name="depth_topic" default="pcl_render_node/depth"/>
@@ -49,6 +52,14 @@
     <arg name="map_size_x"/>
     <arg name="map_size_y"/>
     <arg name="map_size_z"/>
+    <!-- Ground backends: the middle of their map (m), and the frame the
+         odometry, the scans and the goals are in -->
+    <arg name="map_center_x" default="0.0"/>
+    <arg name="map_center_y" default="0.0"/>
+    <arg name="world_frame" default="world"/>
+    <!-- Ground backends: without new odometry for this long (s) the robot is
+         sent to a stop -->
+    <arg name="odom_timeout" default="0.5"/>
 
     <!-- The robot: speed and acceleration limits, the clearance to keep
          from obstacles (at least its radius), and for a ground robot its

@@ -225,7 +225,7 @@ The same under ROS 2: [above](#under-ros-2).
 ## Repository layout
 
 - `star_nav_bringup/`: launch files, RViz config and the simulation smoke tests
-- `mujoco_sim/`: standalone MuJoCo simulator for the quadrotor, the Lite3 quadruped, the T1 and G1 humanoids and the AS2 quadruped with an arm (Python, no ROS)
+- `mujoco_sim/`: standalone MuJoCo simulator for the quadrotor, the Lite3 quadruped, the T1 and G1 humanoids and the AS2 quadruped with an arm (Python, no ROS); `experiments/bar_relay/` is a manipulation experiment next to it ([README](../mujoco_sim/experiments/bar_relay/README.md))
 - `mujoco_bridge/`: ROS bridge between `mujoco_sim` and the planning stack
 - `star_nav_console/`: the operator's console, a web page and a gRPC service: start the mission, send waypoints, watch the robot and its camera, drive it ([CONSOLE.md](CONSOLE.md))
 - `planner/`: the planners, one folder each (`ego/`: EGO-Planner for the quadrotor, GPLv3; `cmu/`: the ground version of CMU's local planner, for the walking robots, BSD; `lite/`: the lite planner, a small one of our own for a robot on the floor, which runs under ROS 1 and ROS 2, MIT), and the exploration manager. They sit behind one interface: [PLANNER_INTERFACE.md](PLANNER_INTERFACE.md)
@@ -249,6 +249,7 @@ The same under ROS 2: [above](#under-ros-2).
 - [ROS 2: what runs, how to run and watch it, and how one source serves both](ROS2.md)
 - [Planning for ground robots: survey notes](GROUND_PLANNING.md)
 - [MuJoCo simulator: architecture](SIM_ARCHITECTURE.md)
+- [Planning on a SLAM's odometry](EXTERNAL_LOCALIZATION.md)
 - [Hardware Guide](HARDWARE.md)
 - [Licensing Notes](LICENSES.md)
 - [Contributing](../CONTRIBUTING.md)
