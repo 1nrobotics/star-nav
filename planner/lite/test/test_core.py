@@ -270,6 +270,51 @@ class NavigatorTest(unittest.TestCase):
         nav.on_odom(2.0, 0.1, 0.0, 0.0)
         self.assertEqual(nav.command(2.0), ((0.0, 0.0, 0.0), "no_scan"))
 
+    def test_a_ceiling_is_no_obstacle_where_the_floor_was_not_seen(self):
+        # A lidar that sees little of the floor and all of a ceiling with
+        # beams 0.2 m deep; a wall stays one
+        x, y = np.meshgrid(np.arange(-4.0, 6.0, 0.05), np.arange(-2.0, 2.0, 0.05))
+        beams = np.where(np.floor(x) % 2 == 0, 2.6, 2.4)
+        ceiling = np.stack([x.ravel(), y.ravel(), beams.ravel()], 1)
+        seen = scan(floor(3, 4, -2, 2), ceiling, wall(5.02, -2, 2, 2.4))
+        nav = self.navigator()
+        nav.on_odom(0.0, 0.0, 0.0, 0.0, 0.34)
+        nav.on_scan(0.0, seen)
+        occ = nav.map.obstacles()
+        self.assertTrue(occ[nav.map.cell((5.02, 0.0))])
+        self.assertFalse(occ[:nav.map.cell((4.8, 0.0))[0]].any())
+        # On a platform the ceiling is as far above the floor as the odometry says
+        nav = self.navigator()
+        nav.on_odom(0.0, 0.0, 0.0, 0.0, 1.34)
+        nav.on_scan(0.0, seen + np.array([0.0, 0.0, 1.0], np.float32))
+        self.assertTrue((nav.map.obstacles() == occ).all())
+
+    def test_a_new_goal_does_not_stop_it(self):
+        nav = self.navigator()
+        nav.on_odom(0.0, 0.05, 0.05, 0.0)
+        nav.on_scan(0.0, floor(-4, 6, -2, 2))
+        nav.on_goal(3.05, 0.05)
+        self.assertEqual(nav.command(0.0), ((0.0, 0.0, 0.0), "planning"))
+        nav.plan(0.0)
+        self.assertEqual(nav.command(0.05)[1], "moving")
+        # A goal further on: it walks on until its route is there
+        nav.on_goal(3.25, 0.05)
+        cmd, state = nav.command(0.1)
+        self.assertEqual(state, "moving")
+        self.assertGreater(cmd[0], 0.0)
+        self.assertTrue(nav.plan(0.1))
+        np.testing.assert_allclose(nav.route[-1], (3.25, 0.05))
+        # At the last goal's route's end it has not arrived at the new one
+        nav.on_odom(0.2, 3.2, 0.05, 0.0)
+        self.assertEqual(nav.command(0.2)[1], "arrived")
+        nav.on_goal(5.05, 0.05)
+        self.assertEqual(nav.command(0.25), ((0.0, 0.0, 0.0), "planning"))
+        nav.plan(0.25)
+        self.assertEqual(nav.command(0.3)[1], "moving")
+        # No goal any more: it stops at once
+        nav.on_goal(None, None)
+        self.assertEqual(nav.command(0.35), ((0.0, 0.0, 0.0), "idle"))
+
     def test_it_speeds_up_no_faster_than_max_acc(self):
         nav = self.navigator(max_vel=0.6, max_acc=1.0)
         nav.on_odom(0.0, 0.05, 0.05, 0.0)

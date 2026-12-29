@@ -18,11 +18,12 @@ odometry in place of the simulator's ground truth).
 ## A walking or wheeled robot
 
 For a robot on the floor, `main` has the part that needs no vendor code: the
-lite planner ([planner/lite/README.md](../planner/lite/README.md)). It runs
-under ROS 1 and ROS 2, takes `nav_msgs/Odometry` and
-`sensor_msgs/PointCloud2` in one frame (what a lidar SLAM such as FAST-LIO
-publishes) and gives a body-frame velocity on `/cmd_vel`. It has run in
-simulation only.
+planner, `cmu` or `lite`. `navigation_ground.launch` starts it on a lidar
+SLAM's `nav_msgs/Odometry` and `sensor_msgs/PointCloud2` in one frame, and it
+gives a body-frame velocity on `/cmd_vel`
+([EXTERNAL_LOCALIZATION.md](EXTERNAL_LOCALIZATION.md): what the SLAM must
+give, and what was measured). It has driven simulated robots, and run on
+recordings of a real one; it has not driven a real robot.
 
 A hardware branch for such a robot adds the two things that are the robot's
 own, and nothing of the planner:
@@ -32,8 +33,10 @@ own, and nothing of the planner:
   SDK), with the robot's stand-up, stop and emergency-stop commands, and a
   stop when `/cmd_vel` ends.
 
-The robot's sizes and limits go into a profile, a copy of
-`planner/lite/config/example.yaml`.
+The robot's sizes and limits are arguments of `navigation_ground.launch`. The
+lite planner can also start by itself, with a profile of them, a copy of
+`planner/lite/config/example.yaml`
+([planner/lite/README.md](../planner/lite/README.md)).
 
 ## What a hardware branch adds to `main`
 

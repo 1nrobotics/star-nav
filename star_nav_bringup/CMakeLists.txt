@@ -5,6 +5,8 @@ set(BRINGUP_NODES
   scripts/planners/cmu/cmu_waypoint_router.py
   scripts/planners/cmu/cmu_turn_guard.py
   scripts/frontier_explorer.py
+  scripts/goal_ahead.py
+  scripts/replay_check.py
   scripts/trace_recorder.py
 )
 # Imported by the nodes above
