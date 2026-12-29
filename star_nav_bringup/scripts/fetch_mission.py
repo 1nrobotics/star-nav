@@ -47,7 +47,8 @@ OTHER = "left"
 # The motion at a table, measured with the G1 (mujoco_sim's fetch.py has the
 # same numbers and their runs); lengths in m.
 STAND = (0.48, 0.17)    # the robot's centre behind and to the left of the bottle
-AWAY = 0.45             # behind there it turns to the table and away from it
+AWAY = 0.65             # behind there it turns to the table and away from it
+CLOSER = 0.10           # beyond there the hands go, for the body trails them
 THERE = (0.10, 0.12)    # near enough to a place (m, rad)
 DEEPER = 0.04           # the fingertips go past the bottle's middle line
 BACK = 0.13             # the hand comes from, and goes back
@@ -58,7 +59,7 @@ NEAR, BLOCKED = 0.004, 0.04  # a miss of the hand in between is corrected
 # floor to walk with the bottle
 READY = (0.303, 0.20, 0.26)
 CARRY = (0.263, 0.237, 0.85)
-PATIENCE = 4.0          # s until a hand that has not come is taken as blocked
+PATIENCE = 8.0          # s that a hand may come later than it should
 EDGE = 0.12             # from the goal table's front edge to the bottle
 HELD = 0.03             # the fingers are wider apart than this round a bottle
 
@@ -210,13 +211,13 @@ class FetchMission:
         yield from self.go_to(source, spot)
         self.state = "TAKE"
         height = yield from self.take(source)
-        yield from self.both(source, spot, AWAY, 2.5)
+        yield from self.both(source, spot, AWAY, 3.0)
         yield from self.carry(CARRY)
         self.state = "GO_TO_GOAL"
         yield from self.go_to(goal, 0.0)
         self.state = "PUT"
         yield from self.put(goal, height)
-        yield from self.both(goal, 0.0, AWAY, 2.5)
+        yield from self.both(goal, 0.0, AWAY, 3.0)
         yield from self.carry(None)
 
     # -- walking ---------------------------------------------------------
@@ -230,7 +231,8 @@ class FetchMission:
         yield from self.drive(front, table.yaw)
         self.manual = (0.0, 0.0, 0.0)
         yield from self.both(table, left, AWAY, 1.5)
-        yield from self.both(table, left, 0.0, 2.5)
+        yield from self.both(table, left, -CLOSER, 3.0)
+        yield from self.wait(1.0)
 
     def walk(self, place):
         """To about ``place``, with the planner."""
@@ -270,7 +272,8 @@ class FetchMission:
     # -- the hands -------------------------------------------------------
 
     def reach(self, tip, yaw, seconds):
-        """The right fingertips, level, to a place in the world."""
+        """The right fingertips, level, to a place in the world. With a goal
+        for one hand the feet stay."""
         yield from self.move({HAND: tip}, yaw, seconds)
 
     def both(self, table, left, back, seconds):
@@ -288,7 +291,10 @@ class FetchMission:
         yield from self.wait(seconds)
         # The robot moves its hands once it stands still
         end = self.bus.now() + PATIENCE
-        while np.linalg.norm(self.tip - tips[HAND]) > BLOCKED and self.bus.now() < end:
+        while np.linalg.norm(self.tip - tips[HAND]) > BLOCKED:
+            if self.bus.now() > end:
+                raise Failed("TIMEOUT: the hand is %.2f m from its place"
+                             % np.linalg.norm(self.tip - tips[HAND]))
             yield
 
     def settle(self, tip, yaw):

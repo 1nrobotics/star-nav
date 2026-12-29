@@ -35,7 +35,8 @@ CARRY_SPEED = 0.4  # m/s, with the bottle in the hand
 # Near enough to a place (m, rad): over the last few centimetres it does not
 # step, for its arms reach that far without.
 THERE = 0.10, 0.12
-AWAY = 0.45  # m behind there it turns to the table and away from it
+AWAY = 0.65  # m behind there it turns to the table and away from it
+CLOSER = 0.10  # m beyond there the hands go, for the body trails them
 DEEPER = 0.04  # m the fingertips go past the bottle's middle line
 BACK = 0.13  # m the hand comes from, and goes back
 LIFT = 0.12  # m
@@ -168,10 +169,11 @@ class Fetch:
     place = table.point(tabletop.EDGE - STAND[0] - AWAY, table.spot + STAND[1])
     self.go(*place[:2], table.yaw)
     self.both(table, AWAY, 1.5)
-    self.both(table, 0.0, 2.5)
+    self.both(table, -CLOSER, 3.0)
+    self.run(1.0)
 
   def from_table(self, table: tabletop.Table) -> None:
-    self.both(table, AWAY, 2.5)
+    self.both(table, AWAY, 3.0)
     self.carry()
 
   # -- the hand ----------------------------------------------------------------
@@ -181,10 +183,11 @@ class Fetch:
     return (self.robot.palms() @ self.robot.tip)[RIGHT]
 
   def move(self, tip: np.ndarray, seconds: float) -> None:
-    """The right fingertips to a pose in the world; the left hand stays."""
+    """The right fingertips to a pose in the world; the left hand and the
+    feet stay."""
     goal = self.robot.aims()
     goal[RIGHT] = tip @ np.linalg.inv(self.robot.tip[RIGHT])
-    self.robot.reach(goal, seconds)
+    self.robot.reach(goal, seconds, follow=False)
     self.finish()
 
   def finish(self) -> None:
@@ -268,7 +271,7 @@ class Fetch:
     self.move(back, 1.0)
 
   def leave(self) -> None:
-    self.both(self.plan.goal, AWAY, 2.5)
+    self.both(self.plan.goal, AWAY, 3.0)
     self.robot.carry(1.5)
     self.finish()
 

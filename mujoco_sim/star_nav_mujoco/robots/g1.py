@@ -411,11 +411,12 @@ class WholeBody:
     self._frames = collections.deque(maxlen=10)
     self._past = collections.deque(maxlen=51)
     self._last_ankles = None
+    self._active = False
     self.tripped = False
 
   def step(self, robot: Locomotion, plan: np.ndarray, active: bool) -> np.ndarray:
     """``plan`` is where the palms are to be at the times ``AHEAD``; the body
-    moves to get them there only while ``active``."""
+    steps to get them there only while ``active``."""
     d = robot.data
     x, y, yaw = robot.base()
     c, s = math.cos(yaw), math.sin(yaw)
@@ -439,6 +440,11 @@ class WholeBody:
     terms = np.split(np.stack(self._frames), [29, 58, 61, 64], axis=1)
     obs = np.concatenate([goals.ravel(), *(term.ravel() for term in terms)])
 
+    if active and not self._active:
+      self._last_ankles = None
+      if not self.tripped:
+        self._state = np.zeros((1, 89))
+    self._active = active
     targets = np.zeros(470)
     if active and not self.tripped:
       past = np.stack([self._past[max(len(self._past) - 1 - ago, 0)] for ago in PAST])
@@ -516,6 +522,7 @@ class Locomotion:
     self._steps = 0
     self.glide = None  # of the palms in the world; None: it walks
     self._todo = None  # the next move of the hands: palms, in the world, s
+    self._follow = self._next_follow = True  # the body, after the hands
     self._then = None  # after it: 'hold' or 'free' the arms and walk
 
   # -- hands -------------------------------------------------------------------
@@ -540,7 +547,7 @@ class Locomotion:
       i = SIDES.index(hand)
       palms[i] = tip @ np.linalg.inv(self.tip[i])
     if goal.in_world:
-      self.reach(palms, goal.seconds)
+      self.reach(palms, goal.seconds, follow=len(goal.poses) == len(SIDES))
     else:
       self.carry(goal.seconds, palms)
 
@@ -577,9 +584,11 @@ class Locomotion:
   def tripped(self) -> bool:
     return self.glide is not None and self.whole_body.tripped
 
-  def reach(self, palms: np.ndarray, seconds: float) -> None:
-    """Moves the palms to poses in the world; the body follows as it must."""
+  def reach(self, palms: np.ndarray, seconds: float, follow: bool = True) -> None:
+    """Moves the palms to poses in the world. The body steps after them or,
+    without ``follow``, reaches from where it stands."""
     self._todo, self._then = (palms, True, seconds), None
+    self._next_follow = follow
 
   def carry(self, seconds: float, palms: np.ndarray | None = None) -> None:
     """Moves the palms to poses from the point on the floor under the body,
@@ -589,6 +598,7 @@ class Locomotion:
       return
     self._todo = (at_rest() if palms is None else palms, False, seconds)
     self._then = 'free' if palms is None else 'hold'
+    self._next_follow = True
 
   # -- the two policies --------------------------------------------------------
 
@@ -638,7 +648,7 @@ class Locomotion:
         palms = pose([[c, -s, 0], [s, c, 0], [0, 0, 1]],
                      [x, y, self.ground()]) @ palms
       self.glide = Glide(self.time, self.aims(), palms, seconds)
-      self._todo = None
+      self._todo, self._follow = None, self._next_follow
 
   def _decide(self) -> None:
     """Runs the policy: the joints' next targets."""
@@ -652,7 +662,7 @@ class Locomotion:
                               self.base())
     else:
       plan = np.stack([self.glide.at(self.time + t) for t in AHEAD])
-      new = self.whole_body.step(self, plan, active=self._blend >= 1)
+      new = self.whole_body.step(self, plan, self._follow and self._blend >= 1)
     self._target = self._from + self._blend * (new - self._from)
     self._blend = min(self._blend + DECIMATION * TIMESTEP / self._blend_time, 1.0)
 
