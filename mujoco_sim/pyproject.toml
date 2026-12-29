@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
-# The Lite3 quadruped's walking policy
+# What runs the policies of the Lite3 and the AS2
 lite3 = ["onnxruntime>=1.17"]
 
 [project.scripts]
